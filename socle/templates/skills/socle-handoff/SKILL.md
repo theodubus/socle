@@ -41,8 +41,15 @@ et à une borne.
 Une session ne part que si le coût estimé de son lot tient dans ce qui
 reste de la fenêtre de cinq heures, la marge du rangement comprise, et
 jamais sur une semaine au-delà de 75 % : sinon, son heure recule à la
-remise à zéro de cette fenêtre, plus cinq minutes. L'utilisation et les
-remises à zéro se lisent comme pour les réveils (skill `socle-resume`).
+remise à zéro de cette fenêtre, plus cinq minutes. La commande calcule
+cette heure : avec `--scheduled`, `--usage <cinq heures>@<remise à
+zéro>,<semaine>@<remise à zéro>`, l'utilisation en % (`utilization` de
+chaque fenêtre, une fraction, fois 100) et la remise à zéro en secondes
+depuis 1970 ou en heure ISO, en UTC, lues comme pour les réveils (skill
+`socle-resume`). Le coût est le plus grand des trois
+derniers lots clos mesurés ; sans mesure, `--cost <cinq heures>,<semaine>`
+le donne. Un lot qui ne tient dans aucune fenêtre entière est refusé :
+le découper.
 
 ## Les bornes
 
@@ -99,8 +106,9 @@ La passation écrite avec `--scheduled` (plus haut, `socle-batch` rangé) :
    se refait sans lui) ; `title` « Passation — <lot> — part le <jour> à
    <heure de l'humain> » ; `tags` `["passation"]`.
 2. `create_trigger` : `name` « Passation — <dépôt> » ;
-   `persistent_session_id` la session créée ; `run_once_at` l'heure du
-   moment ; `prompt` « reprends — session programmée » ; `initiation`
+   `persistent_session_id` la session créée ; `run_once_at` l'heure de
+   départ que la garde imprime (`départ`), sinon celle du moment ;
+   `prompt` « reprends — session programmée » ; `initiation`
    `own_followup`.
 3. Le récap donne le lien de la session créée, son heure et comment
    l'arrêter ; `Ensuite :` le dit.

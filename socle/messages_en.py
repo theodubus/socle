@@ -336,6 +336,36 @@ MESSAGES: dict[str, str] = {
         "`repo:path`.",
     "Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le redire.":
         "The human has read your recap: the message that only fixes these links need not repeat it.",
+    # La feuille de route à la fin de tour (B-0392).
+    "avec la feuille de route recopiée sous une autre forme que sa sortie":
+        "with the roadmap copied in another form than its output",
+    "sans la feuille de route, après la clôture d'un lot":
+        "without the roadmap, after a batch was closed",
+    "la ligne « {ligne} »":
+        "the line “{ligne}”",
+    "les étapes {etapes}":
+        "the steps {etapes}",
+    "Ton dernier message donne la feuille de route sous une autre forme que sa sortie ({preuve}) : ainsi résumée, "
+    "l'humain ne la lit ni ne la pilote.":
+        "Your last message gives the roadmap in another form than its output ({preuve}): summed up like this, the "
+        "human can neither read it nor steer by it.",
+    "Le lot {lot} vient d'être clos (`socle close`), et ton dernier message ne donne pas la feuille de route : à la "
+    "clôture d'un lot, l'humain la reçoit sans avoir à la demander.":
+        "Batch {lot} has just been closed (`socle close`), and your last message does not give the roadmap: when a "
+        "batch closes, the human receives it without having to ask for it.",
+    "Colle telle quelle, en un seul appel, la sortie de `python3 .socle/socle roadmap --format markdown` : son bloc "
+    "de code, sa ligne de titre comprise, sans la résumer ni la récrire.":
+        "Paste as is, in a single call, the output of `python3 .socle/socle roadmap --format markdown`: its code "
+        "block, title line included, without summing it up or rewriting it.",
+    "Ton récap, l'humain l'a lu : le message qui corrige ces liens et colle la feuille de route n'a pas à le redire.":
+        "The human has read your recap: the message that fixes these links and pastes the roadmap need not repeat "
+        "it.",
+    "Ton récap, l'humain l'a lu : le message qui ne colle que la feuille de route n'a pas à le redire.":
+        "The human has read your recap: the message that only pastes the roadmap need not repeat it.",
+    "Le récap de la clôture colle telle quelle la sortie de `python3 .socle/socle roadmap --format markdown` : la "
+    "fin de tour l'exige.":
+        "The closing recap pastes as is the output of `python3 .socle/socle roadmap --format markdown`: the end of "
+        "turn requires it.",
     "Ton dernier message cite {demandes}, en attente de l'humain, sans son lien : il doit pouvoir l'ouvrir d'un "
     "clic. Ajoute la sortie de `socle url {ids}`.":
         "Your last message cites {demandes}, waiting for the human, without its link: they must be able to open it "
@@ -3175,6 +3205,12 @@ MESSAGES: dict[str, str] = {
         "pending request cited without its link",
     "branche donnée à supprimer à l'humain que l'origine n'a plus":
         "branch given to the human to delete that the origin no longer has",
+    "feuille de route donnée à l'humain sous une autre forme que la sortie de `socle roadmap`, ses étapes réduites à "
+    "leurs comptes et à leurs identifiants":
+        "roadmap given to the human in another form than the output of `socle roadmap`, its steps reduced to their "
+        "counts and identifiers",
+    "lot clos par `socle close` dont le dernier message ne donne pas la feuille de route":
+        "batch closed by `socle close` whose last message does not give the roadmap",
     "fonction publique ajoutée sans test qui la nomme":
         "public function added without a test that names it",
     "fonction modifiée sans test, couverte seulement par une dispense déjà poussée":
@@ -3380,6 +3416,12 @@ MESSAGES: dict[str, str] = {
         "the end-of-turn hook without repeating the recap (B-0371)",
     "une branche donnée à supprimer que l'origine a encore passe le hook de fin de tour":
         "a branch given to delete that the origin still has passes the end-of-turn hook",
+    "un lot clos par `socle close` dont le dernier message colle la sortie de `socle roadmap` passe le hook de fin "
+    "de tour (B-0392)":
+        "a batch closed by `socle close` whose last message pastes the output of `socle roadmap` passes the "
+        "end-of-turn hook (B-0392)",
+    "un récap qui ne nomme que le prochain des trois jalons ouverts passe le hook de fin de tour (B-0392)":
+        "a recap that names only the next of the three open milestones passes the end-of-turn hook (B-0392)",
     "une fonction ajoutée avec le test qui la nomme passe la CI":
         "a function added with the test that names it passes the CI",
     "deux pushes sains de suite passent le hook avant push, qui juge la plage de chacun":
@@ -3795,6 +3837,11 @@ MESSAGES: dict[str, str] = {
     "chacun dans un jalon, ou {champs}":
         'needs to place (in reserve, without a reason or unsorted for {n} closed batches): {ids}; at the closing of '
         'the batch, each in a milestone, or {champs}',
+    "besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots clos) : {ids} ; à la clôture du lot, "
+    "les {k} plus anciens, {anciens}, chacun dans un jalon, ou {champs} ; les {reste} autres aux lots suivants":
+        'needs to place (in reserve, without a reason or unsorted for {n} closed batches): {ids}; at the closing of '
+        'the batch, the {k} oldest, {anciens}, each in a milestone, or {champs}; the other {reste} at the next '
+        'batches',
     "jalons à clore, leurs besoins clos : {jalons} ; avant, la réserve se retrie ({n} besoin(s)) : chacun dans un "
     "jalon à venir, ou {champs}, ou son abandon proposé à l'humain par une demande":
         'milestones to close, their needs closed: {jalons}; before that, the reserve is sorted again ({n} need(s)): '
@@ -4596,4 +4643,114 @@ MESSAGES: dict[str, str] = {
         "a checked task closed by `socle close`, its reference “this commit”, passes the commit and CI (ADR-0117)",
     "`{id}` ne se clôt pas : `{chemin}` existe déjà, à la place où elle se range":
         "`{id}` does not close: `{chemin}` already exists, where it would be filed",
+    # ADR-0120 : `socle start`, l'utilisation de chaque fenêtre sur la ligne
+    # d'un lot, et l'heure de départ d'une session programmée.
+    "Ensuite : le commiter avec ce qui le commence, l'annonce d'un lot":
+        "Next: commit it with what starts it, a batch's announcement",
+    "`{id}` en cours, utilisation au départ : {valeur}":
+        "`{id}` in progress, usage at the start: {valeur}",
+    "`{id}` en cours":
+        "`{id}` in progress",
+    "`{id}` est déjà en cours":
+        "`{id}` is already in progress",
+    "`{id}` n'est pas une entrée du backlog : `socle start` ne démarre que le backlog":
+        "`{id}` is not a backlog entry: `socle start` starts only the backlog",
+    "`{id}` est basculée dans la mémoire privée : sa copie privée démarre":
+        "`{id}` was moved to the private memory: its private copy is the one that starts",
+    "`{id}` est un lot : `socle {commande}` exige l'utilisation de chaque fenêtre, `--usage <cinq heures>,<semaine>` "
+    "(en %), ou `--usage unknown`, pour mesurer son coût":
+        "`{id}` is a batch: `socle {commande}` requires the usage of each window, `--usage <five hours>,<week>` (in "
+        "%), or `--usage unknown`, to measure its cost",
+    "--usage {valeur} : deux pourcentages, les cinq heures puis la semaine (`26,40`), ou `unknown`":
+        "--usage {valeur}: two percentages, the five hours then the week (`26,40`), or `unknown`",
+    "l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), ou `unknown` ; exigée d'un "
+    "lot, pour mesurer son coût":
+        "the usage of each window, in %, the five hours then the week (`26,40`), or `unknown`; required of a batch, "
+        "to measure its cost",
+    "passe une entrée ouverte du backlog en cours ; un lot inscrit l'utilisation de chaque fenêtre à son départ":
+        "sets an open backlog entry in progress; a batch records the usage of each window at its start",
+    "`socle handoff check` : --usage et --cost vont avec `write --scheduled`":
+        "`socle handoff check`: --usage and --cost go with `write --scheduled`",
+    "départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout}":
+        "departure: {heure} (`run_once_at`) — usage {utilisation}; cost {cout}",
+    "  l'heure de départ écrite, {heure}, est passée : la minute qui suit":
+        "  the written departure time, {heure}, has passed: the next minute",
+    "départ : {heure} — {motifs}":
+        "departure: {heure} — {motifs}",
+    "avec `write --scheduled`, exigé : l'utilisation de chaque fenêtre en %, et sa remise à zéro (secondes depuis "
+    "1970, ou heure ISO en UTC), d'où se calcule l'heure de départ":
+        "with `write --scheduled`, required: the usage of each window in %, and its reset (seconds since 1970, or "
+        "ISO time in UTC), from which the departure time is computed",
+    "avec `write --scheduled` : le coût du prochain lot, en points de chaque fenêtre ; par défaut, le plus grand des "
+    "trois derniers lots clos mesurés":
+        "with `write --scheduled`: the next batch's cost, in points of each window; by default, the largest of the "
+        "last three measured closed batches",
+    "--cost {valeur} : le coût du lot en points de chaque fenêtre, les cinq heures puis la semaine (`25,6`)":
+        "--cost {valeur}: the batch's cost in points of each window, the five hours then the week (`25,6`)",
+    "--usage {valeur} : l'utilisation de chaque fenêtre en %, et sa remise à zéro, en secondes depuis 1970 ou en "
+    "heure ISO, en UTC, les cinq heures puis la semaine (`68@1764370800,40@2026-12-01T08:00:00Z`)":
+        "--usage {valeur}: the usage of each window in %, and its reset, in seconds since 1970 or as an ISO time, "
+        "in UTC, the five hours then the week (`68@1764370800,40@2026-12-01T08:00:00Z`)",
+    "cinq heures":
+        "five hours",
+    "semaine":
+        "week",
+    "coût de `{id}` : {couts} — pour l'entrée du journal de la clôture":
+        "cost of `{id}`: {couts} — for the journal entry of the closure",
+    "coût de `{id}` : inconnu, faute de l'utilisation de chaque fenêtre à son départ et à sa fin":
+        "cost of `{id}`: unknown, for want of the usage of each window at its start and at its end",
+    "l'heure de départ ne se calcule que pour une session programmée : `--usage` et `--cost` vont avec `--scheduled`":
+        "the departure time is computed only for a scheduled session: `--usage` and `--cost` go with `--scheduled`",
+    "une session programmée part sur l'utilisation de chaque fenêtre : `--usage <cinq heures>@<remise à "
+    "zéro>,<semaine>@<remise à zéro>`, en % (la fraction `utilization` que donne la plateforme, fois 100), la remise "
+    "à zéro en secondes depuis 1970 ou en heure ISO, en UTC":
+        "a scheduled session starts on the usage of each window: `--usage <five hours>@<reset>,<week>@<reset>`, in % "
+        "(the `utilization` fraction the platform gives, times 100), the reset in seconds since 1970 or as an ISO "
+        "time, in UTC",
+    " ; ces valeurs, sous 1, sont des fractions, comme la plateforme les donne (`utilization` : 0.54 pour 54 %) : les "
+    "multiplier par 100":
+        "; these values, below 1, are fractions, as the platform gives them (`utilization`: 0.54 for 54%): multiply "
+        "them by 100",
+    "session programmée sur l'utilisation en fraction, telle que la plateforme la donne, lue comme des points : à 89 % "
+    "réels, elle partirait aussitôt":
+        "scheduled session on the usage as a fraction, as the platform gives it, read as points: at a real 89%, it "
+        "would start at once",
+    "{fenetre} +{ecart} points ({debut} → {fin})":
+        "{fenetre} +{ecart} points ({debut} → {fin})",
+    "{fenetre} remise à zéro pendant le lot ({debut} → {fin}), qui ne compte pas":
+        "{fenetre} reset during the batch ({debut} → {fin}), which does not count",
+    "le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune fenêtre entière, qui en laisse {plafond} "
+    "au plus, la marge comprise : le découper en lots plus petits":
+        "the batch's estimated cost ({fenetre}: {cout} points) fits in no whole window, which leaves {plafond} at "
+        "most, the margin included: split it into smaller batches",
+    "{fenetre} : {u} + {c} = {total}, sous {plafond}":
+        "{fenetre}: {u} + {c} = {total}, under {plafond}",
+    "{fenetre} : {u} + {c} = {total}, au-delà de {plafond} : le départ suit sa remise à zéro, à {remise}":
+        "{fenetre}: {u} + {c} = {total}, beyond {plafond}: the departure follows its reset, at {remise}",
+    "le coût du prochain lot ne s'estime pas : aucun lot clos ne mesure son coût ({fenetres}), par `socle start` "
+    "puis `socle close` avec `--usage` ; `--cost <cinq heures>,<semaine>` le donne, en points de chaque fenêtre":
+        "the next batch's cost cannot be estimated: no closed batch measures its cost ({fenetres}), through `socle "
+        "start` then `socle close` with `--usage`; `--cost <five hours>,<week>` gives it, in points of each window",
+    "la passation n'a pas d'heure de `départ` lisible : une heure ISO 8601 en UTC (2026-11-25T03:10:00Z)":
+        "the handoff has no readable `departure` time: an ISO 8601 time in UTC (2026-11-25T03:10:00Z)",
+    "lot clos sans l'utilisation des fenêtres à sa fin, qui mesure son coût":
+        "batch closed without the usage of the windows at its end, which measures its cost",
+    "lot déjà en cours passé en cours de nouveau, son utilisation au départ récrite":
+        "batch already in progress set in progress again, its usage at the start rewritten",
+    "lot passé en cours sans l'utilisation des fenêtres à son départ":
+        "batch set in progress without the usage of the windows at its start",
+    "session programmée d'un lot qui ne tient dans aucune fenêtre entière":
+        "scheduled session of a batch that fits in no whole window",
+    "session programmée sans coût estimé, faute d'un lot clos mesuré ou de `--cost`":
+        "scheduled session without an estimated cost, for want of a measured closed batch or of `--cost`",
+    "session programmée sans l'utilisation des fenêtres, d'où se calcule son heure de départ":
+        "scheduled session without the usage of the windows, from which its departure time is computed",
+    "un lot passé en cours par `socle start` et clos par `socle close`, l'utilisation de chaque fenêtre inscrite, "
+    "imprime son coût et passe le commit et la CI (ADR-0120)":
+        "a batch set in progress by `socle start` and closed by `socle close`, the usage of each window recorded, "
+        "prints its cost and passes the commit and CI (ADR-0120)",
+    "une session programmée dont le coût s'estime sur un lot clos mesuré écrit sa passation, sans `--cost` "
+    "(ADR-0120)":
+        "a scheduled session whose cost is estimated on a measured closed batch writes its handoff, without "
+        "`--cost` (ADR-0120)",
 }

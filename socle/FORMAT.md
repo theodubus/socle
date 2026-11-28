@@ -203,6 +203,26 @@ estampille illisible est refusée. Ce qui suit l'estampille est libre, et
 se juge comme tout fichier public. Aucun budget des garde-fous ne lui est
 exigé : il ne s'injecte pas au démarrage, où l'état n'en dit qu'une ligne.
 
+Une passation programmée (`socle handoff write --scheduled`) porte une
+seconde ligne `>`, son heure de départ et les chiffres d'où elle se
+calcule (ADR-0120) :
+
+```markdown
+> écrite : 2026-11-25T03:10:00Z · branche : travail · chaîne : 1
+> départ : 2026-11-25T03:45:00Z · utilisation : 68 % @ 2026-11-25T03:40:00Z, 40 % @ 2026-11-27T08:00:00Z · coût : 25 % (L-0003), 6 % (L-0002)
+```
+
+Le `départ`, en UTC : la minute qui suit l'heure `écrite` si
+l'utilisation plus le coût tient sous 90 % de la fenêtre de cinq heures
+(la marge du rangement) et sous 75 % de la semaine ; sinon la remise à
+zéro de la fenêtre qui bloque, plus cinq minutes. L'`utilisation` de
+chaque fenêtre, les cinq heures puis la semaine, avec sa remise à zéro,
+telle que l'agent la passe (`--usage`) ; le `coût` estimé du lot, avec le
+lot clos qui le donne (un lot privé ne s'y nomme pas), ou `(--cost)`
+quand l'agent le donne. Un `départ` illisible est refusé. `socle handoff
+check` l'imprime, ou la minute qui suit s'il est passé : l'heure de la
+tâche programmée.
+
 ### Décisions — `ADR-`
 
 Un fichier par décision, nommé d'après son identifiant. Statuts : `proposée`,
@@ -272,7 +292,19 @@ référence (`ce commit`, ou celle de `--ref`) et range l'entrée ; il ne
 coche rien, et refuse, sans rien changer, l'entrée que les contrôles du
 backlog refuseraient close, avec leurs messages, comme celle dont un
 fichier occupe déjà la place où elle se range (ADR-0117) ; `socle
-archive` range toujours les consignes levées. Une action que seul
+archive` range toujours les consignes levées. `socle start <ID>` passe
+une entrée ni close ni déjà en cours au statut `en cours`. L'un et
+l'autre, avec `--usage <cinq heures>,<semaine>` (en % : la fraction que
+donne la plateforme, fois 100 ; deux valeurs sous 1 dont l'une décimale
+sont refusées comme une fraction) ou `--usage unknown`, qu'ils exigent
+d'un lot, écrivent l'utilisation de chaque
+fenêtre sur la ligne de métadonnées, au départ et à la fin :
+`utilisation-début : 26 %, 40 %`, `utilisation-fin : 44 %, 45 %` (en
+anglais, `usage-start : 26%, 40%`), ou `inconnue`. Le coût d'un lot, que
+sa clôture imprime, est l'écart, fenêtre par fenêtre ; une fenêtre
+inconnue à un bout, ou remise à zéro pendant le lot, ne compte pas. Le
+plus grand coût des trois derniers lots clos mesurés, par fenêtre,
+estime celui du prochain (ADR-0120). Une action que seul
 l'humain peut faire porte `pour : humain` : elle figure dans « ce qui revient
 à l'humain », dans l'état et dans le récap de fin d'intervention, avec le
 lien de son entrée, où vit son mode d'emploi (commandes, résultats attendus),
@@ -315,7 +347,10 @@ compte repart. Quand un jalon est ouvert, l'état et la feuille de route
 disent « à placer » un besoin de la réserve sans raison, ou que quinze
 lots clos ou plus, d'un numéro supérieur à son `trié`, ont suivi (sans
 `trié`, tous les lots clos de sa zone comptent) : la clôture du lot
-suivant le trie. Un jalon ouvert à la base et clos à la tête, et `socle
+suivant en trie au plus cinq, les plus anciens (sans raison d'abord, puis
+par `trié`, puis par identifiant), et les autres attendent les lots
+suivants ; triés par petits groupes, leurs `trié` s'échelonnent, et ils
+reviennent de même. Un jalon ouvert à la base et clos à la tête, et `socle
 close` qui le clôt, sont refusés tant qu'un besoin de la réserve n'a pas
 sa raison et un `trié` au moins égal au plus haut lot de la base : avant
 de clore un jalon, chaque besoin de la réserve rejoint un jalon à venir,
@@ -770,12 +805,18 @@ interne, que `socle show` dit dans la langue du projet.
 | champ `ecrite` | écrite | written |
 | champ `branche` | branche | branch |
 | champ `chaine` | chaîne | chain |
+| champ `depart` | départ | departure |
+| champ `utilisation` | utilisation | usage |
+| champ `cout` | coût | cost |
+| champ `utilisation-debut` | utilisation-début | usage-start |
+| champ `utilisation-fin` | utilisation-fin | usage-end |
 | valeur `seance` | séance | session |
 | valeur `jalon` | jalon | milestone |
 | valeur `lot` | lot | batch |
 | valeur `haute` | haute | high |
 | valeur `basse` | basse | low |
 | valeur `ce-commit` | ce commit | this commit |
+| valeur `inconnue` | inconnue | unknown |
 | section de tâche `fait-quand` | Fait quand | Done when |
 | section de besoin `satisfait-quand` | Satisfait quand | Satisfied when |
 | section de lot `revues` | Revues | Reviews |

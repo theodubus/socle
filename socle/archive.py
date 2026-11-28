@@ -2,7 +2,9 @@
 toutes formes, à l'écart des ouvertes, et les consignes levées de l'humain
 dans le journal, comme les faits archivés ; `socle close` clôt une entrée
 du backlog en un geste, son statut, sa référence et son rangement
-(ADR-0117)."""
+(ADR-0117) ; `socle start` la passe en cours. L'un et l'autre inscrivent
+l'utilisation de chaque fenêtre, qu'ils exigent d'un lot, pour mesurer son
+coût (ADR-0120)."""
 
 from __future__ import annotations
 
@@ -116,42 +118,133 @@ class ClotureRefusee(Exception):
 CONTROLES_DE_CLOTURE = ["memoire.backlog", "memoire.formes", "memoire.ordre", "memoire.reserve"]
 
 
-def cloturer(projet: config.Projet, ident: str, ref: str | None = None) -> int:
+def cloturer(projet: config.Projet, ident: str, ref: str | None = None, usage: str | None = None) -> int:
+    from socle import handoff as passation
+
     try:
-        avant, apres, ajoutee = clore(projet, ident, ref)
+        avant, apres, ajoutee = clore(projet, ident, ref, usage)
     except ClotureRefusee as refus:
         print(trad("refus : {raison}", raison=refus), file=sys.stderr)
         return 1
     print(trad("`{id}` clos « fait », ref : {ref}", id=ident, ref=ajoutee))
     if avant != apres:
         print(f"{avant} → {apres}")
+    if usage is not None:
+        close = memoire.Memoire.charger(projet.racine).resoudre(ident)
+        if close is not None:
+            print(passation.ligne_du_cout(close))
     print(trad("Ensuite : le commiter avec le travail qui le fait"))
     return 0
 
 
-def clore(projet: config.Projet, ident: str, ref: str | None = None) -> tuple[str, str, str]:
+class DemarrageRefuse(Exception):
+    """`socle start` refuse : sa raison."""
+
+
+def _du_backlog(projet: config.Projet, ident: str, commande: str, refus: type[Exception]) -> memoire.Entree:
+    """L'entrée ouverte `ident` du backlog, que `socle close` clôt ou que
+    `socle start` passe en cours ; `refus` dit pourquoi une autre ne l'est
+    pas : inconnue, hors du backlog, basculée ou close."""
+    e = memoire.Memoire.charger(projet.racine).resoudre(ident)
+    if e is None:
+        raise refus(trad("{ident} : aucune entrée de ce nom dans la mémoire", ident=ident))
+    if e.type not in memoire.BACKLOG or e.archivee or memoire.couche_attendue(e.fichier) != "backlog":
+        raise refus(trad("`{id}` n'est pas une entrée du backlog : `socle close` ne clôt que le backlog", id=e.id)
+                    if commande == "close" else
+                    trad("`{id}` n'est pas une entrée du backlog : `socle start` ne démarre que le backlog", id=e.id))
+    if e.basculee:
+        raise refus(trad("`{id}` est basculée dans la mémoire privée : sa copie privée se clôt", id=e.id)
+                    if commande == "close" else
+                    trad("`{id}` est basculée dans la mémoire privée : sa copie privée démarre", id=e.id))
+    if e.statut in memoire.BACKLOG_CLOS:
+        raise refus(trad("`{id}` est déjà clos (« {statut} »)", id=e.id, statut=e.statut))
+    return e
+
+
+def _utilisation(e: memoire.Entree, usage: str | None, commande: str, refus: type[Exception],
+                 lg: str) -> str | None:
+    """La valeur de `utilisation-début` ou `utilisation-fin` que `--usage`
+    donne, dans la langue de la mémoire ; `None` sans lui.
+    Refusé, par `refus`, pour un lot sans `--usage`, ou un `--usage`
+    illisible (ADR-0120)."""
+    from socle import handoff as passation
+
+    if usage is None:
+        if e.type == "L":
+            raise refus(trad("`{id}` est un lot : `socle {commande}` exige l'utilisation de chaque fenêtre, "
+                             "`--usage <cinq heures>,<semaine>` (en %), ou `--usage unknown`, pour mesurer son "
+                             "coût", id=e.id, commande=commande))
+        return None
+    try:
+        return passation.texte_pourcentages(passation.lire_pourcentages(usage), lg)
+    except ValueError as erreur:
+        raise refus(trad("--usage {valeur} : deux pourcentages, les cinq heures puis la semaine (`26,40`), ou "
+                         "`unknown`", valeur=usage) + passation.note_fraction(erreur)) from None
+
+
+def _poser(e: memoire.Entree, cle: str, valeur: str, remplacer: dict, ajouter: list, lg: str):
+    if cle in e.meta:
+        remplacer[cle] = valeur
+    else:
+        ajouter.append(f"{langue.mot(langue.CHAMPS, cle, lg)} : {valeur}")
+
+
+def demarrer(projet: config.Projet, ident: str, usage: str | None = None) -> int:
+    try:
+        valeur = commencer(projet, ident, usage)
+    except DemarrageRefuse as refus:
+        print(trad("refus : {raison}", raison=refus), file=sys.stderr)
+        return 1
+    print(trad("`{id}` en cours, utilisation au départ : {valeur}", id=ident, valeur=valeur) if valeur else
+          trad("`{id}` en cours", id=ident))
+    print(trad("Ensuite : le commiter avec ce qui le commence, l'annonce d'un lot"))
+    return 0
+
+
+def commencer(projet: config.Projet, ident: str, usage: str | None = None) -> str | None:
+    """Passe l'entrée ouverte `ident` du backlog en cours (`socle start`) :
+    son statut, et, avec `usage`, l'utilisation de chaque fenêtre à son
+    départ, son champ `utilisation-début` (ADR-0120). Refuse, par
+    `DemarrageRefuse`, une entrée inconnue, hors du backlog, basculée, close
+    ou déjà en cours, un lot sans `usage`, et un `usage` illisible. Rend la
+    valeur écrite, `None` sans `usage`."""
+    from socle import migration
+
+    e = _du_backlog(projet, ident, "start", DemarrageRefuse)
+    if e.statut == "en-cours":
+        raise DemarrageRefuse(trad("`{id}` est déjà en cours", id=e.id))
+    lg = langue.du_projet(projet)
+    valeur = _utilisation(e, usage, "start", DemarrageRefuse, lg)
+    remplacer, ajouter = {"statut": langue.mot(langue.STATUTS[e.type], "en-cours", lg)}, []
+    if valeur is not None:
+        _poser(e, "utilisation-debut", valeur, remplacer, ajouter, lg)
+    source = projet.racine / e.fichier
+    texte = source.read_text(encoding="utf-8")
+    nouveau = migration._remeta(texte, remplacer=remplacer, ajouter=ajouter)
+    if nouveau == texte:
+        raise DemarrageRefuse(trad("`{id}` n'a pas de ligne de métadonnées lisible", id=e.id))
+    source.write_text(nouveau, encoding="utf-8")
+    return valeur
+
+
+def clore(projet: config.Projet, ident: str, ref: str | None = None, usage: str | None = None
+          ) -> tuple[str, str, str]:
     """Clôt « fait » l'entrée ouverte `ident` du backlog en un geste
     (ADR-0117) : son statut, la référence ajoutée à son champ `ref` (`ce
     commit` par défaut, dans la langue du projet) et son rangement parmi
-    les closes, indexé si le fichier est suivi. Ne coche rien. Refuse, par
-    `ClotureRefusee`, une entrée inconnue, hors du backlog, close ou
-    basculée, et celle que les contrôles du backlog refuseraient close :
-    son fichier revient alors comme avant. Rend (fichier d'avant, fichier
-    d'après, référence ajoutée)."""
+    les closes, indexé si le fichier est suivi ; avec `usage`, l'utilisation
+    de chaque fenêtre à sa fin, son champ `utilisation-fin`, qu'un lot exige
+    (ADR-0120). Ne coche rien. Refuse, par `ClotureRefusee`, une entrée
+    inconnue, hors du backlog, close ou basculée, un lot sans `usage`, et
+    celle que les contrôles du backlog refuseraient close : son fichier
+    revient alors comme avant. Rend (fichier d'avant, fichier d'après,
+    référence ajoutée)."""
     from socle import context as contexte, migration
 
     racine = projet.racine
-    e = memoire.Memoire.charger(racine).resoudre(ident)
-    if e is None:
-        raise ClotureRefusee(trad("{ident} : aucune entrée de ce nom dans la mémoire", ident=ident))
-    if e.type not in memoire.BACKLOG or e.archivee or memoire.couche_attendue(e.fichier) != "backlog":
-        raise ClotureRefusee(trad("`{id}` n'est pas une entrée du backlog : `socle close` ne clôt que le backlog",
-                                  id=e.id))
-    if e.basculee:
-        raise ClotureRefusee(trad("`{id}` est basculée dans la mémoire privée : sa copie privée se clôt", id=e.id))
-    if e.statut in memoire.BACKLOG_CLOS:
-        raise ClotureRefusee(trad("`{id}` est déjà clos (« {statut} »)", id=e.id, statut=e.statut))
+    e = _du_backlog(projet, ident, "close", ClotureRefusee)
     lg = langue.du_projet(projet)
+    fin = _utilisation(e, usage, "close", ClotureRefusee, lg)
     ref = memoire.nettoyer(ref or "") or langue.mot(langue.VALEURS, "ce-commit", lg)
     remplacer = {"statut": langue.mot(langue.STATUTS[e.type], "fait", lg)}
     ajouter = []
@@ -160,6 +253,8 @@ def clore(projet: config.Projet, ident: str, ref: str | None = None) -> tuple[st
         remplacer["ref"] = e.meta["ref"].strip() + ("" if ref in deja else f", {ref}")
     else:
         ajouter.append(f"{langue.mot(langue.CHAMPS, 'ref', lg)} : {ref}")
+    if fin is not None:
+        _poser(e, "utilisation-fin", fin, remplacer, ajouter, lg)
     source = racine / e.fichier
     texte = source.read_text(encoding="utf-8")
     nouveau = migration._remeta(texte, remplacer=remplacer, ajouter=ajouter)

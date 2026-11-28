@@ -206,6 +206,11 @@ En réserve : 12 besoins, dont 2 prioritaires
 Avec `--format markdown`, le même texte vient dans un bloc de code :
 c'est ainsi que la conversation et le résumé de chaque exécution de la CI
 le donnent, alignés, sur un téléphone comme ailleurs.
+L'agent vous la donne telle quelle, sans que vous ayez à la réclamer :
+la fin de tour refuse un message qui en recopie les étapes sous une
+autre forme, sans sa ligne de titre (un compte `[1/4]` à côté d'un
+identifiant, ou trois étapes nommées), et, après la clôture d'un lot par
+`socle close`, une fois, celui qui ne la donne pas.
 
 **Spécifications et cas d'essai.** Le projet déclare où vivent ses
 spécifications (`[specs] paths` des garde-fous) : l'état vous signale
@@ -303,7 +308,12 @@ crée lui-même la session suivante, qui paraît aussitôt dans votre liste
 de sessions avec son titre et son heure de départ, et programme son
 prompt ; jamais si le coût de son lot ne tient pas dans ce qui reste de
 la fenêtre de cinq heures, ni sur une semaine à 75 % : elle attend alors
-la remise à zéro. La chaîne s'arrête sans
+la remise à zéro. Cette heure, la commande qui écrit la passation la
+calcule elle-même, sur l'utilisation des deux fenêtres que l'agent lit
+dans Claude Code et le coût mesuré des derniers lots : l'agent inscrit
+l'utilisation de chaque fenêtre au départ et à la clôture d'un lot
+(`socle start`, `socle close`), et note au journal ce qu'il a coûté ; la
+passation dit sur quels chiffres elle part. La chaîne s'arrête sans
 vous, et le récap vous dit de demander la reprise, quand le lot suivant
 n'a aucune tâche prête (une décision vous revient, par exemple), après
 deux lots menés sans message de votre part, ou si Claude Code refuse de

@@ -198,6 +198,11 @@ In reserve: 12 needs, 2 of them high priority
 With `--format markdown`, the same text comes in a code block: this is
 how the conversation and the summary of each CI run give it, aligned, on
 a phone as elsewhere.
+The agent gives it to you as is, without your having to ask: the end of
+turn refuses a message that copies its steps in another form, without
+its title line (a `[1/4]` count next to an identifier, or three named
+steps), and, after a batch is closed by `socle close`, once, one that
+does not give it.
 
 **Specifications and test cases.** The project declares where its
 specifications live (`[specs] paths` in the guardrails): the state tells
@@ -287,7 +292,12 @@ cloud session, the **scheduled session**: it creates the next session
 itself, which appears at once in your list of sessions with its title and
 start time, and schedules its prompt; never if its batch's cost does not
 fit in what remains of the five-hour window, nor on a week at 75%: it
-then waits for the reset. The chain
+then waits for the reset. The command that writes the handoff computes
+this time itself, on the usage of the two windows that the agent reads
+in Claude Code and the measured cost of the last batches: the agent
+records the usage of each window at a batch's start and closure (`socle
+start`, `socle close`), and notes in the journal what it cost; the
+handoff states the figures it leaves on. The chain
 stops without you, and the recap tells you to ask for the resumption, when the
 next batch has no ready task (a decision is up to you, for example),
 after two batches run without a message from you, or if Claude Code

@@ -917,13 +917,18 @@ def cmd_close(args) -> int:
     from socle import archive as archivage, memory as memoire, state as etat
 
     projet = _projet(args)
-    code = archivage.cloturer(projet, args.id, args.ref)
+    code = archivage.cloturer(projet, args.id, args.ref, getattr(args, "usage", None))
     if code == 0 and args.id.lstrip("P").startswith("B-"):
         # Le dernier besoin d'un jalon clos, sa clôture exige la réserve
         # retriée : le dire maintenant, avant le refus (revue de L-0056).
         ligne = etat.jalons_a_clore(memoire.Memoire.charger(projet.racine))
         if ligne:
             print(ligne)
+    if code == 0 and args.id.lstrip("P").startswith("L-"):
+        # Un lot clos : la fin de tour suivante exige la feuille de route (B-0392).
+        hooks.marquer_lot_clos(projet.racine, args.id)
+        print(trad("Le récap de la clôture colle telle quelle la sortie de "
+                   "`python3 .socle/socle roadmap --format markdown` : la fin de tour l'exige."))
     return code
 
 
@@ -941,18 +946,27 @@ def cmd_handoff(args) -> int:
         if args.ref or args.head or args.since:
             print(trad("`socle handoff write` : --ref, --head et --since vont avec `check`"), file=sys.stderr)
             return 2
+        chiffres = _chiffres_du_depart(args)
+        if chiffres is None:
+            return 2
         try:
-            p = passation.ecrire(projet, args.chain, args.waiting, args.scheduled)
+            p = passation.ecrire(projet, args.chain, args.waiting, args.scheduled, **chiffres)
         except passation.PassationRefusee as refus:
             print(trad("pas de passation : {raison}", raison=refus), file=sys.stderr)
             return 1
         print(trad("passation écrite : {chemin} — écrite à {heure}, branche {branche}, chaîne {n}",
                    chemin=projet.chemins.passation, heure=p.heure, branche=p.branche, n=p.chaine))
+        if p.depart:
+            print(trad("départ : {heure} — {motifs}", heure=p.depart.strftime(passation.FORMAT_HEURE),
+                       motifs=" ; ".join(p.motifs)))
         print(trad("Ensuite : la commiter en dernier, pousser, puis `python3 .socle/socle handoff check` doit la "
                    "trouver en attente ; plus rien ne se pousse après"))
         return 0
     if args.chain or args.waiting or args.scheduled:
         print(trad("`socle handoff check` : --chain, --waiting et --scheduled vont avec `write`"), file=sys.stderr)
+        return 2
+    if args.usage or args.cost:
+        print(trad("`socle handoff check` : --usage et --cost vont avec `write --scheduled`"), file=sys.stderr)
         return 2
     if args.ref or args.head or args.since:
         if not args.ref or not args.head:
@@ -978,12 +992,59 @@ def cmd_handoff(args) -> int:
     code = _verdict_de_passation(trouvee.verdict)
     if code:
         return code
+    depart = passation.depart_a_programmer(p)
+    if depart:
+        # L'heure que reçoit la tâche programmée, jamais dans le passé
+        # (ADR-0120).
+        print(trad("départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout}",
+                   heure=depart.strftime(passation.FORMAT_HEURE), utilisation=p.utilisation, cout=p.cout))
+        if depart != p.depart:
+            print(trad("  l'heure de départ écrite, {heure}, est passée : la minute qui suit",
+                       heure=p.depart.strftime(passation.FORMAT_HEURE)))
     if p.attente:
         print(p.attente)
     print(trad("Premier commit : retirer {chemin}, puis le pousser aussitôt. Chaîne : {suite} si la session est "
                "réveillée par la tâche programmée, 0 si l'humain a demandé la reprise.",
                chemin=projet.chemins.passation, suite=p.chaine + 1))
     return 0
+
+
+def _chiffres_du_depart(args) -> dict | None:
+    """Les chiffres de `socle handoff write` d'où se calcule l'heure de
+    départ d'une session programmée (ADR-0120) : `--usage` et `--cost`, lus ;
+    `None`, l'erreur dite, quand l'un est illisible."""
+    from socle import handoff as passation
+
+    res = {}
+    if args.usage:
+        try:
+            res["utilisation"] = passation.lire_utilisation(args.usage)
+        except ValueError as erreur:
+            print(trad("--usage {valeur} : l'utilisation de chaque fenêtre en %, et sa remise à zéro, en secondes "
+                       "depuis 1970 ou en heure ISO, en UTC, les cinq heures puis la semaine "
+                       "(`68@1764370800,40@2026-12-01T08:00:00Z`)", valeur=args.usage)
+                  + passation.note_fraction(erreur), file=sys.stderr)
+            return None
+    if args.cost:
+        note = ""
+        try:
+            cout = passation.lire_pourcentages(args.cost)
+        except ValueError as erreur:
+            cout, note = None, passation.note_fraction(erreur)
+        if cout is None:
+            print(trad("--cost {valeur} : le coût du lot en points de chaque fenêtre, les cinq heures puis la "
+                       "semaine (`25,6`)", valeur=args.cost) + note, file=sys.stderr)
+            return None
+        res["cout"] = cout
+    return res
+
+
+def cmd_start(args) -> int:
+    """Passe une entrée ouverte du backlog en cours ; un lot inscrit
+    l'utilisation de chaque fenêtre à son départ (ADR-0120)."""
+    from socle import archive as archivage
+
+    return archivage.demarrer(_projet(args), args.id, args.usage)
 
 
 def cmd_prune_branches(args) -> int:
@@ -1029,8 +1090,8 @@ GROUPES = {
     a_traduire("pour l'humain"): ["help", "install", "init", "state", "roadmap", "consumption", "answer", "decision",
                                   "approve", "reviewed", "private install"],
     a_traduire("pour l'agent"): ["new", "show", "url", "review", "verify", "check", "next-id", "private",
-                                 "mutation-verdict", "mutation-run", "renumber", "archive", "close", "handoff",
-                                 "prune-branches", "checks"],
+                                 "mutation-verdict", "mutation-run", "renumber", "archive", "start", "close",
+                                 "handoff", "prune-branches", "checks"],
     a_traduire("internes (hooks, CI, moteur)"): ["hook", "ci", "selftest", "fingerprint"],
 }
 
@@ -1333,12 +1394,25 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
                                            "consignes levées dans le journal"))
     s.set_defaults(f=cmd_archive)
 
+    # L'utilisation de chaque fenêtre au départ et à la fin d'une entrée du
+    # backlog, qu'un lot exige (ADR-0120). Le `%` d'une aide s'échappe :
+    # argparse 3.14 la formate dès sa déclaration, et un `%` seul y plante
+    # toute commande, les hooks compris (CI de L-0059).
+    usage = trad("l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), ou `unknown` ; "
+                 "exigée d'un lot, pour mesurer son coût").replace("%", "%%")
+    s = sp.add_parser("start", help=trad("passe une entrée ouverte du backlog en cours ; un lot inscrit "
+                                         "l'utilisation de chaque fenêtre à son départ"))
+    s.add_argument("id")
+    s.add_argument("--usage", metavar="5H,SEMAINE", help=usage)
+    s.set_defaults(f=cmd_start)
+
     s = sp.add_parser("close", help=trad("clôt « fait » une entrée du backlog dont les critères sont cochés : son "
                                          "statut, sa référence et son rangement, en un geste"))
     s.add_argument("id")
     s.add_argument("--ref", metavar="REF", help=trad("ce qui la clôt : une entrée du journal, une demande, "
                                                      "`commit:<sha>` ; « ce commit » par défaut, le commit qui "
                                                      "la clôt"))
+    s.add_argument("--usage", metavar="5H,SEMAINE", help=usage)
     s.set_defaults(f=cmd_close)
 
     s = sp.add_parser("handoff", help=trad("la passation à une session neuve : `write` l'écrit dans la mémoire ; "
@@ -1352,6 +1426,13 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--scheduled", action="store_true", help=trad("avec `write` : pour une session programmée, "
                                                                  "refusé à la borne de la chaîne ou sans tâche "
                                                                  "prête au prochain lot"))
+    s.add_argument("--usage", metavar="5H@REMISE,SEMAINE@REMISE",
+                   help=trad("avec `write --scheduled`, exigé : l'utilisation de chaque fenêtre en %, et sa remise "
+                             "à zéro (secondes depuis 1970, ou heure ISO en UTC), d'où se calcule l'heure de "
+                             "départ").replace("%", "%%"))
+    s.add_argument("--cost", metavar="5H,SEMAINE",
+                   help=trad("avec `write --scheduled` : le coût du prochain lot, en points de chaque fenêtre ; par "
+                             "défaut, le plus grand des trois derniers lots clos mesurés"))
     s.add_argument("--ref", help=trad("avec `check`, pour la garde seule : la branche distante de la passation"))
     s.add_argument("--head", metavar="SHA", help=trad("avec `check`, pour la garde seule : sa tête à la passation"))
     s.add_argument("--since", metavar="HEURE", help=trad("avec `check`, pour la garde seule : l'heure de la "

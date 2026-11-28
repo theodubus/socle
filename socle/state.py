@@ -896,12 +896,25 @@ def _backlog(mem: memoire.Memoire, borne: bool = False) -> list[tuple[int, list[
     places = memoire.a_placer(memoire.Graphe(mem))
     for prive in (False, True):
         siens = [e for e in places if e.prive == prive]
-        if siens:
+        if not siens:
+            continue
+        ids = memoire._ids(siens, BASSES_MONTREES if borne else None)
+        champs = memoire.champs_de_reserve(mem, prive)
+        if len(siens) <= memoire.TRIES_PAR_LOT:
             res.append((INFO, ["  " + trad("besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots "
                                            "clos) : {ids} ; à la clôture du lot, chacun dans un jalon, ou {champs}",
-                                           n=memoire.LOTS_SANS_TRI,
-                                           ids=memoire._ids(siens, BASSES_MONTREES if borne else None),
-                                           champs=memoire.champs_de_reserve(mem, prive))]))
+                                           n=memoire.LOTS_SANS_TRI, ids=ids, champs=champs)]))
+            continue
+        # Au-delà, la clôture d'un lot n'en trie que les plus anciens : le tri
+        # se répartit sur les lots suivants, au lieu de tomber d'un bloc
+        # (B-0390).
+        anciens = memoire.a_trier_au_lot(siens)
+        res.append((INFO, ["  " + trad("besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots clos) : "
+                                       "{ids} ; à la clôture du lot, les {k} plus anciens, {anciens}, chacun dans un "
+                                       "jalon, ou {champs} ; les {reste} autres aux lots suivants",
+                                       n=memoire.LOTS_SANS_TRI, ids=ids, k=len(anciens),
+                                       anciens=", ".join(e.id for e in anciens), champs=champs,
+                                       reste=len(siens) - len(anciens))]))
     ligne = jalons_a_clore(mem)
     if ligne:
         res.append((INFO, ["  " + ligne]))

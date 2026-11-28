@@ -15,6 +15,79 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-28-d — La passation programmée calcule son heure de départ sur l'utilisation des deux fenêtres et le coût mesuré des derniers lots
+
+Le skill `socle-handoff` disait qu'une session programmée ne part que si
+le coût estimé de son lot tient dans ce qui reste de la fenêtre de cinq
+heures et de la semaine, mais rien ne le vérifiait, et aucun coût de lot
+n'était mesuré : une session pouvait partir à 68 % de la fenêtre et finir
+son lot au seuil du rangement. Désormais, `socle handoff write
+--scheduled` exige `--usage <cinq heures>@<remise à zéro>,<semaine>@<remise
+à zéro>`, l'utilisation de chaque fenêtre en % (la fraction
+`utilization` que donne la plateforme, fois 100 ; une fraction est
+refusée), et calcule lui-même l'heure de départ : la minute qui suit si
+l'utilisation plus le coût du lot tient sous 90 % des cinq heures et sous
+75 % de la semaine, sinon la remise à zéro de la fenêtre qui bloque, plus
+cinq minutes ; un lot qui ne tient dans aucune fenêtre entière est
+refusé. Le coût est le plus grand des trois derniers lots clos mesurés,
+ou celui de `--cost <cinq heures>,<semaine>` ; sans l'un ni l'autre, la
+passation programmée est refusée. La passation écrit son départ et ses
+chiffres sur une seconde ligne `>`, et `socle handoff check` donne
+l'heure à programmer (`run_once_at`), jamais dans le passé. Le coût se
+mesure par une commande nouvelle, `socle start <ID>`, qui passe une entrée
+du backlog en cours, et par `socle close` : avec `--usage <cinq
+heures>,<semaine>` (ou `--usage unknown`), qu'ils exigent d'un lot, ils
+inscrivent `utilisation-début` et `utilisation-fin` sur sa ligne de
+métadonnées, et la clôture d'un lot imprime son coût.
+
+À faire : à l'annonce d'un lot, le passer en cours par `python3
+.socle/socle start L-NNNN --usage <cinq heures>,<semaine>` ; à sa
+clôture, `python3 .socle/socle close L-NNNN --usage <cinq
+heures>,<semaine>`, et noter au journal le coût qu'il imprime. Un lot
+déjà en cours à la mise à jour se clôt de même, son coût inconnu. Une
+passation programmée passe `--usage` ; tant qu'aucun lot clos n'est
+mesuré, elle passe aussi `--cost`, le coût estimé du lot en points de
+chaque fenêtre. Le `run_once_at` de la tâche programmée est l'heure de
+départ que `socle handoff check` imprime.
+
+## 2026-11-28-c — La fin de tour refuse une feuille de route recopiée sous une autre forme, et l'exige après la clôture d'un lot
+
+La section du socle d'AGENTS.md et le skill `socle-batch` disent de
+coller la sortie de `socle roadmap` ; un agent la résumait pourtant à sa
+façon, ses étapes réduites à leurs comptes et à leurs identifiants,
+plusieurs sur une ligne : l'humain ne pouvait ni la lire ni la piloter,
+et devait réclamer la vraie. Désormais, la fin de tour refuse un dernier
+message, que l'agent ait agi ou non, qui donne les étapes de la feuille
+de route sans sa ligne de titre (« La suite de <projet> — <jour> ») :
+une de ses lignes porte un compte d'avancement (`[1/4]`, `[ 0/2 ]`) avec
+un identifiant du backlog, ou il nomme trois des étapes numérotées sous
+« Ensuite ». Une sortie collée passe toujours, et un récap qui ne nomme
+que le prochain jalon aussi. Après `socle close` d'un lot, une marque
+locale (`.socle/trace/lot-clos`) fait exiger, à la fin de tour suivante,
+la ligne de titre dans le dernier message, une fois, comme le récap. Le
+refus dit la voie, en un appel : coller telle quelle la sortie de
+`python3 .socle/socle roadmap --format markdown` ; refusé pour cela
+seul, le message qui la colle n'a pas à redire le récap.
+
+À faire : à la clôture d'un lot par `socle close`, et quand l'humain
+demande la suite, colle telle quelle la sortie de
+`python3 .socle/socle roadmap --format markdown`, sans la résumer.
+
+## 2026-11-28-b — L'état ne demande de trier, à la clôture d'un lot, que les cinq besoins à placer les plus anciens
+
+Quand la réserve comptait beaucoup de besoins à placer, l'état demandait de
+les trier tous à la clôture du lot suivant, un geste plus gros que le lot
+lui-même ; triés ensemble, ils recevaient le même `trié` et revenaient en
+bloc quinze lots plus tard. Désormais, au-delà de cinq, la ligne « besoins
+à placer » de `socle state` garde la liste, mais ne demande à la clôture du
+lot que les cinq plus anciens (sans raison d'abord, puis par `trié`, puis
+par identifiant), et dit combien attendent les lots suivants. Triés cinq
+par cinq, leurs `trié` s'échelonnent, et ils reviennent cinq par cinq. La
+feuille de route compte toujours tout ce qui est à placer, et la clôture
+d'un jalon exige toujours la réserve entière retriée.
+
+À faire : rien ; à la clôture d'un lot, trier les besoins que l'état nomme.
+
 ## 2026-11-28-a — Un besoin qui n'a jamais eu de tâche se clôt « fait » sur ses cases cochées, et l'état ne dit « à fermer » que ce que `socle close` accepte
 
 Le socle fait naître deux sortes de besoins sans tâche : l'attente,

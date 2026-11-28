@@ -41,8 +41,14 @@ at a bound.
 A session starts only if its batch's estimated cost fits in what
 remains of the five-hour window, the tidying-up margin included, and
 never on a week beyond 75%: otherwise, its time moves back to the reset
-of that window, plus five minutes. The use and the resets are read as
-for the wake-ups (the `socle-resume` skill).
+of that window, plus five minutes. The command computes this time: with
+`--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, the usage
+in % (each window's `utilization`, a fraction, times 100) and the reset
+in seconds since 1970 or as an ISO time, in UTC, read as for the
+wake-ups (the `socle-resume` skill). The cost is the largest
+of the last three measured closed batches; without a measure, `--cost
+<five hours>,<week>` gives it. A batch that fits in no whole window is
+refused: split it.
 
 ## The bounds
 
@@ -98,8 +104,9 @@ The handoff written with `--scheduled` (above, `socle-batch` tidied up):
    is made again without it); `title` "Handoff — <batch> — leaves on
    <day> at <human's time>"; `tags` `["passation"]`.
 2. `create_trigger`: `name` "Handoff — <repository>";
-   `persistent_session_id` the created session; `run_once_at` the time of
-   the moment; `prompt` "resume — scheduled session"; `initiation`
+   `persistent_session_id` the created session; `run_once_at` the
+   departure time the guard prints (`departure`), otherwise that of the
+   moment; `prompt` "resume — scheduled session"; `initiation`
    `own_followup`.
 3. The recap gives the link of the created session, its time and how to
    stop it; `Next:` says so.

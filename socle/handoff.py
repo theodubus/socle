@@ -12,7 +12,11 @@ message de l'humain.
   qui l'identifient, et la chaîne) et ce qui attend ; l'agent la commite en
   dernier et pousse. Pour une session programmée (`--scheduled`), les bornes
   d'une chaîne sans l'humain : deux lots menés sans message de lui, ou un
-  prochain lot sans tâche prête, et rien ne se programme.
+  prochain lot sans tâche prête, et rien ne se programme. Puis son heure de
+  départ (ADR-0120), sur l'utilisation des deux fenêtres que l'agent lui
+  passe, en % (la fraction de la plateforme, fois 100), et le coût estimé du lot : le
+  plus grand des trois derniers lots clos mesurés, que `socle start` et
+  `socle close` inscrivent sur la ligne du lot, ou celui que l'agent donne.
 - `check`, sans argument : parmi les passations que l'origine connaît (à la
   tête d'une branche distante, ou qu'un commit d'une branche distante a
   retirées), la plus récente. Reprise par une session dont le retrait n'est
@@ -31,12 +35,13 @@ message de l'humain.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from socle import config, language as langue, memory as memoire, utils as outils
-from socle.messages import trad
+from socle import config, language as langue, memory as memoire, messages, utils as outils
+from socle.messages import a_traduire, trad
 
 DISTANT = "origin"
 # Deux lots menés sans message de l'humain, le lot en cours compris : la
@@ -55,6 +60,233 @@ heure = memoire.heure_utc
 
 class PassationRefusee(Exception):
     """La passation ne s'écrit pas : la raison dit quoi faire d'abord."""
+
+
+# --------------------------------------------------------------------------
+# L'utilisation des fenêtres et le coût des lots (ADR-0120). Le moteur ne lit
+# rien de la plateforme : l'agent lui passe ses chiffres, en %.
+# --------------------------------------------------------------------------
+
+# Les deux fenêtres, dans l'ordre des arguments `--usage` et `--cost`.
+FENETRES = (a_traduire("cinq heures"), a_traduire("semaine"))
+# Ce que chaque fenêtre laisse à un lot : la limite des cinq heures moins la
+# marge du rangement, dix points ; 75 % de la semaine.
+PLAFONDS = (90.0, 75.0)
+# Le départ suit la remise à zéro de la fenêtre qui bloque de cinq minutes.
+APRES_LA_REMISE = timedelta(minutes=5)
+# Les lots clos les plus récents sur lesquels s'estime le prochain.
+LOTS_DE_L_ESTIMATION = 3
+
+
+def _pourcentage(texte: str) -> float:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%?\s*", texte)
+    if not m or float(m[1]) > 100:
+        raise ValueError(texte)
+    return float(m[1])
+
+
+class Fraction(ValueError):
+    """Deux valeurs sous 1, l'une au moins décimale : la fraction que donne
+    la plateforme (`utilization`, 0.54 pour 54 %), lue comme des points, ferait
+    partir une session à 89 % réels (revue de L-0059)."""
+
+
+def _pas_une_fraction(textes: list[str], valeurs: tuple[float, float]) -> tuple[float, float]:
+    if all(v < 1 for v in valeurs) and any("." in t for t in textes):
+        raise Fraction(",".join(textes))
+    return valeurs
+
+
+def note_fraction(erreur: ValueError) -> str:
+    """Ce qu'ajoute au refus d'un `--usage` ou d'un `--cost` illisible une
+    valeur donnée en fraction ; rien sinon."""
+    if not isinstance(erreur, Fraction):
+        return ""
+    return trad(" ; ces valeurs, sous 1, sont des fractions, comme la plateforme les donne (`utilization` : 0.54 "
+                "pour 54 %) : les multiplier par 100")
+
+
+def lire_pourcentages(texte: str) -> tuple[float, float] | None:
+    """Deux pourcentages, les cinq heures puis la semaine : `26,40`, ou tels
+    que la ligne d'une entrée les écrit, `26 %, 40 %` ; `unknown` (ou
+    `inconnue`) rend `None`. `ValueError` sinon, `Fraction` pour deux
+    valeurs sous 1 dont l'une décimale."""
+    t = memoire.nettoyer(texte)
+    if langue.valeur(t) == "inconnue":
+        return None
+    morceaux = t.split(",")
+    if len(morceaux) != 2:
+        raise ValueError(texte)
+    return _pas_une_fraction(morceaux, (_pourcentage(morceaux[0]), _pourcentage(morceaux[1])))
+
+
+def _remise(texte: str) -> datetime:
+    t = texte.strip()
+    try:
+        if t.isascii() and t.isdigit():
+            return datetime.fromtimestamp(int(t), timezone.utc)
+        return heure(t)
+    except (OverflowError, OSError) as e:
+        raise ValueError(texte) from e
+
+
+def lire_utilisation(texte: str) -> tuple[tuple[float, datetime], tuple[float, datetime]]:
+    """L'utilisation de chaque fenêtre et sa remise à zéro, les cinq heures
+    puis la semaine : `68@1764370800,40@2026-12-01T08:00:00Z`, la remise à
+    zéro en secondes depuis 1970 ou en heure ISO, en UTC. `ValueError`
+    sinon, `Fraction` pour deux valeurs sous 1 dont l'une décimale."""
+    morceaux = texte.split(",")
+    if len(morceaux) != 2:
+        raise ValueError(texte)
+    res, valeurs = [], []
+    for m in morceaux:
+        valeur, sep, remise = m.partition("@")
+        if not sep:
+            raise ValueError(texte)
+        valeurs.append(valeur)
+        res.append((_pourcentage(valeur), _remise(remise)))
+    _pas_une_fraction(valeurs, (res[0][0], res[1][0]))
+    return res[0], res[1]
+
+
+def _nombre(v: float) -> str:
+    return f"{round(v, 1):g}"
+
+
+def _pc(v: float, lg: str | None = None) -> str:
+    """Un pourcentage dans une langue, celle des messages par défaut : `26 %`
+    en français, `26%` en anglais."""
+    return f"{_nombre(v)} %" if (lg or messages.langue()) == "fr" else f"{_nombre(v)}%"
+
+
+def texte_pourcentages(valeurs: tuple[float, float] | None, lg: str) -> str:
+    """La valeur de `utilisation-début` ou `utilisation-fin`, dans la langue
+    de la mémoire : `26 %, 40 %`, ou `inconnue`."""
+    if valeurs is None:
+        return langue.mot(langue.VALEURS, "inconnue", lg)
+    return ", ".join(_pc(v, lg) for v in valeurs)
+
+
+def _mesure(e: memoire.Entree, cle: str) -> tuple[float, float] | None:
+    try:
+        return lire_pourcentages(e.meta.get(cle, ""))
+    except ValueError:
+        return None
+
+
+def cout_mesure(e: memoire.Entree) -> tuple[float | None, float | None]:
+    """Le coût d'une entrée du backlog, fenêtre par fenêtre : son utilisation
+    à la fin moins celle du début. `None` pour une fenêtre inconnue à l'un
+    des deux bouts, ou remise à zéro pendant l'entrée (un écart négatif) :
+    elle ne compte pas."""
+    debut, fin = _mesure(e, "utilisation-debut"), _mesure(e, "utilisation-fin")
+    if debut is None or fin is None:
+        return None, None
+    return tuple(f - d if f >= d else None for d, f in zip(debut, fin))
+
+
+def ligne_du_cout(e: memoire.Entree) -> str:
+    """Le coût d'une entrée close avec son utilisation, que `socle close`
+    imprime pour l'entrée du journal de la clôture."""
+    debut, fin = _mesure(e, "utilisation-debut"), _mesure(e, "utilisation-fin")
+    if debut is None or fin is None:
+        return trad("coût de `{id}` : inconnu, faute de l'utilisation de chaque fenêtre à son départ et à sa fin",
+                    id=e.id)
+    morceaux = []
+    for nom, d, f in zip(FENETRES, debut, fin):
+        if f >= d:
+            morceaux.append(trad("{fenetre} +{ecart} points ({debut} → {fin})", fenetre=trad(nom),
+                                 ecart=_nombre(f - d), debut=_pc(d), fin=_pc(f)))
+        else:
+            morceaux.append(trad("{fenetre} remise à zéro pendant le lot ({debut} → {fin}), qui ne compte pas",
+                                 fenetre=trad(nom), debut=_pc(d), fin=_pc(f)))
+    return trad("coût de `{id}` : {couts} — pour l'entrée du journal de la clôture", id=e.id,
+                couts=", ".join(morceaux))
+
+
+def _numero(e: memoire.Entree) -> int:
+    return int(re.sub(r"\D", "", e.id) or 0)
+
+
+def estimer(mem: memoire.Memoire) -> tuple[tuple[float, memoire.Entree] | None,
+                                           tuple[float, memoire.Entree] | None]:
+    """Le coût estimé du prochain lot, fenêtre par fenêtre : le plus grand
+    coût des trois lots clos les plus récents, par numéro, dont cette fenêtre
+    compte, avec le lot qui le donne ; `None` sans aucun."""
+    lots = sorted((e for e in mem.entrees("L") if e.statut in memoire.BACKLOG_CLOS and not e.basculee),
+                  key=_numero, reverse=True)
+    couts = [(cout_mesure(e), e) for e in lots]
+    res = []
+    for k in range(len(FENETRES)):
+        mesures = [(c[k], ident) for c, ident in couts if c[k] is not None][:LOTS_DE_L_ESTIMATION]
+        res.append(max(mesures, key=lambda m: m[0]) if mesures else None)
+    return res[0], res[1]
+
+
+def _a_la_minute(t: datetime) -> datetime:
+    """`t` arrondi à la minute au-dessus."""
+    t = t.astimezone(timezone.utc).replace(microsecond=0)
+    return t if t.second == 0 else t.replace(second=0) + timedelta(minutes=1)
+
+
+def minute_qui_suit(t: datetime) -> datetime:
+    return _a_la_minute(t + timedelta(minutes=1))
+
+
+@dataclass
+class Depart:
+    """L'heure de départ d'une session programmée, et le jugement de chaque
+    fenêtre qui la donne."""
+
+    heure: datetime
+    motifs: list[str]
+
+
+def juger_depart(maintenant: datetime, utilisation: tuple[tuple[float, datetime], tuple[float, datetime]],
+                 cout: tuple[float, float]) -> Depart:
+    """L'heure de départ (ADR-0120) : la minute qui suit si l'utilisation
+    plus le coût tient sous le plafond de chaque fenêtre, bornes comprises ;
+    sinon la remise à zéro de la fenêtre qui bloque plus cinq minutes, à
+    l'heure de laquelle chaque fenêtre se rejuge, celle dont la remise à
+    zéro est passée à zéro. Refusé, par `PassationRefusee`, pour un coût
+    qui ne tient dans aucune fenêtre entière."""
+    for nom, c, plafond in zip(FENETRES, cout, PLAFONDS):
+        if c > plafond:
+            raise PassationRefusee(trad("le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune "
+                                        "fenêtre entière, qui en laisse {plafond} au plus, la marge comprise : le "
+                                        "découper en lots plus petits", fenetre=trad(nom), cout=_nombre(c),
+                                        plafond=_nombre(plafond)))
+
+    def tient(k: int, t: datetime) -> bool:
+        u, remise = utilisation[k]
+        return round((0.0 if remise <= t else u) + cout[k], 6) <= PLAFONDS[k]
+
+    t = minute_qui_suit(maintenant)
+    while not all(tient(k, t) for k in range(len(FENETRES))):
+        # Une fenêtre qui bloque se remet à zéro après `t` : `t` avance
+        # strictement, et chaque fenêtre ne bloque qu'une fois.
+        t = max(_a_la_minute(utilisation[k][1] + APRES_LA_REMISE) for k in range(len(FENETRES))
+                if not tient(k, t))
+    motifs = []
+    for nom, (u, remise), c, plafond in zip(FENETRES, utilisation, cout, PLAFONDS):
+        total = round(u + c, 6)
+        if total <= plafond:
+            motifs.append(trad("{fenetre} : {u} + {c} = {total}, sous {plafond}", fenetre=trad(nom),
+                               u=_pc(u), c=_nombre(c), total=_pc(total), plafond=_pc(plafond)))
+        else:
+            motifs.append(trad("{fenetre} : {u} + {c} = {total}, au-delà de {plafond} : le départ suit sa remise à "
+                               "zéro, à {remise}", fenetre=trad(nom), u=_pc(u), c=_nombre(c), total=_pc(total),
+                               plafond=_pc(plafond), remise=remise.strftime(FORMAT_HEURE)))
+    return Depart(t, motifs)
+
+
+def depart_a_programmer(p: memoire.Passation, maintenant: datetime | None = None) -> datetime | None:
+    """L'heure que la tâche programmée reçoit (`run_once_at`) : le départ de
+    la passation, ou la minute qui suit quand il est passé ; jamais dans le
+    passé. `None` sans départ."""
+    if p.depart is None:
+        return None
+    return max(p.depart, minute_qui_suit(maintenant or datetime.now(timezone.utc)))
 
 
 @dataclass
@@ -116,18 +348,27 @@ def branche_de_travail(racine: Path) -> str:
 
 
 def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, programmee: bool = False,
-           maintenant: datetime | None = None) -> memoire.Passation:
+           maintenant: datetime | None = None,
+           utilisation: tuple[tuple[float, datetime], tuple[float, datetime]] | None = None,
+           cout: tuple[float, float] | None = None) -> memoire.Passation:
     """Écrit la passation (`memory/handoff.md`), dans la langue de la
     mémoire, et la rend. `chaine` : les lots menés sans message de
     l'humain, le lot en cours compris ; la passation que l'humain fait
     reprendre porte 0. `programmee` : refusé à la borne de la chaîne ou sans
-    tâche prête au prochain lot. Réécrite, elle reçoit une heure nouvelle."""
+    tâche prête au prochain lot ; puis sans `utilisation` (celle de chaque
+    fenêtre et sa remise à zéro), sans `cout` ni lot clos qui le mesure, ou
+    pour un coût qui ne tient dans aucune fenêtre ; sinon, la passation
+    porte son heure de départ et ses chiffres (ADR-0120). Réécrite, elle
+    reçoit une heure nouvelle."""
     racine = projet.racine
     if chaine < 0:
         raise PassationRefusee(trad("`--chain` compte des lots : 0 ou plus"))
     if chaine and not programmee:
         raise PassationRefusee(trad("la passation que l'humain fait reprendre porte la chaîne 0, que sa demande remet "
                                     "à zéro : `--chain` va avec `--scheduled`"))
+    if (utilisation or cout) and not programmee:
+        raise PassationRefusee(trad("l'heure de départ ne se calcule que pour une session programmée : `--usage` et "
+                                    "`--cost` vont avec `--scheduled`"))
     if programmee and chaine >= BORNE_DE_LA_CHAINE:
         raise PassationRefusee(trad("chaîne : {n} lots menés sans message de l'humain, sa borne est {borne} : ne rien "
                                     "programmer ; écrire la passation sans `--scheduled`, et le récap dit à l'humain "
@@ -141,15 +382,38 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
                                     "l'humain, ou rien n'est prêt) : ne rien programmer ; écrire la passation sans "
                                     "`--scheduled`, et le récap dit à l'humain de demander la reprise dans une "
                                     "session neuve"))
+    if programmee and utilisation is None:
+        raise PassationRefusee(trad("une session programmée part sur l'utilisation de chaque fenêtre : `--usage "
+                                    "<cinq heures>@<remise à zéro>,<semaine>@<remise à zéro>`, en % (la fraction "
+                                    "`utilization` que donne la plateforme, fois 100), la remise à zéro en secondes "
+                                    "depuis 1970 ou en heure ISO, en UTC"))
+    lg = langue.du_projet(projet)
+    sources = ["--cost"] * len(FENETRES)
+    if programmee and cout is None:
+        estime = estimer(memoire.Memoire.charger(racine))
+        manquent = [trad(nom) for nom, e in zip(FENETRES, estime) if e is None]
+        if manquent:
+            raise PassationRefusee(trad("le coût du prochain lot ne s'estime pas : aucun lot clos ne mesure son coût "
+                                        "({fenetres}), par `socle start` puis `socle close` avec `--usage` ; `--cost "
+                                        "<cinq heures>,<semaine>` le donne, en points de chaque fenêtre",
+                                        fenetres=", ".join(manquent)))
+        # Un lot privé ne se nomme pas dans la passation, publique.
+        cout = tuple(e[0] for e in estime)
+        sources = [langue.mot(langue.TEXTES, "lot-prive", lg) if e[1].prive else e[1].id for e in estime]
     quand = (maintenant or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
     chemin = racine / projet.chemins.passation
     avant = memoire.lire_passation(chemin.read_text(encoding="utf-8"))[0] if chemin.is_file() else None
     if avant and avant.ecrite >= quand:
         quand = avant.ecrite + timedelta(seconds=1)
-    lg = langue.du_projet(projet)
+    depart = juger_depart(quand, utilisation, cout) if programmee else None
     attente = (attente or "").strip().rstrip(".") or langue.mot(langue.TEXTES, "rien", lg)
+    chiffres = {}
+    if depart:
+        chiffres = {"depart": depart.heure, "motifs": tuple(depart.motifs),
+                    "utilisation": ", ".join(f"{_pc(u, lg)} @ {r.strftime(FORMAT_HEURE)}" for u, r in utilisation),
+                    "cout": ", ".join(f"{_pc(c, lg)} ({s})" for c, s in zip(cout, sources))}
     p = memoire.Passation(quand, branche, chaine,
-                          langue.mot(langue.TEXTES, "attente-passation", lg).format(attente=attente))
+                          langue.mot(langue.TEXTES, "attente-passation", lg).format(attente=attente), **chiffres)
     outils.ecrire(chemin, memoire.texte_passation(p, lg))
     return p
 

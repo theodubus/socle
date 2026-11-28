@@ -53,6 +53,15 @@ CHAMPS = {
     "ecrite": {"fr": "écrite", "en": "written"},
     "branche": {"fr": "branche", "en": "branch"},
     "chaine": {"fr": "chaîne", "en": "chain"},
+    # Le départ d'une passation programmée et ses chiffres, sur une seconde
+    # ligne `>` (ADR-0120).
+    "depart": {"fr": "départ", "en": "departure"},
+    "utilisation": {"fr": "utilisation", "en": "usage"},
+    "cout": {"fr": "coût", "en": "cost"},
+    # L'utilisation de chaque fenêtre au début et à la fin d'une entrée du
+    # backlog, que `socle start` et `socle close` écrivent (ADR-0120).
+    "utilisation-debut": {"fr": "utilisation-début", "en": "usage-start"},
+    "utilisation-fin": {"fr": "utilisation-fin", "en": "usage-end"},
 }
 
 # Statuts, par type d'entrée : « abandoned » est une entrée du backlog
@@ -77,7 +86,10 @@ VALEURS = {"humain": {"fr": "humain", "en": "human"}, "seance": {"fr": "séance"
            "jalon": {"fr": "jalon", "en": "milestone"}, "lot": {"fr": "lot", "en": "batch"},
            "haute": {"fr": "haute", "en": "high"}, "basse": {"fr": "basse", "en": "low"},
            # Dans `ref` : le commit qui clôt l'entrée (ADR-0117).
-           "ce-commit": {"fr": "ce commit", "en": "this commit"}}
+           "ce-commit": {"fr": "ce commit", "en": "this commit"},
+           # Dans `utilisation-début` et `utilisation-fin` : `--usage unknown`
+           # (ADR-0120).
+           "inconnue": {"fr": "inconnue", "en": "unknown"}}
 
 # La section d'une tâche (et d'un lot ou d'un jalon qui en a une) qui dit ce
 # qui la rend faite (D-0064) : des cases à cocher, toutes cochées avant de la
@@ -178,6 +190,9 @@ TEXTES = {
     "titre-passation": {"fr": "Passation", "en": "Handoff"},
     "attente-passation": {"fr": "Ce qui attend : {attente}.", "en": "What is waiting: {attente}."},
     "rien": {"fr": "rien", "en": "nothing"},
+    # Le lot qui donne le coût estimé d'une passation programmée, quand il est
+    # privé : son identifiant ne s'écrit pas en public (ADR-0120).
+    "lot-prive": {"fr": "lot privé", "en": "private batch"},
     # L'entrée du journal où `socle archive` range les consignes levées.
     "titre-consignes-rangees": {"fr": "Consignes levées rangées dans le journal",
                                 "en": "Lifted directives moved to the journal"},

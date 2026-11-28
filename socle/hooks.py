@@ -2786,13 +2786,31 @@ def _appels_externes(racine: Path, session: str) -> bool:
 # Ce que trace un refus de la fin de tour pour les seuls liens du message
 # (`exiger_recap`) : un lien mort, une demande citée sans son lien.
 REFUS_DES_LIENS = frozenset({"liens", "lien-de-demande"})
+# Ce qu'elle trace pour la seule feuille de route (B-0392) : recopiée sous
+# une autre forme que sa sortie, absente après la clôture d'un lot. Le
+# message qui la colle n'a pas à redire le récap, comme pour les liens.
+REFUS_DE_LA_FEUILLE = frozenset({"feuille-recopiee", "feuille-absente"})
+# La marque locale que `socle close` laisse à la clôture d'un lot : la fin
+# de tour suivante exige la feuille de route (B-0392).
+LOT_CLOS = ".socle/trace/lot-clos"
+
+
+def marquer_lot_clos(racine: Path, ident: str):
+    """Après la clôture du lot `ident` : la fin de tour suivante exige, dans
+    le dernier message, la ligne de titre de la feuille de route."""
+    p = racine / LOT_CLOS
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(ident + "\n", encoding="utf-8")
+    except OSError:
+        pass  # sans marque, la fin de tour n'exige rien : la clôture, elle, est faite
 
 
 def _refus_des_seuls_liens(racine: Path, session: str) -> bool:
     """La fin de tour précédente de cette session a-t-elle refusé le message
-    pour ses seuls liens ? Ce qu'elle a tracé entre elle et celle-ci
-    (`tracer_refus`) : ni un récap qui manque, ni une branche absente, ni un
-    contrôle en échec."""
+    pour ses seuls liens, ou sa seule feuille de route ? Ce qu'elle a tracé
+    entre elle et celle-ci (`tracer_refus`) : ni un récap qui manque, ni une
+    branche absente, ni un contrôle en échec."""
     if not session:
         return False
     siennes = [l for l in (x.split("\t") for x in config.lire_trace(racine)) if len(l) >= 4 and l[2] == session]
@@ -2801,13 +2819,14 @@ def _refus_des_seuls_liens(racine: Path, session: str) -> bool:
         return False
     refus = [l[3] for l in siennes[stops[-2] + 1:stops[-1]] if l[1] == "Refus" and l[3].startswith("Stop:")]
     quoi = set(refus[-1][len("Stop:"):].split(",")) if refus else set()
-    return bool(quoi) and quoi <= REFUS_DES_LIENS
+    return bool(quoi) and quoi <= REFUS_DES_LIENS | REFUS_DE_LA_FEUILLE
 
 
 def recap_deja_lu(projet: config.Projet, entree: dict) -> bool:
     """B-0371 : dans ce tour, la fin de tour a refusé un message pour ses
-    seuls liens, et ce message portait le récap. L'humain l'a lu une fois :
-    le message qui corrige ces liens n'a pas à le redire. Ce que la fin de
+    seuls liens (ou sa seule feuille de route, B-0392), et ce message
+    portait le récap. L'humain l'a lu une fois : le message qui corrige ces
+    liens, ou colle la feuille de route, n'a pas à le redire. Ce que la fin de
     tour lit déjà, sans rien écrire de neuf : la relance du hook
     (`stop_hook_active`), sa trace, qui dit pourquoi il a refusé, et le
     transcript, qui garde le message refusé avant le refus."""
@@ -2824,11 +2843,13 @@ def recap_deja_lu(projet: config.Projet, entree: dict) -> bool:
 def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None = None) -> int:
     """Un tour où l'agent a agi se termine par un récap et deux lignes,
     `Pour toi :` et `Ensuite :`. Tout dernier message,
-    qu'il ait agi ou non, ne donne que des liens que l'humain peut suivre.
+    qu'il ait agi ou non, ne donne que des liens que l'humain peut suivre,
+    et ne recopie pas la feuille de route sous une autre forme que sa
+    sortie ; après la clôture d'un lot (`LOT_CLOS`), il la donne (B-0392).
     `avertissement`, celui des étapes rapides que la fin de tour vient de
     lancer, ne change rien à ce jugement : il se joint au message à
     l'humain, et à la raison donnée à l'agent si le hook bloque (B-0258)."""
-    from socle import human as humain, links as liens
+    from socle import human as humain, links as liens, roadmap as feuille
 
     racine = projet.racine
     fichier = racine / ".socle/trace/derniere-fin-de-tour"
@@ -2868,7 +2889,17 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
         avertissement = "\n\n".join(x for x in (avertissement, trad(
             "branche(s) à supprimer non vérifiée(s), l'origine ne répondant pas : {branches}",
             branches=", ".join(f"`{b}`" for b in non_verifiees))) if x)
-    if not (manque or morts or sans_lien or absentes):
+    # La feuille de route (B-0392) : recopiée sous une autre forme que sa
+    # sortie, ou absente après la clôture d'un lot. La marque de la clôture
+    # tombe quand le message la donne, ou après le rappel unique.
+    cloture = racine / LOT_CLOS
+    titre = feuille.porte_le_titre(message)
+    recopiee = None if titre else feuille.recopie(message, lambda: memoire.Memoire.charger(racine))
+    sans_feuille = not titre and cloture.is_file()
+    lot = cloture.read_text(encoding="utf-8", errors="replace").strip() if sans_feuille else ""
+    if titre or entree.get("stop_hook_active"):
+        cloture.unlink(missing_ok=True)
+    if not (manque or morts or sans_lien or absentes or recopiee or sans_feuille):
         if a_agi:
             retenir()
         return dire(None)
@@ -2878,7 +2909,9 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
         defauts = ([trad("sans {manque}", manque=trad(" ni ").join(manque))] if manque else []) + (
             [trad("{n} lien(s) que l'humain ne pourra pas suivre", n=len(morts) + len(sans_lien))]
             if morts or sans_lien else []) + (
-            [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else [])
+            [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else []) + (
+            [trad("avec la feuille de route recopiée sous une autre forme que sa sortie")] if recopiee else []) + (
+            [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else [])
         return dire({"systemMessage": trad("fin d'intervention {defauts}, malgré un rappel",
                                            defauts=", ".join(defauts))})
     raisons = []
@@ -2912,9 +2945,29 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "Ton dernier message cite {demandes}, en attente de l'humain, sans son lien : il doit pouvoir l'ouvrir "
             "d'un clic. Ajoute la sortie de `socle url {ids}`.",
             demandes=", ".join(sans_lien), ids=" ".join(sans_lien)))
-    if (morts or sans_lien) and a_agi and not (manque or absentes):
-        raisons.append(trad("Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le "
+    if recopiee or sans_feuille:
+        pourquoi = []
+        if recopiee:
+            preuve = (trad("la ligne « {ligne} »", ligne=recopiee.ligne[:120]) if recopiee.ligne
+                      else trad("les étapes {etapes}", etapes=", ".join(recopiee.etapes)))
+            pourquoi.append(trad(
+                "Ton dernier message donne la feuille de route sous une autre forme que sa sortie ({preuve}) : "
+                "ainsi résumée, l'humain ne la lit ni ne la pilote.", preuve=preuve))
+        if sans_feuille:
+            pourquoi.append(trad(
+                "Le lot {lot} vient d'être clos (`socle close`), et ton dernier message ne donne pas la feuille de "
+                "route : à la clôture d'un lot, l'humain la reçoit sans avoir à la demander.", lot=lot or "?"))
+        raisons.append(" ".join(pourquoi) + "\n" + trad(
+            "Colle telle quelle, en un seul appel, la sortie de `python3 .socle/socle roadmap --format markdown` : "
+            "son bloc de code, sa ligne de titre comprise, sans la résumer ni la récrire."))
+    if a_agi and not (manque or absentes) and (morts or sans_lien):
+        raisons.append(trad("Ton récap, l'humain l'a lu : le message qui corrige ces liens et colle la feuille de "
+                            "route n'a pas à le redire.") if recopiee or sans_feuille else
+                       trad("Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le "
                             "redire."))
+    elif a_agi and not (manque or absentes) and (recopiee or sans_feuille):
+        raisons.append(trad("Ton récap, l'humain l'a lu : le message qui ne colle que la feuille de route n'a pas "
+                            "à le redire."))
     if absentes:
         raisons.append(trad(
             "Ton dernier message donne à l'humain, dans « Pour toi », à supprimer {branches}, que l'origine n'a plus "
@@ -2922,7 +2975,9 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "supprimer, vérifiées sur l'origine, sont celles que donne l'état (`python3 .socle/socle state`).",
             branches=", ".join(f"`{b}`" for b in absentes)))
     tracer_refus(racine, "Stop", ",".join(x for x, oui in (("recap", manque), ("liens", morts), ("lien-de-demande", sans_lien),
-                                                          ("branches", absentes)) if oui), entree.get("session_id", ""))
+                                                          ("branches", absentes), ("feuille-recopiee", recopiee),
+                                                          ("feuille-absente", sans_feuille)) if oui),
+                 entree.get("session_id", ""))
     return dire({"decision": "block", "reason": "\n\n".join(raisons)})
 
 

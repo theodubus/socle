@@ -14,6 +14,78 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-11-28-d — The scheduled handoff computes its departure time on the usage of the two windows and the measured cost of the last batches
+
+The `socle-handoff` skill said that a scheduled session starts only if
+its batch's estimated cost fits in what remains of the five-hour window
+and of the week, but nothing checked it, and no batch cost was measured:
+a session could start at 68% of the window and finish its batch at the
+tidying-up threshold. From now on, `socle handoff write --scheduled`
+requires `--usage <five hours>@<reset>,<week>@<reset>`, the usage of each
+window in % (the `utilization` fraction the platform gives, times 100;
+a fraction is refused), and computes the departure time
+itself: the next minute if the usage plus the batch's cost fits under
+90% of the five hours and under 75% of the week, otherwise the reset of
+the window that blocks, plus five minutes; a batch that fits in no whole
+window is refused. The cost is the largest of the last three measured
+closed batches, or that of `--cost <five hours>,<week>`; without either,
+the scheduled handoff is refused. The handoff writes its departure and
+its figures on a second `>` line, and `socle handoff check` gives the
+time to schedule (`run_once_at`), never in the past. The cost is
+measured by a new command, `socle start <ID>`, which sets a backlog
+entry in progress, and by `socle close`: with `--usage <five
+hours>,<week>` (or `--usage unknown`), which they require of a batch,
+they record `usage-start` and `usage-end` on its metadata line, and a
+batch's closure prints its cost.
+
+To do: at a batch's announcement, set it in progress with `python3
+.socle/socle start L-NNNN --usage <five hours>,<week>`; at its closure,
+`python3 .socle/socle close L-NNNN --usage <five hours>,<week>`, and note
+in the journal the cost it prints. A batch already in progress at the
+update closes the same way, its cost unknown. A scheduled handoff passes
+`--usage`; as long as no closed batch is measured, it also passes
+`--cost`, the batch's estimated cost in points of each window. The
+scheduled task's `run_once_at` is the departure time that `socle handoff
+check` prints.
+
+## 2026-11-28-c — The end of turn refuses a roadmap copied in another form, and requires it after a batch is closed
+
+The socle section of AGENTS.md and the `socle-batch` skill say to paste
+the output of `socle roadmap`; an agent nevertheless summed it up its own
+way, its steps reduced to their counts and identifiers, several on one
+line: the human could neither read it nor steer by it, and had to ask
+for the real one. From now on, the end of turn refuses a last message,
+whether the agent acted or not, that gives the steps of the roadmap
+without its title line (“The roadmap of <project> — <day>”): one of its
+lines carries a progress count (`[1/4]`, `[ 0/2 ]`) with a backlog
+identifier, or it names three of the steps numbered under “Next”. A
+pasted output always passes, and so does a recap that names only the
+next milestone. After `socle close` of a batch, a local mark
+(`.socle/trace/lot-clos`) makes the next end of turn require the title
+line in the last message, once, like the recap. The refusal says the way,
+in one call: paste as is the output of
+`python3 .socle/socle roadmap --format markdown`; refused for that alone,
+the message that pastes it need not repeat the recap.
+
+To do: when a batch is closed by `socle close`, and when the human asks
+for the roadmap, paste as is the output of
+`python3 .socle/socle roadmap --format markdown`, without summing it up.
+
+## 2026-11-28-b — At the closing of a batch, the state asks to sort only the five oldest needs to place
+
+When the reserve held many needs to place, the state asked to sort them all
+at the closing of the next batch, a gesture bigger than the batch itself;
+sorted together, they got the same `sorted` and came back as one block
+fifteen batches later. Now, beyond five, the "needs to place" line of
+`socle state` keeps the list, but asks at the closing of the batch only for
+the five oldest (without a reason first, then by `sorted`, then by
+identifier), and says how many wait for the next batches. Sorted five by
+five, their `sorted` values are staggered, and they come back five by five.
+The roadmap still counts everything to place, and closing a milestone still
+requires the whole reserve sorted again.
+
+To do: nothing; at the closing of a batch, sort the needs the state names.
+
 ## 2026-11-28-a — A need that never had a task closes “done” on its checked boxes, and the state calls “to close” only what `socle close` accepts
 
 The socle gives rise to two kinds of needs without tasks: the wait, filed
