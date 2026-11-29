@@ -352,8 +352,11 @@ def texte_passation(p: Passation, lg: str) -> str:
 # se reconnaissent seuls.
 # Une forme entre accents graves commence sans espace : sinon « `commit:` et
 # la suite » se lirait comme une référence qui court jusqu'au prochain accent.
+# Le type commence un mot : ni lettre, ni chiffre, ni tiret avant lui. Sinon
+# le champ d'un refus du journal des hooks, `git-pre-commit:hooks.filtre`,
+# recopié dans une entrée, se lirait comme un commit `hooks.filtre` (B-0388).
 REF_RE = re.compile(
-    r"(?P<type>commit|fichier|file|cmd|url):(?:`(?P<entre>[^`\s][^`]*)`|(?P<nu>[^\s,;`]+))"
+    r"(?<![\w-])(?P<type>commit|fichier|file|cmd|url):(?:`(?P<entre>[^`\s][^`]*)`|(?P<nu>[^\s,;`]+))"
 )
 
 

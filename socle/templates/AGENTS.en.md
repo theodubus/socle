@@ -67,7 +67,7 @@ own once the context is lost, and whose link is given in the conversation.
 The human answers in the conversation; the agent records their answer word
 for word, never choosing it, and copies it into the journal. A decision that
 needs context, approving a document included, is always written as a
-request; never in the agent's question widget. What the human settles
+request. What the human settles
 in the conversation, of their own accord or on a short question asked in
 the text of the answer, is recorded at once in the same way, in session.
 How: the skill `socle-request`. A need whose design is not settled first
@@ -132,10 +132,10 @@ the backlog (`socle new batch`) and run following the `socle-batch`
 skill. Before the push of a batch that adds or changes a guardrail, a format
 other parts read, or more than 150 lines of code and tests, it has it
 reviewed by a reviewer without context, against the “Done when” of its
-tasks; another batch, it rereads itself (the `socle-review` skill). A need whose design is
-not settled writes its specification before its code; a need that adds
-or changes a guardrail, its threat model (its `## Threat model` section,
-or the decision it cites). Only blocking findings are fixed in the batch;
+tasks; another batch, it rereads itself (the `socle-review` skill). Before its code, a need
+writes its specification if it is not settled, its threat model if it adds
+or changes a guardrail (its `## Threat model` section, or the decision it
+cites). Only blocking findings are fixed in the batch;
 another goes to the backlog if it matters and was seen in real use, or
 if its effect would be irreversible; otherwise it is dismissed, and comes
 back if seen. In the backlog, it becomes a task
@@ -169,7 +169,7 @@ guardrails (`proto/` by default).
 ### Never
 
 - complete a head SHA, invent an identifier or a reference;
-- write to a protected file (policy, adapter, engine lock, hooks, CI, human answers);
+- write to a protected file (policy, adapter, engine lock, hooks, CI, human answers), nor by an inline script a text that cites its path: the write or edit tool writes it;
 - answer on the human's behalf (`socle answer` without `--relayed` and a quote), or run `socle approve` or `socle private install`, which are for the human only;
 - bypass a hook (`--no-verify`);
 - ask the human a question in the agent's question widget.

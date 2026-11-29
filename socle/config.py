@@ -109,6 +109,12 @@ def chemin_trace(racine: Path) -> Path:
     return racine / TRACE
 
 
+# Les étages qu'un refus de la trace nomme en tête de son champ
+# `étage:contrôle` (`tracer_refus`). Ce champ, recopié dans un texte, n'est
+# pas un `depot:chemin` (B-0388).
+ETAGES_DE_LA_TRACE = ("PreToolUse", "Stop", "git-pre-commit", "git-commit-msg", "git-pre-push")
+
+
 def lire_trace(racine: Path) -> list[str]:
     """Les lignes de la trace."""
     p = chemin_trace(racine)

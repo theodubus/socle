@@ -69,7 +69,7 @@ quand le contexte est perdu, et dont le lien se donne dans la conversation.
 L'humain répond dans la conversation ; l'agent consigne sa réponse mot pour
 mot, sans jamais la choisir, et la recopie au journal. Une décision qui
 demande du contexte, approuver un document compris, s'écrit toujours en
-demande ; jamais dans le widget de questions de l'agent. Ce que l'humain tranche
+demande. Ce que l'humain tranche
 dans la conversation, de lui-même ou sur une question courte posée dans le
 texte de la réponse, se consigne aussitôt de même, en séance. Comment : le
 skill `socle-request`. Un besoin dont la conception n'est pas tranchée pose
@@ -99,7 +99,7 @@ qu'on le demande :
 La lecture se prouve : une décision, une demande ou une entrée du backlog
 nouvelles citent ce qu'elles ont lu avec son empreinte (`ADR-NNNN@xxxxxxxx`,
 `lu : decisions@…`, `lu : backlog@…`) ; une consigne, partout. Une empreinte périmée ou inventée est
-refusée ; il faut relire l'entrée. `socle new` pose l'empreinte de l'index.
+refusée : relire l'entrée. `socle new` pose l'empreinte de l'index.
 
 ### Les skills
 
@@ -136,9 +136,9 @@ s'applique à elle, jamais celui en cours. Il se garde au backlog
 change un garde-fou, un format que d'autres parties lisent, ou plus de
 150 lignes de code et de tests, il le fait relire par un relecteur sans
 contexte, contre le « Fait quand » de ses tâches ; un autre lot, il le
-relit lui-même (le skill `socle-review`). Un besoin dont la conception n'est pas tranchée écrit sa
-spécification avant son code ; un besoin qui pose ou change un garde-fou,
-son modèle de menace (sa section `## Modèle de menace`, ou la décision
+relit lui-même (le skill `socle-review`). Avant son code, un besoin écrit sa
+spécification s'il n'est pas tranché, son modèle de menace s'il pose ou
+change un garde-fou (sa section `## Modèle de menace`, ou la décision
 qu'il cite). Seuls les constats bloquants se corrigent dans le lot ; un
 autre va au backlog s'il est important et vu en usage réel, ou d'effet
 irréversible ; sinon il s'écarte, et revient s'il est vu. Au backlog, il devient une tâche si sa
@@ -172,7 +172,7 @@ des garde-fous (`proto/` par défaut).
 ### Ne jamais
 
 - compléter un SHA de tête, inventer un identifiant ou une référence ;
-- écrire dans un fichier protégé (politique, adaptateur, verrou du moteur, hooks, CI, réponses humaines) ;
+- écrire dans un fichier protégé (politique, adaptateur, verrou du moteur, hooks, CI, réponses humaines), ni par un script en ligne un texte qui cite son chemin : l'outil d'écriture ou d'édition l'écrit ;
 - répondre à la place de l'humain (`socle answer` sans `--relayed` ni citation), ou lancer `socle approve` ou `socle private install`, réservés à l'humain ;
 - contourner un hook (`--no-verify`) ;
 - poser une question à l'humain dans le widget de questions de l'agent.

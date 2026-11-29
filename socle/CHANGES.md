@@ -15,6 +15,41 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-29-b — La section du socle d'AGENTS.md dit comment écrire un texte qui cite un chemin protégé
+
+Le hook de l'agent refuse un script en ligne dont le texte cite un chemin
+protégé, faute de savoir où il écrit, et son refus dit la voie : l'outil
+d'écriture. Mais rien ne la disait avant le refus, et l'agent qui
+écrivait ainsi une entrée de la mémoire payait un refus et un appel de
+plus. La section du socle d'AGENTS.md le dit désormais, dans « Ne
+jamais », avec l'écriture d'un fichier protégé : un texte qui cite un
+chemin protégé ne s'écrit pas par un script en ligne, mais par l'outil
+d'écriture ou d'édition de l'agent. Le hook ne change pas. Pour lui faire
+place, la section se resserre sans perdre de règle : le widget de
+questions n'est plus interdit qu'une fois, dans « Ne jamais », et la
+livraison dit en une phrase qu'avant son code, un besoin écrit sa
+spécification s'il n'est pas tranché, son modèle de menace s'il pose ou
+change un garde-fou.
+
+À faire : rien ; l'installeur récrit la section.
+
+## 2026-11-29-a — Le champ d'un refus du journal des hooks, recopié dans la mémoire, n'est plus lu comme une référence
+
+Le journal local des hooks classe chaque refus par un champ
+`étage:contrôle`. Recopié dans une entrée de la mémoire, celui de l'étage
+git-pre-commit (`git-pre-commit:hooks.filtre`) se lisait comme une
+référence de commit, refusée par `memoire.references` (« n'est pas un
+SHA ») ; entre accents graves, celui d'un contrôle à point
+(`git-pre-push:docs.copie`) se lisait comme le chemin d'un autre dépôt,
+averti comme non déclaré. Désormais, un type de référence (`commit:`,
+`fichier:`, `file:`, `cmd:`, `url:`) ne s'ouvre qu'en début de mot : ni
+après une lettre, un chiffre, un tiret bas ou un tiret ; et un étage du
+journal (`PreToolUse`, `Stop`, `git-pre-commit`, `git-commit-msg`,
+`git-pre-push`) n'est pas un dépôt. Une référence après une espace, une
+parenthèse ou un accent grave reste lue et vérifiée.
+
+À faire : rien ; un relevé des refus peut citer leur champ tel quel.
+
 ## 2026-11-28-d — La passation programmée calcule son heure de départ sur l'utilisation des deux fenêtres et le coût mesuré des derniers lots
 
 Le skill `socle-handoff` disait qu'une session programmée ne part que si

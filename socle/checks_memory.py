@@ -540,6 +540,8 @@ def depot_non_declare(ctx, jeton: str, connus: set[str] | None = None) -> str | 
     m = re.match(r"^([A-Za-z0-9][\w.+-]*):([^:\s]*/[^\s]*|[^:\s/]+\.\w+)$", jeton.strip())
     if not m or m.group(1).lower() in SCHEMAS or m.group(2).startswith("//") or REVISION.match(m.group(1)):
         return None
+    if m.group(1) in config.ETAGES_DE_LA_TRACE:
+        return None  # le champ d'un refus de la trace des hooks, `git-pre-commit:hooks.filtre` (B-0388)
     if connus is None:
         connus = set(ctx.projet.gf("references", "repos", defaut=[]) or [])
     return None if m.group(1) in connus else m.group(1)
