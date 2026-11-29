@@ -14,6 +14,27 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-11-29-c — An agent commit from git revert, cherry-pick or merge is judged at commit, and a merge against its base after the merge
+
+`git revert`, `git cherry-pick` and `git merge` do not run the
+pre-commit hook, nor, except `git merge`, commit-msg: a defect they brought was seen
+only at push, and a revert's commit took the pass of the agent's filter
+that the next commit expected. The pre-commit hook now records what it
+judged of an agent commit; prepare-commit-msg judges the one it did not
+see go by, the same way (the one-commit-per-command rule, the quick
+checks), then its message as commit-msg does, except for `git merge`.
+Refused, the commit leaves its changes in the index: `git commit`, in a
+separate command, resumes it, then, in a series of commits, `git
+cherry-pick --continue` or `git revert --continue` resumes the next ones.
+During a merge, the index is judged against the base
+the merge commit will have, not the one before the merge, which wrongly
+refused merging the default branch into a branch started earlier. The
+commits `git rebase` replays, which prepare-commit-msg does not judge,
+and those of `git am` are still judged at push. The
+human's commits do not change.
+
+To do: nothing; the git hooks call the engine, which the update copies.
+
 ## 2026-11-29-b — The socle's section of AGENTS.md says how to write a text that cites a protected path
 
 The agent hook refuses an inline script whose text cites a protected

@@ -2987,14 +2987,110 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
 
 
 def git_pre_commit(projet: config.Projet) -> int:
+    tracer(projet.racine, "git-pre-commit")
+    if juger_avant_commit(projet, "git-pre-commit"):
+        return 1
+    if os.environ.get("CLAUDECODE"):
+        noter_le_jugement_avant_commit(projet.racine)
+    return 0
+
+
+# Ce que le hook avant commit a jugé d'un commit d'agent, la tête et l'arbre
+# de l'index, dans le dossier git du worktree (ADR-0121) : prepare-commit-msg
+# y lit s'il a vu passer le commit qui se prépare.
+NOTE_AVANT_COMMIT = "socle/pre-commit"
+
+
+def _note_avant_commit(racine: Path) -> Path | None:
+    chemin = outils.git(racine, "rev-parse", "--path-format=absolute", "--git-path", NOTE_AVANT_COMMIT,
+                        check=False).strip()
+    return Path(chemin) if chemin else None
+
+
+def _ce_que_le_commit_enregistre(racine: Path) -> str | None:
+    """La tête et l'arbre de l'index : ce que le commit qui se prépare
+    enregistre. `None` sans arbre (hors d'un dépôt)."""
+    arbre = outils.arbre_de_l_index(racine)
+    if not arbre:
+        return None
+    return f"{outils.git(racine, 'rev-parse', '--verify', '-q', 'HEAD', check=False).strip()} {arbre}"
+
+
+def noter_le_jugement_avant_commit(racine: Path) -> None:
+    """Le hook avant commit a accepté ce commit d'agent : il note la tête et
+    l'arbre qu'il a jugés (ADR-0121, point 1)."""
+    note, juge = _note_avant_commit(racine), _ce_que_le_commit_enregistre(racine)
+    if note is None or juge is None:
+        return
+    try:
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(juge + "\n", encoding="utf-8")
+    except OSError:
+        pass  # sans note, prepare-commit-msg rejuge : un jugement de trop, jamais un de moins
+
+
+def commit_a_juger(racine: Path) -> bool:
+    """Le commit d'agent qui se prépare n'est pas celui que le hook avant
+    commit a jugé : `git revert`, `git cherry-pick`, `git merge` et `git
+    rebase` ne le lancent pas (ADR-0121, point 2). La note se
+    lit et se retire. Faux hors d'un dépôt, où rien ne se commite."""
+    juge = _ce_que_le_commit_enregistre(racine)
+    if juge is None:
+        return False
+    note = _note_avant_commit(racine)
+    try:
+        vu = note.read_text(encoding="utf-8").strip() if note else ""
+        if note:
+            note.unlink()
+    except OSError:
+        vu = ""
+    return vu != juge
+
+
+def base_du_commit(racine: Path) -> str | None:
+    """La base contre laquelle se juge l'index du commit qui se prépare :
+    celle de la branche (`base_de_travail`), ou, pendant une fusion
+    (`MERGE_HEAD`), celle qu'aura le commit de fusion une fois fait, `git
+    merge-base <branche par défaut> HEAD <MERGE_HEAD…>` (ADR-0121, point 4).
+    `HEAD` y est encore le commit d'avant la fusion : la base d'avant
+    jugerait ce que la fusion apporte comme un changement de la branche."""
+    fusion = outils.git(racine, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD", check=False).strip()
+    try:
+        fusionnes = Path(fusion).read_text(encoding="utf-8").split() if fusion else []
+    except OSError:
+        fusionnes = []
+    defaut = outils.branche_par_defaut(racine) if fusionnes else None
+    if defaut:
+        apres = outils.git(racine, "merge-base", defaut, "HEAD", *fusionnes, check=False).strip()
+        if apres:
+            return apres
+    return outils.base_de_travail(racine)
+
+
+def rebase_en_cours(racine: Path) -> bool:
+    """Un rebase est en cours : `git rebase` lance prepare-commit-msg à
+    chaque commit qu'il rejoue, sans le hook avant commit ; ces commits se
+    jugent au push, qui juge la plage qui part (ADR-0122). Juger
+    chacun ferait refuser le deuxième comme un second commit de la même
+    commande."""
+    for etat in ("rebase-merge", "rebase-apply"):
+        chemin = outils.git(racine, "rev-parse", "--path-format=absolute", "--git-path", etat, check=False).strip()
+        if chemin and Path(chemin).is_dir():
+            return True
+    return False
+
+
+def juger_avant_commit(projet: config.Projet, etage: str) -> int:
+    """Le jugement du hook avant commit : la règle d'un commit par commande,
+    puis les contrôles rapides de l'index. 1 s'il refuse, en le disant ;
+    `etage` nomme le hook qui le rend, dans la trace des refus."""
     from socle import context as contexte
 
-    tracer(projet.racine, "git-pre-commit")
     sans_filtre = filtre_absent(projet)
     if sans_filtre:
         from socle.checks_ratchet import REMEDE_HOOKS
 
-        tracer_refus(projet.racine, "git-pre-commit", "hooks.filtre")
+        tracer_refus(projet.racine, etage, "hooks.filtre")
         if hooks_non_charges(projet):
             print(trad("socle — commit refusé : commit d'agent sans aucun passage du filtre de l'agent depuis le "
                        "commit précédent (`{depuis}`) : ses hooks ne sont pas chargés. {remede}", depuis=sans_filtre,
@@ -3006,7 +3102,7 @@ def git_pre_commit(projet: config.Projet) -> int:
                        "filtre de l'agent ne passe qu'une fois par commande, et chaque commit d'agent doit le "
                        "passer : lancer ce commit dans une commande à part."), file=sys.stderr)
         return 1
-    base = outils.base_de_travail(projet.racine)
+    base = base_du_commit(projet.racine)
     # On juge ce qui sera commité : l'index, figé en arbre par `write-tree`,
     # et non les fichiers sur disque, qui peuvent cacher un défaut indexé ou
     # en montrer un qui ne sera pas commité.
@@ -3023,7 +3119,7 @@ def git_pre_commit(projet: config.Projet) -> int:
                                                             rapide=True))
             _dire_mise_a_jour(ecarter_deja_commites(rapport, reference))
     if not rapport.reussi:
-        tracer_refus(projet.racine, "git-pre-commit", ",".join(rapport.controles_en_echec()))
+        tracer_refus(projet.racine, etage, ",".join(rapport.controles_en_echec()))
         rapport.afficher(trad("socle — contrôles avant commit"), flux=sys.stderr, court=True)
         if "protege.fichiers" in rapport.controles_en_echec():
             print(trad("\nFichiers protégés : si c'est l'humain qui les a changés (une mise à jour du socle, sa "
@@ -3195,16 +3291,43 @@ def sous_un_agent(geste: str) -> bool:
 def git_prepare_commit_msg(projet: config.Projet, fichier: str, source: str = "") -> int:
     """Sur un commit fait dans une session d'agent (`CLAUDECODE` dans
     l'environnement), ajoute `Socle-Agent`, `Socle-Hooks` et
-    `Socle-Hooks-Since-Commit`."""
+    `Socle-Hooks-Since-Commit`. Un commit d'agent que le hook avant commit
+    n'a pas jugé (`git revert`, `git cherry-pick`, `git merge`) se juge ici
+    comme il l'aurait jugé, puis, sauf celui de `git merge`, que git fait
+    suivre de commit-msg, son message comme le juge commit-msg (ADR-0121) ;
+    pas un commit qu'un rebase rejoue, que le push juge."""
     # Le compte depuis le commit précédent se lit avant de tracer celui-ci.
     depuis = compter_depuis_le_commit(projet.racine, os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    # La note se lit et se retire d'abord, même pendant un rebase.
+    a_juger = bool(os.environ.get("CLAUDECODE")) and commit_a_juger(projet.racine) \
+        and not rebase_en_cours(projet.racine)
+    if a_juger and juger_avant_commit(projet, ETAGE_PREPARE):
+        print(trad("socle — ce commit n'est pas passé par le hook avant commit (`git revert`, `git cherry-pick` "
+                   "ou `git merge` ne le lancent pas) : prepare-commit-msg l'a jugé comme lui. Ses changements "
+                   "restent dans l'index : une fois corrigé, `git commit`, dans une commande à part, le reprend ; "
+                   "dans une suite de commits, `git cherry-pick --continue` ou `git revert --continue` reprend "
+                   "ensuite les suivants."), file=sys.stderr)
+        return 1
     tracer(projet.racine, "git-prepare-commit-msg", "", worktree(projet.racine))
+    _ecrire_les_trailers(projet, fichier, source, depuis)
+    if a_juger and Path(fichier).name != "MERGE_MSG":
+        return juger_le_message(projet, fichier, ETAGE_PREPARE)
+    return 0
+
+
+# L'étage d'un refus que rend prepare-commit-msg, dans la trace.
+ETAGE_PREPARE = "git-prepare-commit-msg"
+
+
+def _ecrire_les_trailers(projet: config.Projet, fichier: str, source: str, depuis: str) -> None:
+    """Les trailers d'un commit d'agent, dans le dernier paragraphe de son
+    message ; ni pour une fusion ou un squash, ni deux fois."""
     if not os.environ.get("CLAUDECODE") or source in ("merge", "squash"):
-        return 0
+        return
     p = Path(fichier)
     message = p.read_text(encoding="utf-8")
     if re.search(r"(?im)^socle-hooks:", message):
-        return 0
+        return
     # Sous la ligne de coupe de `git commit -v`, le diff : git l'ôte du
     # message, il reste tel quel en bas, hors de ce qu'on réordonne.
     coupe = re.search(r"(?m)^# -+ >8 -+$", message)
@@ -3224,7 +3347,6 @@ def git_prepare_commit_msg(projet: config.Projet, fichier: str, source: str = ""
     if commentaires:
         nouveau += "\n" + "\n".join(commentaires) + "\n"
     p.write_text(nouveau + bas, encoding="utf-8")
-    return 0
 
 
 def git_commit_msg(projet: config.Projet, fichier: str = "") -> int:
@@ -3233,6 +3355,13 @@ def git_commit_msg(projet: config.Projet, fichier: str = "") -> int:
     commit. Il avertit aussi d'une fonction que la CI refusera faute
     de test ou de dispense."""
     tracer(projet.racine, "git-commit-msg")
+    return juger_le_message(projet, fichier, "git-commit-msg")
+
+
+def juger_le_message(projet: config.Projet, fichier: str, etage: str) -> int:
+    """Le jugement de commit-msg : une fuite de la mémoire privée refusée,
+    les avertissements dits. 1 s'il refuse ; `etage` nomme le hook qui le
+    rend, dans la trace des refus."""
     if not fichier:
         return 0
     try:
@@ -3246,7 +3375,7 @@ def git_commit_msg(projet: config.Projet, fichier: str = "") -> int:
     message = "\n".join(l for l in brut.splitlines() if not l.startswith("#"))
     faute = _fuites_dans(projet, message) if prive.mode(projet) is not None else None
     if faute:
-        tracer_refus(projet.racine, "git-commit-msg", "fuite")
+        tracer_refus(projet.racine, etage, "fuite")
         print(trad("socle — commit refusé : {faute}", faute=faute), file=sys.stderr)
         return 1
     for avertissement in (code_sans_test(projet, message), hooks_absents(projet, message),

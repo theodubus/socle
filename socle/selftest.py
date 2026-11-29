@@ -1459,6 +1459,14 @@ def _cas() -> list[Cas]:
                   env={"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "sans-hooks"})
         return "" if r.returncode == 0 else r.stdout + r.stderr
 
+    # Un revert ne lance pas le hook avant commit : prepare-commit-msg juge le
+    # commit d'agent qu'il n'a pas vu, comme lui (ADR-0121).
+    @defaut("revert-d-agent", "commit d'agent de `git revert` qui ramène un défaut, hors du hook avant commit",
+            "git", "memoire.preuves")
+    def _(a, c):
+        _fait_valide_puis_retabli(a, c)
+        return _revert_d_agent(a, c, "revert-fautif")
+
     @defaut("moteur-altere", "moteur altéré dans le projet", "ci", "moteur.empreinte")
     def _(a, c):
         ajouter(c, ".socle/engine/socle/utils.py", "# retouche locale\n")
@@ -4452,6 +4460,13 @@ def _temoins() -> list[tuple[str, Callable]]:
                   env={"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "avec-filtre"})
         return "" if r.returncode == 0 else r.stdout + r.stderr
 
+    @temoin("un commit d'agent de `git revert` qui retire un défaut passe prepare-commit-msg")
+    def _(a, c):
+        remplacer(c, "memory/canonical.md", "> statut : mesuré · preuve : fichier:tests/test_calc.py",
+                  "> statut : validé")
+        a.commit(c, "Le fait validé", verifier=False)
+        return _revert_d_agent(a, c, "revert-sain")
+
     @temoin("un défaut sur disque mais pas dans l'index ne bloque pas le commit de ce qui est indexé")
     def _(a, c):
         maj_memoire(c, "Seul ce changement est indexé.")
@@ -4642,6 +4657,24 @@ RAISONS_AGENT = {
     "branche non contenue": "aucune branche de l'agent à supprimer",
     "suppression coupée": "`prune_branches = false`",
 }
+
+
+def _fait_valide_puis_retabli(a: Atelier, c: Path) -> None:
+    """Un fait passé à « validé » sans réponse de l'humain, commité sans les
+    hooks, puis rétabli : le revert de ce dernier commit ramène le défaut."""
+    remplacer(c, "memory/canonical.md", "> statut : mesuré · preuve : fichier:tests/test_calc.py", "> statut : validé")
+    a.commit(c, "Le fait validé", verifier=False)
+    remplacer(c, "memory/canonical.md", "> statut : validé", "> statut : mesuré · preuve : fichier:tests/test_calc.py")
+    a.commit(c, "Le fait rétabli", verifier=False)
+
+
+def _revert_d_agent(a: Atelier, c: Path, session: str) -> str:
+    """Le dernier commit annulé par `git revert` dans une session d'agent dont
+    le filtre vient de tirer : la sortie de git s'il refuse."""
+    a.socle(c, "hook", "pre-tool-use", entree=json.dumps(
+        {"session_id": session, "tool_name": "Bash", "tool_input": {"command": "git revert --no-edit HEAD"}}))
+    r = a.run(c, "git", "revert", "--no-edit", "HEAD", env={"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": session})
+    return "" if r.returncode == 0 else r.stdout + r.stderr
 
 
 def _attrape_par(cas: Cas, sortie: str) -> bool:

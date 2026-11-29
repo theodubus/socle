@@ -9,6 +9,18 @@ MESSAGES: dict[str, str] = {
     "à part.":
         "socle — commit refused: a second commit in the same command as the previous one. The agent's filter only "
         "runs once per command, and each agent commit must go through it: run this commit in a separate command.",
+    "socle — ce commit n'est pas passé par le hook avant commit (`git revert`, `git cherry-pick` ou `git merge` ne "
+    "le lancent pas) : prepare-commit-msg l'a jugé comme lui. Ses changements restent dans l'index : une fois corrigé, "
+    "`git commit`, dans une commande à part, le reprend ; dans une suite de commits, `git cherry-pick --continue` ou "
+    "`git revert --continue` reprend ensuite les suivants.":
+        "socle — this commit did not go through the pre-commit hook (`git revert`, `git cherry-pick` or `git merge` "
+        "do not run it): prepare-commit-msg judged it the same way. Its changes stay in the index: once fixed, `git "
+        "commit`, in a separate command, resumes it; in a series of commits, `git cherry-pick --continue` or `git "
+        "revert --continue` then resumes the next ones.",
+    "commit d'agent de `git revert` qui ramène un défaut, hors du hook avant commit":
+        "agent commit from `git revert` that brings back a defect, outside the pre-commit hook",
+    "un commit d'agent de `git revert` qui retire un défaut passe prepare-commit-msg":
+        "an agent commit from `git revert` that removes a defect passes prepare-commit-msg",
     "push sur {protegee}, prise pour la branche par défaut faute de mieux : ce clone n'a ni `origin/HEAD`, ni "
     "`main`, ni `master`. Si la branche par défaut du dépôt distant est une autre, `git fetch origin <elle>` la fait "
     "connaître ; relancer ensuite le push":
