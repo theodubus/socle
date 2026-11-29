@@ -465,15 +465,45 @@ class Recopie:
     etapes: list[str] = field(default_factory=list)
 
 
+def _titres(message: str) -> list[re.Match]:
+    """Les lignes de titre de la sortie que porte le message, en début
+    d'une ligne, dans la langue courante, dans l'ordre du message."""
+    trouves = []
+    for modele in TITRES:
+        motif = re.escape(trad(modele, nom="\x01", date="\x02"))
+        motif = motif.replace("\x01", r"\S[^\n]*?").replace("\x02", r"\d")
+        trouves += re.finditer(r"(?m)^[\W_]*" + motif + r"[^\n]*", message)
+    return sorted(trouves, key=lambda m: m.start())
+
+
 def porte_le_titre(message: str) -> bool:
     """Le message porte-t-il, en début d'une ligne, dans un bloc de code ou
     non, la ligne de titre de la sortie, « La suite de <projet> — <jour> »
     dans la langue courante ? Le nom du projet n'est pas jugé : la sortie
     lancée d'un worktree porte celui de son dossier."""
-    for modele in TITRES:
-        motif = re.escape(trad(modele, nom="\x01", date="\x02"))
-        motif = motif.replace("\x01", r"\S[^\n]*?").replace("\x02", r"\d")
-        if re.search(r"(?m)^[\W_]*" + motif, message):
+    return bool(_titres(message))
+
+
+def porte_la_sortie(message: str, charger) -> bool:
+    """Le message porte-t-il, à la suite d'une ligne de titre de la sortie,
+    la sortie entière, telle que `socle roadmap` la calcule maintenant, avec
+    ou sans `--all` (B-0397) ? Le titre suivi d'un résumé, d'une sortie
+    coupée, ou d'une sortie que la mémoire a changée depuis, ne la porte
+    pas. Les lignes se comparent sans leurs espaces de fin ; ce qui suit la
+    sortie, un résumé compris, ne se juge pas. `charger` rend la mémoire,
+    lue seulement quand le message porte un titre."""
+    titres = _titres(message)
+    if not titres:
+        return False
+    s = calculer(charger())
+    attendus = []
+    for tout in (False, True):
+        corps = [l.rstrip() for l in texte(s, tout).splitlines()[1:]]
+        if corps not in attendus:
+            attendus.append(corps)
+    for m in titres:
+        suite_ = [l.rstrip() for l in message[m.end():].splitlines()[1:]]
+        if any(suite_[:len(corps)] == corps for corps in attendus):
             return True
     return False
 

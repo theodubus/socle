@@ -353,6 +353,14 @@ MESSAGES: dict[str, str] = {
         "with the roadmap copied in another form than its output",
     "sans la feuille de route, après la clôture d'un lot":
         "without the roadmap, after a batch was closed",
+    "avec la feuille de route résumée sous sa ligne de titre":
+        "with the roadmap summed up under its title line",
+    "Ton dernier message porte la ligne de titre de la feuille de route, mais pas, à sa suite, sa sortie entière, "
+    "telle que la commande la calcule maintenant : ainsi résumée, l'humain ne la lit ni ne la pilote. La commande "
+    "se lance au moment de la donner, après le dernier changement de la mémoire.":
+        "Your last message carries the title line of the roadmap, but not, after it, its whole output, as the "
+        "command computes it now: summed up like this, the human can neither read it nor steer by it. The command "
+        "is run when giving it, after the last change to the memory.",
     "la ligne « {ligne} »":
         "the line “{ligne}”",
     "les étapes {etapes}":
@@ -3221,6 +3229,8 @@ MESSAGES: dict[str, str] = {
     "leurs comptes et à leurs identifiants":
         "roadmap given to the human in another form than the output of `socle roadmap`, its steps reduced to their "
         "counts and identifiers",
+    "feuille de route donnée à l'humain sous la ligne de titre de la sortie de `socle roadmap`, mais résumée":
+        "roadmap given to the human under the title line of the output of `socle roadmap`, but summed up",
     "lot clos par `socle close` dont le dernier message ne donne pas la feuille de route":
         "batch closed by `socle close` whose last message does not give the roadmap",
     "fonction publique ajoutée sans test qui la nomme":

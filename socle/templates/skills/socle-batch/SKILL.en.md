@@ -93,8 +93,10 @@ agent. A batch leaves only once its blocking findings are fixed.
    `python3 .socle/socle archive` files the lifted directives; the reserve
    is sorted when the state says so; a task its review opens joins the
    next batch whose rule applies, otherwise a new batch in its need's
-   milestone; the closing recap pastes the output of
-   `python3 .socle/socle roadmap` in a code block. After the merge,
+   milestone; the closing recap pastes, in its code block, the whole
+   output of `python3 .socle/socle roadmap --format markdown`, run when
+   giving it, without summing up or rewriting a line of it. After the
+   merge,
    `python3 .socle/socle prune-branches` deletes the agent's contained
    branches; the local branch restarts from the default branch and is
    pushed only with the first commit of the next batch.

@@ -2787,9 +2787,10 @@ def _appels_externes(racine: Path, session: str) -> bool:
 # (`exiger_recap`) : un lien mort, une demande citée sans son lien.
 REFUS_DES_LIENS = frozenset({"liens", "lien-de-demande"})
 # Ce qu'elle trace pour la seule feuille de route (B-0392) : recopiée sous
-# une autre forme que sa sortie, absente après la clôture d'un lot. Le
-# message qui la colle n'a pas à redire le récap, comme pour les liens.
-REFUS_DE_LA_FEUILLE = frozenset({"feuille-recopiee", "feuille-absente"})
+# une autre forme que sa sortie, résumée sous sa ligne de titre (B-0397),
+# absente après la clôture d'un lot. Le message qui la colle n'a pas à
+# redire le récap, comme pour les liens.
+REFUS_DE_LA_FEUILLE = frozenset({"feuille-recopiee", "feuille-resumee", "feuille-absente"})
 # La marque locale que `socle close` laisse à la clôture d'un lot : la fin
 # de tour suivante exige la feuille de route (B-0392).
 LOT_CLOS = ".socle/trace/lot-clos"
@@ -2890,16 +2891,22 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "branche(s) à supprimer non vérifiée(s), l'origine ne répondant pas : {branches}",
             branches=", ".join(f"`{b}`" for b in non_verifiees))) if x)
     # La feuille de route (B-0392) : recopiée sous une autre forme que sa
-    # sortie, ou absente après la clôture d'un lot. La marque de la clôture
-    # tombe quand le message la donne, ou après le rappel unique.
+    # sortie, résumée sous sa ligne de titre (B-0397), ou absente après la
+    # clôture d'un lot. La marque de la clôture tombe quand le message la
+    # donne entière, ou après le rappel unique.
     cloture = racine / LOT_CLOS
+
+    def charger():
+        return memoire.Memoire.charger(racine)
+
     titre = feuille.porte_le_titre(message)
-    recopiee = None if titre else feuille.recopie(message, lambda: memoire.Memoire.charger(racine))
+    recopiee = None if titre else feuille.recopie(message, charger)
+    resumee = titre and not feuille.porte_la_sortie(message, charger)
     sans_feuille = not titre and cloture.is_file()
     lot = cloture.read_text(encoding="utf-8", errors="replace").strip() if sans_feuille else ""
-    if titre or entree.get("stop_hook_active"):
+    if (titre and not resumee) or entree.get("stop_hook_active"):
         cloture.unlink(missing_ok=True)
-    if not (manque or morts or sans_lien or absentes or recopiee or sans_feuille):
+    if not (manque or morts or sans_lien or absentes or recopiee or resumee or sans_feuille):
         if a_agi:
             retenir()
         return dire(None)
@@ -2911,6 +2918,7 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             if morts or sans_lien else []) + (
             [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else []) + (
             [trad("avec la feuille de route recopiée sous une autre forme que sa sortie")] if recopiee else []) + (
+            [trad("avec la feuille de route résumée sous sa ligne de titre")] if resumee else []) + (
             [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else [])
         return dire({"systemMessage": trad("fin d'intervention {defauts}, malgré un rappel",
                                            defauts=", ".join(defauts))})
@@ -2945,7 +2953,7 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "Ton dernier message cite {demandes}, en attente de l'humain, sans son lien : il doit pouvoir l'ouvrir "
             "d'un clic. Ajoute la sortie de `socle url {ids}`.",
             demandes=", ".join(sans_lien), ids=" ".join(sans_lien)))
-    if recopiee or sans_feuille:
+    if recopiee or resumee or sans_feuille:
         pourquoi = []
         if recopiee:
             preuve = (trad("la ligne « {ligne} »", ligne=recopiee.ligne[:120]) if recopiee.ligne
@@ -2953,6 +2961,11 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             pourquoi.append(trad(
                 "Ton dernier message donne la feuille de route sous une autre forme que sa sortie ({preuve}) : "
                 "ainsi résumée, l'humain ne la lit ni ne la pilote.", preuve=preuve))
+        if resumee:
+            pourquoi.append(trad(
+                "Ton dernier message porte la ligne de titre de la feuille de route, mais pas, à sa suite, sa sortie "
+                "entière, telle que la commande la calcule maintenant : ainsi résumée, l'humain ne la lit ni ne la "
+                "pilote. La commande se lance au moment de la donner, après le dernier changement de la mémoire."))
         if sans_feuille:
             pourquoi.append(trad(
                 "Le lot {lot} vient d'être clos (`socle close`), et ton dernier message ne donne pas la feuille de "
@@ -2962,10 +2975,10 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "son bloc de code, sa ligne de titre comprise, sans la résumer ni la récrire."))
     if a_agi and not (manque or absentes) and (morts or sans_lien):
         raisons.append(trad("Ton récap, l'humain l'a lu : le message qui corrige ces liens et colle la feuille de "
-                            "route n'a pas à le redire.") if recopiee or sans_feuille else
+                            "route n'a pas à le redire.") if recopiee or resumee or sans_feuille else
                        trad("Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le "
                             "redire."))
-    elif a_agi and not (manque or absentes) and (recopiee or sans_feuille):
+    elif a_agi and not (manque or absentes) and (recopiee or resumee or sans_feuille):
         raisons.append(trad("Ton récap, l'humain l'a lu : le message qui ne colle que la feuille de route n'a pas "
                             "à le redire."))
     if absentes:
@@ -2976,6 +2989,7 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             branches=", ".join(f"`{b}`" for b in absentes)))
     tracer_refus(racine, "Stop", ",".join(x for x, oui in (("recap", manque), ("liens", morts), ("lien-de-demande", sans_lien),
                                                           ("branches", absentes), ("feuille-recopiee", recopiee),
+                                                          ("feuille-resumee", resumee),
                                                           ("feuille-absente", sans_feuille)) if oui),
                  entree.get("session_id", ""))
     return dire({"decision": "block", "reason": "\n\n".join(raisons)})

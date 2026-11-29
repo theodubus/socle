@@ -89,8 +89,12 @@ l'arbre à la fin du tour ; il ne se commite qu'après la réponse.
 Un besoin dont la conception n'est pas tranchée pose d'abord sa question
 d'intention, dans la conversation, en quelques lignes : le besoin tel que
 l'agent le comprend, le choix qui reste, sa recommandation ; la réponse
-se consigne en séance (plus bas). Puis sa spécification et son code se
-font dans le même lot, la spécification d'abord. Ce qui reste coûteux à
+se consigne en séance (plus bas). Elle ne demande que l'intention, ce que
+l'humain veut obtenir, et dit ce qui se passe aujourd'hui, en mots qui se
+comprennent sans le code ni le raisonnement de l'agent. Un choix de voie
+réversible et mesurable ne s'y pose pas : il revient à l'agent, qui
+l'écrit en ADR. Puis sa spécification et son code se font dans le même
+lot, la spécification d'abord. Ce qui reste coûteux à
 défaire va ensuite en demande, courte ; le reste, l'agent le décide en
 décision.
 

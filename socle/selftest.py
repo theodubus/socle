@@ -2975,6 +2975,18 @@ def _cas() -> list[Cas]:
         maj_memoire(c, "Travail du tour.")
         return etage_stop(a, c, "Lot clos.\n\n" + FEUILLE_RECOPIEE + RECAP)
 
+    @defaut("feuille-resumee-sous-son-titre", "feuille de route donnée à l'humain sous la ligne de titre de la sortie "
+            "de `socle roadmap`, mais résumée", "agent", "feuille résumée")
+    def _(a, c):
+        # B-0397 (D-0254) : la ligne de titre collée, puis un résumé, comme
+        # l'agent de l'atelier l'a donnée deux fois le 29 novembre.
+        maj_memoire(c, "Travail du tour.")
+        r = a.socle(c, "roadmap", "--format", "markdown")
+        titre = [l for l in r.stdout.splitlines() if l.startswith("La suite")]
+        if r.returncode != 0 or not titre:
+            return r.stdout + r.stderr
+        return etage_stop(a, c, "Lot clos.\n\n" + titre[0] + "\n\nLe premier jalon avance, rien de bloqué." + RECAP)
+
     @defaut("lot-clos-sans-feuille", "lot clos par `socle close` dont le dernier message ne donne pas la feuille "
             "de route", "agent", "feuille absente")
     def _(a, c):
@@ -4054,8 +4066,15 @@ def _temoins() -> list[tuple[str, Callable]]:
     @temoin("une fin d'intervention avec ses deux lignes en texte et la suite du projet collée dans un bloc de code "
             "passe le hook de fin de tour")
     def _(a, c):
+        # La suite collée est celle que la commande calcule, sa ligne
+        # « Pour toi : » comprise : sous sa ligne de titre, une suite écrite
+        # à la main serait résumée (B-0397).
+        remplacer(c, _sujet(c, "B-0001"), "> statut : ouvert", "> statut : ouvert · pour : humain")
         maj_memoire(c, "Travail du tour.")
-        return etage_stop(a, c, "Lot clos.\n\n```text\n" + FORME_COLLEE + "\n```\n\nPour toi : rien.\n"
+        r = a.socle(c, "roadmap")
+        if r.returncode != 0 or "Pour toi : " not in r.stdout:
+            return r.stdout + r.stderr
+        return etage_stop(a, c, "Lot clos.\n\n```text\n" + r.stdout.rstrip("\n") + "\n```\n\nPour toi : rien.\n"
                           "Ensuite : le lot suivant.")
 
     @temoin("des liens que l'humain peut suivre passent le hook de fin de tour")
@@ -4618,6 +4637,8 @@ RAISONS_AGENT = {
     # B-0392 : la feuille de route recopiée sous une autre forme que sa
     # sortie, ou absente après la clôture d'un lot.
     "feuille recopiée": "donne la feuille de route sous une autre forme que sa sortie",
+    # B-0397 : sa ligne de titre suivie d'un résumé.
+    "feuille résumée": "porte la ligne de titre de la feuille de route, mais pas, à sa suite, sa sortie entière",
     "feuille absente": "vient d'être clos (`socle close`), et ton dernier message ne donne pas la feuille de route",
     "signal indisponible": "mémoire privée : INDISPONIBLE",
     "fuite": "fuite de la mémoire privée",

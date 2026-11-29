@@ -94,8 +94,12 @@ committed after the answer.
 A need whose design is not settled first asks its question of intent, in
 the conversation, in a few lines: the need as the agent understands it,
 the choice that remains, its recommendation; the answer is recorded in
-session (below). Then its specification and its code are done in the
-same batch, the specification first. What remains costly to undo then
+session (below). It asks only for the intent, what the human wants to
+obtain, and says what happens today, in words understood without the
+code or the agent's reasoning. A reversible and measurable choice of
+approach is not asked there: it falls to the agent, which writes it as
+an ADR. Then its specification and its code are done in the same batch,
+the specification first. What remains costly to undo then
 goes into a request, a short one; the rest, the agent decides and writes
 as a decision.
 

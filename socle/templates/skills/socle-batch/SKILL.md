@@ -91,8 +91,10 @@ part qu'après la correction de ses bloquants.
    `python3 .socle/socle archive` range les consignes levées ; la réserve
    se trie quand l'état le dit ; une tâche que sa revue ouvre rejoint le
    prochain lot dont la règle s'applique, sinon un lot neuf dans le jalon
-   de son besoin ; le récap de la clôture colle la sortie de
-   `python3 .socle/socle roadmap` dans un bloc de code. Après la fusion,
+   de son besoin ; le récap de la clôture colle, dans son bloc de code,
+   la sortie entière de `python3 .socle/socle roadmap --format markdown`,
+   lancée au moment de la donner, sans en résumer ni en récrire une ligne.
+   Après la fusion,
    `python3 .socle/socle prune-branches` supprime les branches de l'agent
    contenues ; la branche locale repart de la branche par défaut et ne se
    pousse qu'avec le premier commit du lot suivant.

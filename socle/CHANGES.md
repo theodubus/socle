@@ -15,6 +15,40 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-29-f — La feuille de route se juge sous sa ligne de titre : sa sortie entière, pas un résumé
+
+La fin de tour refusait une feuille de route recopiée sous une autre forme
+que sa sortie, mais ne jugeait plus rien dès que le message en portait la
+ligne de titre (« La suite de <projet> — <jour> ») : le titre suivi d'un
+résumé passait. Elle exige désormais, à la suite de cette ligne, la sortie
+entière de `socle roadmap`, telle que la commande la calcule au même
+moment, avec ou sans `--all` ; ce qui la suit, un résumé compris, ne se
+juge pas. Un résumé, une sortie coupée, ou celle d'une mémoire changée
+depuis, se refuse une fois (`Stop:feuille-resumee` dans le journal des
+hooks), comme une feuille recopiée ; le message qui colle la sortie n'a
+pas à redire le récap. Le skill `socle-batch` fait coller, au récap de la
+clôture d'un lot, la sortie entière de
+`python3 .socle/socle roadmap --format markdown`, lancée au moment de la
+donner.
+
+À faire : rien ; la mise à jour recopie le moteur, et le skill
+`socle-batch` est une copie protégée, dans la demande de l'installeur.
+
+## 2026-11-29-e — La question d'intention se comprend sans le code, et un choix de voie réversible revient à l'agent
+
+Le skill `socle-request`, section « Une conception à trancher », demandait
+à la question d'intention le besoin tel que l'agent le comprend, le choix
+qui reste et sa recommandation, sans dire qu'elle doit se comprendre seule :
+l'humain recevait des questions qui supposaient le code ou le raisonnement
+de l'agent, et des choix de voie que l'agent pouvait prendre seul. Le skill
+dit désormais qu'elle ne demande que l'intention, ce que l'humain veut
+obtenir, et dit ce qui se passe aujourd'hui, en mots qui se comprennent
+sans le code ni le raisonnement de l'agent ; un choix de voie réversible
+et mesurable ne s'y pose pas, il revient à l'agent, qui l'écrit en ADR.
+
+À faire : rien ; le skill `socle-request` est une copie protégée, dans la
+demande de l'installeur.
+
 ## 2026-11-29-d — Sous Python 3.11, un projet Python sans test avertit, comme sous 3.12
 
 Sous Python 3.11, `unittest` réussit sur un dossier de tests vide (« Ran 0
