@@ -14,6 +14,17 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-11-29-d — Under Python 3.11, a Python project with no test warns, as under 3.12
+
+Under Python 3.11, `unittest` succeeds on an empty test folder (“Ran 0
+tests”, exit code 0), where 3.12 and later fail on “NO TESTS RAN”: `verify`
+said `verify.tests ok` there instead of warning that no test exists yet.
+The `python` adapter now also recognizes “Ran 0 tests”, and `verify` reads
+the pattern of a project with no test (`no_tests`) whether the command fails
+or succeeds.
+
+To do: nothing; the update copies the engine, and the `python` adapter of a project that has not adapted it.
+
 ## 2026-11-29-c — An agent commit from git revert, cherry-pick or merge is judged at commit, and a merge against its base after the merge
 
 `git revert`, `git cherry-pick` and `git merge` do not run the

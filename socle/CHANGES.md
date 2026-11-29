@@ -15,6 +15,17 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-29-d — Sous Python 3.11, un projet Python sans test avertit, comme sous 3.12
+
+Sous Python 3.11, `unittest` réussit sur un dossier de tests vide (« Ran 0
+tests », code 0), là où 3.12 et les suivants échouent sur « NO TESTS RAN » :
+`verify` y disait `verify.tests ok` au lieu d'avertir qu'aucun test n'existe
+encore. L'adaptateur `python` reconnaît désormais aussi « Ran 0 tests », et
+`verify` lit le motif d'un projet sans test (`no_tests`) que la commande
+échoue ou réussisse.
+
+À faire : rien ; la mise à jour recopie le moteur, et l'adaptateur `python` d'un projet qui ne l'a pas adapté.
+
 ## 2026-11-29-c — Un commit d'agent de git revert, cherry-pick ou merge se juge au commit, et une fusion contre sa base d'après
 
 `git revert`, `git cherry-pick` et `git merge` ne lancent pas le hook

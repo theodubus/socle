@@ -299,16 +299,17 @@ def _executer_etapes_de(projet: config.Projet, prefixe: str, rapide: bool, rappo
             rapport.erreur(ident, trad("délai dépassé : {commande}", commande=c['command']))
             continue
         _duree(ident, debut, durees, flux)
+        sortie = (p.stdout + p.stderr).rstrip()
+        if c.get("no_tests") and re.search(c["no_tests"], sortie):
+            # Un projet qui commence n'a pas encore de test : l'outil le dit,
+            # par un échec, ou par un succès sans aucun test (unittest sous
+            # Python 3.11), que l'adaptateur reconnaît.
+            rapport.avertir(ident, trad("aucun test trouvé (`{commande}`) : un projet qui commence n'en a "
+                                        "pas encore ; le premier code s'écrit avec son test",
+                                        commande=c['command']))
+            continue
         if p.returncode != 0:
-            sortie = (p.stdout + p.stderr).rstrip()
             queue = "\n        ".join(sortie.splitlines()[-LIGNES_SORTIE:])
-            if c.get("no_tests") and re.search(c["no_tests"], sortie):
-                # Un projet qui commence n'a pas encore de test : l'outil le
-                # dit par un échec, que l'adaptateur reconnaît.
-                rapport.avertir(ident, trad("aucun test trouvé (`{commande}`) : un projet qui commence n'en a "
-                                            "pas encore ; le premier code s'écrit avec son test",
-                                            commande=c['command']))
-                continue
             entete = trad("`{commande}` a rendu {code}", commande=c['command'], code=p.returncode)
             message = entete + "\n        " + queue
             essentiel = [entete, *lignes_d_echec(sortie)]

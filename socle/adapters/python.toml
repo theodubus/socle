@@ -28,8 +28,9 @@ replacement = "capacité `lint` (compileall)"
 command = "python3 -m unittest discover -s tests -t . -q"
 fast = true
 # Sans aucun test (pas encore de dossier `tests/`, ou un dossier vide),
-# unittest échoue : un avertissement, pas un échec.
-no_tests = 'NO TESTS RAN|Start directory is not importable'
+# unittest échoue, ou, sous Python 3.11, réussit sur « Ran 0 tests » : un
+# avertissement, pas un échec.
+no_tests = '(?m)NO TESTS RAN|Start directory is not importable|^Ran 0 tests\b'
 
 [capabilities.mutation]
 absent = "pas d'outil de mutation sous unittest : l'adaptateur python-pytest emploie mutmut"
