@@ -82,8 +82,10 @@ part qu'après la correction de ses bloquants.
 4. Qui fusionne : par défaut l'humain, et le lot suivant s'ajoute à la
    même pull request ; l'agent, la sienne, si la politique le permet : CI
    verte sur le commit de tête, qu'il donne, revue faite, sans demande
-   en attente sur son contenu. Il attend de même les workflows que la
-   fusion lance sur la branche par défaut ; le récap dit s'ils ont réussi.
+   en attente sur son contenu ; par l'outil GitHub de sa session, sinon
+   par `gh api` (le guide, « La fusion par l'agent »). Il attend de même
+   les workflows que la fusion lance sur la branche par défaut ; le
+   récap dit s'ils ont réussi.
 5. Le chantier actif et le journal s'écrivent avant la fusion, dans le
    dernier commit de la pull request, avec la clôture du lot : ses tâches
    closes puis lui, chacun par `python3 .socle/socle close <ID>`, lui avec

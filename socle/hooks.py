@@ -2111,6 +2111,91 @@ def irreversible(racine: Path, c: commandes.Commande, environnement: dict | None
     return None
 
 
+FUSION_OUTIL = "mcp__github__merge_pull_request"
+# La fusion d'une pull request par l'API de GitHub (ADR-0126).
+FUSION_API = re.compile(r"/?repos/([^/\s]+)/([^/\s]+)/pulls/\d+/merge")
+# Les options de `gh api` qui prennent une valeur, séparée ou collée.
+GH_API_A_VALEUR = {"-X": "methode", "--method": "methode", "-f": "champ", "--raw-field": "champ", "-F": "champ",
+                   "--field": "champ", "-H": "", "--header": "", "--input": "input", "--hostname": "", "-q": "",
+                   "--jq": "", "-t": "", "--template": "", "--cache": "", "-p": "", "--preview": ""}
+
+
+def fusion_permise(projet: config.Projet) -> bool:
+    """La politique permet-elle à l'agent de fusionner sa pull request ?
+    Oui quand aucun motif de `[irreversible] tools` ne nomme l'outil de la
+    fusion (ADR-0103)."""
+    motifs = projet.pol("irreversible", "tools", defaut=IRREVERSIBLES_OUTILS) or []
+    return not any(re.fullmatch(m, FUSION_OUTIL) for m in motifs)
+
+
+def _gh_api(argv: list[str]) -> tuple[str, list[str], list[str], bool]:
+    """`gh api …` lu : sa méthode, ses arguments, ses champs (`clé=valeur`,
+    de `-f` et `-F`) et la présence d'un corps lu d'un fichier (`--input`)."""
+    methode, args, champs, entree = "", [], [], False
+    i = 2
+    while i < len(argv):
+        a = argv[i]
+        nom, valeur = a, None
+        if a.startswith("--") and "=" in a:
+            nom, valeur = a.split("=", 1)
+        elif a[:2] in GH_API_A_VALEUR and len(a) > 2 and not a.startswith("--"):
+            nom, valeur = a[:2], a[2:]
+        if nom in GH_API_A_VALEUR:
+            if valeur is None:
+                i += 1
+                valeur = argv[i] if i < len(argv) else ""
+            role = GH_API_A_VALEUR[nom]
+            if role == "methode":
+                methode = valeur.upper()
+            elif role == "champ":
+                champs.append(valeur)
+            elif role == "input":
+                entree = True
+        elif not a.startswith("-"):
+            args.append(a)
+        i += 1
+    return methode, args, champs, entree
+
+
+def _depot_de_l_origine(racine: Path) -> tuple[str, str] | None:
+    """Le propriétaire et le dépôt de l'origine du clone, en minuscules."""
+    url = outils.git(racine, "remote", "get-url", "origin", check=False).strip()
+    m = re.search(r"[/:]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$", url)
+    return (m.group(1).lower(), m.group(2).lower()) if m else None
+
+
+def fusion_par_l_api(projet: config.Projet, c: commandes.Commande) -> str | None:
+    """Une fusion de pull request par `gh api` en `PUT`, sous une politique
+    qui la permet (ADR-0126) : `""` si elle passe, la condition qui manque
+    sinon. `None` pour toute autre commande, et sous une politique qui ne
+    permet pas la fusion : le refus des actions externes s'applique."""
+    if c.programme != "gh" or c.argv[1:2] != ["api"]:
+        return None
+    methode, args, champs, entree = _gh_api(c.argv)
+    if methode != "PUT" or len(args) != 1:
+        return None
+    chemin = FUSION_API.fullmatch(args[0])
+    if not chemin or not fusion_permise(projet):
+        return None
+    racine = projet.racine
+    origine = _depot_de_l_origine(racine)
+    if origine is None or (chemin.group(1).lower(), chemin.group(2).lower()) != origine:
+        return trad("le propriétaire et le dépôt du chemin, en toutes lettres, sont ceux de l'origine du clone "
+                    "(`git remote get-url origin`)")
+    shas = [ch.split("=", 1)[1] for ch in champs if ch.split("=", 1)[0] == "sha" and "=" in ch]
+    if entree or len(shas) != 1:
+        return trad("un seul champ `sha`, en toutes lettres (`-f sha=<tête>`), sans corps lu d'un fichier "
+                    "(`--input`)")
+    tete = outils.git(racine, "rev-parse", "HEAD", check=False).strip().lower()
+    if not tete or shas[0].lower() != tete:
+        return trad("le champ `sha` est le commit de tête du projet (`git rev-parse HEAD`), en entier : GitHub ne "
+                    "fusionne alors que la pull request dont la tête est ce commit")
+    if tete not in {s.lower() for s in _lire_pousses(racine).values()}:
+        return trad("le commit de tête n'est pas un de ceux que ce clone a poussés : le pousser d'abord, et "
+                    "attendre sa CI")
+    return ""
+
+
 def contournement(racine: Path, c: commandes.Commande, depart: str | None = None) -> str | None:
     """Un `git commit`, `git merge` ou `git push` qui saute les hooks du
     dépôt du projet (`--no-verify`, ou `-n` pour un commit), dit en clair ;
@@ -2330,7 +2415,17 @@ def refus_bash(projet: config.Projet, cmd: str, cwd: str | None = None) -> str |
         # `$(git branch --show-current)` d'un push : la branche courante,
         # quand rien ne la change avant lui (B-0254, ADR-0097).
         branche = branche_substituee(depart_de(racine, cwd), simples[:k], c, environnement)
-        action = irreversible(racine, c, environnement, branche) or next(
+        action = irreversible(racine, c, environnement, branche)
+        # Sous une politique qui la permet, la fusion de sa pull request par
+        # `gh api`, à ses conditions (ADR-0126).
+        fusion = fusion_par_l_api(projet, c) if action else None
+        if fusion:
+            return trad("fusion par `gh api` refusée (politique, point 4) : {condition}. La politique permet la fusion de sa propre pull "
+                        "request, par `gh api -X PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f sha=<tête>` ; "
+                        "`gh pr merge` reste refusé.", condition=fusion)
+        if fusion == "":
+            action = None
+        action = action or next(
             (" ".join(c.argv)[:120] for m in en_plus if re.search(m, " ".join(c.argv))), None)
         illisible = None if action else push_illisible(racine, c, environnement, branche)
         if illisible:

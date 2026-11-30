@@ -14,6 +14,25 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-11-30-a — Under a policy that allows the merge, the agent merges its pull request with `gh api`
+
+A policy that removes the merge from the `[irreversible] tools` list let
+the agent merge its pull request through its session's GitHub server
+tool only; without that server, the agent's hook refused `gh api` with
+`PUT` like any external action, and the pull request waited for the
+human. Under such a policy, the hook now lets `gh api -X PUT
+repos/<owner>/<repo>/pulls/<n>/merge -f sha=<head>` through, under three
+conditions: the repository of the clone's origin, written out; a single
+`sha` field, equal to the project's head commit; that commit, pushed by
+this clone. GitHub then merges only the pull request whose head it is.
+The refusal says which condition is missing. `gh pr merge`, any other
+`PUT`, `PATCH` or `DELETE` through `gh api` and the merge under a policy
+that does not allow it stay refused. The guide, “Merging by the agent”, and the
+`socle-batch` skill say so.
+
+To do: nothing; the update copies the engine, and the `socle-batch`
+skill is a protected copy, in the installer's request.
+
 ## 2026-11-29-f — The roadmap is judged under its title line: its whole output, not a summary
 
 The end of turn refused a roadmap copied in another form than its output,

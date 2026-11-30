@@ -275,8 +275,12 @@ which it gives; the review of the last batch done and its findings
 handled; no request pending on its content. After the merge, it checks the
 workflows the merge starts on the default branch (a deployment, a
 publication…), and its recap says whether they succeeded. It merges
-through its session's GitHub tool: `gh pr merge`, force push and push to
-the default branch stay refused. The line freezes the list: a tool the
+through its session's GitHub tool, or, without it, with `gh api -X PUT
+repos/<owner>/<repo>/pulls/<n>/merge -f sha=<its head>`: the origin's
+repository, written out, and its head commit, which it has pushed;
+GitHub then merges only the pull request whose head it is.
+`gh pr merge`, any other `PUT`, `PATCH` or `DELETE` through `gh api`,
+force push and push to the default branch stay refused. The line freezes the list: a tool the
 engine later adds to its own is not refused in the project until you have
 copied it into the line, which the release note that adds it will say.
 Removing the line gives the merge back to the human.

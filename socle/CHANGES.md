@@ -15,6 +15,25 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-30-a — Sous une politique qui permet la fusion, l'agent fusionne sa pull request par `gh api`
+
+Une politique qui retire la fusion de la liste `[irreversible] tools`
+permettait à l'agent de fusionner sa pull request par le seul outil du
+serveur GitHub de sa session ; sans ce serveur, le hook de l'agent
+refusait `gh api` en `PUT` comme toute action externe, et la pull request
+attendait l'humain. Sous une telle politique, le hook laisse désormais
+passer `gh api -X PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f
+sha=<tête>`, à trois conditions : le dépôt de l'origine du clone, écrit
+en toutes lettres ; un seul champ `sha`, égal au commit de tête du
+projet ; ce commit, poussé par ce clone. GitHub ne fusionne alors que la
+pull request dont c'est la tête. Le refus dit la condition qui manque.
+`gh pr merge`, tout autre `PUT`, `PATCH` ou `DELETE` par `gh api` et la fusion sous une
+politique qui ne la permet pas restent refusés. Le guide, « La fusion
+par l'agent », et le skill `socle-batch` le disent.
+
+À faire : rien ; la mise à jour recopie le moteur, et le skill
+`socle-batch` est une copie protégée, dans la demande de l'installeur.
+
 ## 2026-11-29-f — La feuille de route se juge sous sa ligne de titre : sa sortie entière, pas un résumé
 
 La fin de tour refusait une feuille de route recopiée sous une autre forme

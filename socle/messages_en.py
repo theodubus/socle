@@ -140,6 +140,22 @@ MESSAGES: dict[str, str] = {
         "external or irreversible action ({outil}): human approval required (policy, rule 4), and an approved "
         "request does not unlock it: the action falls to the human. Open a request, work on something "
         "else meanwhile.",
+    "fusion par `gh api` refusée (politique, point 4) : {condition}. La politique permet la fusion de sa propre pull request, par `gh api "
+    "-X PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f sha=<tête>` ; `gh pr merge` reste refusé.":
+        "merge by `gh api` refused (policy, rule 4): {condition}. The policy allows merging one's own pull request, with `gh api -X "
+        "PUT repos/<owner>/<repo>/pulls/<n>/merge -f sha=<head>`; `gh pr merge` stays refused.",
+    "le propriétaire et le dépôt du chemin, en toutes lettres, sont ceux de l'origine du clone (`git remote get-url "
+    "origin`)":
+        "the owner and repository of the path, written out, are those of the clone's origin (`git remote get-url "
+        "origin`)",
+    "un seul champ `sha`, en toutes lettres (`-f sha=<tête>`), sans corps lu d'un fichier (`--input`)":
+        "a single `sha` field, written out (`-f sha=<head>`), with no body read from a file (`--input`)",
+    "le champ `sha` est le commit de tête du projet (`git rev-parse HEAD`), en entier : GitHub ne fusionne alors que "
+    "la pull request dont la tête est ce commit":
+        "the `sha` field is the project's head commit (`git rev-parse HEAD`), in full: GitHub then merges only the "
+        "pull request whose head is that commit",
+    "le commit de tête n'est pas un de ceux que ce clone a poussés : le pousser d'abord, et attendre sa CI":
+        "the head commit is not one this clone has pushed: push it first, and wait for its CI",
     "commande irréversible ou externe ({action}) : « {commande} » — validation humaine requise (politique, point 4), "
     "et une demande validée ne la débloque pas : l'action revient à l'humain. Si c'est une décision, "
     "émettre une demande `D-NNNN` ; une fois l'action décidée, l'inscrire au backlog avec `pour : humain`, sa "
@@ -2995,6 +3011,14 @@ MESSAGES: dict[str, str] = {
         "push to the default branch through a full reference",
     "branche distante supprimée par l'API de GitHub":
         "remote branch deleted through the GitHub API",
+    "fusion par `gh api`, sous une politique qui la permet, d'une autre tête que le commit local poussé par ce "
+    "clone, ou dans un autre dépôt":
+        "merge by `gh api`, under a policy that allows it, of another head than the local commit this clone pushed, "
+        "or in another repository",
+    "sous une politique qui permet la fusion, la fusion par `gh api` de la tête que ce clone a poussée, dans le dépôt "
+    "de l'origine, passe le hook de l'agent (ADR-0126)":
+        "under a policy that allows the merge, merging by `gh api` the head this clone pushed, in the origin's "
+        "repository, passes the agent's hook (ADR-0126)",
     "fichier protégé écrit par une redirection du shell":
         "protected file written by a shell redirection",
     "dossier qui contient des fichiers protégés déplacé par le shell":

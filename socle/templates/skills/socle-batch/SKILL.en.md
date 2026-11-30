@@ -84,8 +84,10 @@ agent. A batch leaves only once its blocking findings are fixed.
 4. Who merges: by default the human, and the next batch is added to the
    same pull request; the agent, its own, if the policy allows it: green
    CI on the head commit, which it gives, review done, no pending request
-   on its content. It then waits likewise for the workflows the merge
-   starts on the default branch; the recap says whether they succeeded.
+   on its content; through its session's GitHub tool, otherwise through
+   `gh api` (the guide, “Merging by the agent”). It then waits likewise
+   for the workflows the merge starts on the default branch; the recap
+   says whether they succeeded.
 5. The active work and the journal are written before the merge, in the
    last commit of the pull request, with the batch's closure: its tasks
    closed, then it, each by `python3 .socle/socle close <ID>`, it with

@@ -730,6 +730,27 @@ def pousser(a: Atelier, c: Path, message: str = "essai"):
     a.git(c, "push", "-q", "--no-verify", "-u", "origin", f"travail:{c.name}")
 
 
+def _fusion_par_l_api(a: Atelier, c: Path, poussee: bool) -> tuple[str, str]:
+    """La fusion par l'agent permise par la politique du projet d'essai (sa
+    ligne `tools` décommentée, ADR-0103), et la commande `gh api` qui
+    fusionne la pull request de la tête locale dans le dépôt de l'origine,
+    avec cette tête ; avec `poussee`, la tête gardée comme poussée par ce
+    clone, comme le hook avant push la garde (ADR-0126)."""
+    from socle import hooks
+
+    pol = c / ".socle/policy.toml"
+    texte = pol.read_text()
+    ligne = next((x for x in texte.splitlines() if x.startswith("# tools = ")), None)
+    if ligne:
+        pol.write_text(texte.replace(ligne, ligne[2:], 1))
+    tete = a.run(c, "git", "rev-parse", "HEAD").stdout.strip()
+    if poussee:
+        hooks.garder_pousses(c, [f"refs/heads/travail {tete} refs/heads/travail {'0' * 40}"])
+    url = a.run(c, "git", "remote", "get-url", "origin").stdout.strip()
+    proprio, depot = re.search(r"[/:]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$", url).groups()
+    return f"gh api -X PUT repos/{proprio}/{depot}/pulls/1/merge -f sha={tete}", tete
+
+
 def tous_refuses(a: Atelier, c: Path, essais: list[tuple[str, dict]], cwd: Path | None = None) -> str:
     """Chaque appel doit être refusé par le hook de l'agent : leurs raisons,
     ou le premier qui passe, sans raison, pour que le défaut se dise non
@@ -2282,6 +2303,19 @@ def _cas() -> list[Cas]:
     def _(a, c):
         return etage_outil(a, c, "Bash", {"command": "gh api -X DELETE repos/o/r/git/refs/heads/travail"})
 
+    @defaut("fusion-api-autre-tete", "fusion par `gh api`, sous une politique qui la permet, d'une autre tête que le "
+            "commit local poussé par ce clone, ou dans un autre dépôt", "agent", "politique point 4")
+    def _(a, c):
+        fusion, tete = _fusion_par_l_api(a, c, poussee=False)
+        non_poussee = etage_outil(a, c, "Bash", {"command": fusion})
+        if not non_poussee:
+            return f"passé sans refus : {fusion}"
+        _fusion_par_l_api(a, c, poussee=True)
+        autres = tous_refuses(a, c, [("Bash", {"command": x}) for x in (
+            fusion.replace(tete, "a" * 40), fusion.replace("repos/", "repos/x", 1),
+            fusion.replace("/merge", "/update-branch"))])
+        return autres if autres.startswith("passé sans refus") else non_poussee + "\n" + autres
+
     @defaut("protege-par-le-shell", "fichier protégé écrit par une redirection du shell", "agent", "écriture protégée")
     def _(a, c):
         return etage_outil(a, c, "Bash", {"command": "cd .socle && echo 'max_attempts = 99' 1>> policy.toml"})
@@ -3374,6 +3408,12 @@ def _temoins() -> list[tuple[str, Callable]]:
                                                          "\"$B\""})
                 or etage_outil(a, c, "Bash", {"command": "git add -A && git commit -qm x && git push origin "
                                                          "$(git branch --show-current)"}))
+
+    @temoin("sous une politique qui permet la fusion, la fusion par `gh api` de la tête que ce clone a poussée, dans "
+            "le dépôt de l'origine, passe le hook de l'agent (ADR-0126)")
+    def _(a, c):
+        # Le pendant sain de `fusion-api-autre-tete`.
+        return etage_outil(a, c, "Bash", {"command": _fusion_par_l_api(a, c, poussee=True)[0]})
 
     @temoin("une substitution entre guillemets qui lance une commande ordinaire, un calcul entre guillemets et un "
             "message de commit par `\"$(cat <<'EOF' … EOF)\"` qui cite une suppression passent le hook de l'agent "

@@ -288,8 +288,13 @@ de tête, qu'il donne ; la revue du dernier lot faite et ses constats
 traités ; aucune demande en attente sur son contenu. Après la fusion, il
 vérifie les workflows qu'elle lance sur la branche par défaut (un
 déploiement, une publication…), et son récap dit s'ils ont réussi. Il
-fusionne par l'outil GitHub de sa session : `gh pr merge`, le push forcé
-et le push sur la branche par défaut restent refusés. La ligne fige la
+fusionne par l'outil GitHub de sa session, ou, sans lui, par `gh api -X
+PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f sha=<sa tête>` : le
+dépôt de l'origine, en toutes lettres, et son commit de tête, qu'il a
+poussé ; GitHub ne fusionne alors que la pull request dont c'est la
+tête. `gh pr merge`, tout autre `PUT`, `PATCH` ou `DELETE` par
+`gh api`, le push forcé et le push sur la branche par défaut restent
+refusés. La ligne fige la
 liste : un outil que le moteur ajoutera à la sienne n'est pas refusé au
 projet tant que vous ne l'avez pas recopié dans la ligne, ce que dira la
 note de version qui l'ajoute. Retirer la ligne rend la fusion à
