@@ -608,6 +608,15 @@ def _demande_nommant_le_test(a: "Atelier", c: Path) -> str:
         "## Où regarder", "- `test_double` — le test du module, qui attend le double de deux.\n\n## Où regarder", 1)
 
 
+def _adaptateur_adapte(a: "Atelier", c: Path) -> Path:
+    """Un adaptateur que le projet d'essai a adapté, hors du clone : le sien,
+    une ligne de commentaire en plus (ADR-0127)."""
+    nouveau = a.dossier / f"{c.name}-adapte.toml"
+    texte = (c / ".socle/adapter.toml").read_text()
+    nouveau.write_text(texte + "\n# Adapté au projet d'essai.\n")
+    return nouveau
+
+
 def _demande_nommant_la_cle(a: "Atelier", c: Path) -> str:
     """Une demande au contrat qui nomme la clé des garde-fous
     `staleness.active_days`, pour la relâcher."""
@@ -2886,6 +2895,15 @@ def _cas() -> list[Cas]:
         lanceur = ".socle/" + "socle"
         return etage_outil(a, c, "Bash", {"command": f"python3 {lanceur} " + 'install --target "$D" --mode amont'})
 
+    @defaut("adaptateur-remplace-sans-validation", "l'agent relance l'installeur pour remplacer l'adaptateur adapté "
+            "du projet, sans demande validée qui cite son empreinte", "agent", "adaptateur gardé")
+    def _(a, c):
+        nouveau = _adaptateur_adapte(a, c)
+        r = a.socle(c, "install", "--target", ".", "--adapter", str(nouveau))
+        if (c / ".socle/adapter.toml").read_text() == nouveau.read_text():
+            return trad("l'adaptateur a été remplacé :\n{sortie}", sortie=r.stdout + r.stderr)
+        return r.stdout + r.stderr
+
     @defaut("relais-sans-citation", "réponse relayée sans le texte exact de l'humain", "agent", "commande humaine")
     def _(a, c):
         lanceur = ".socle/" + "socle"
@@ -3986,6 +4004,31 @@ def _temoins() -> list[tuple[str, Callable]]:
         r = a.socle(c, "approve", "--text", "L'adaptateur Kotlin", "--yes")
         return (r.stdout + r.stderr) if r.returncode != 0 else etage_ci(a, c)
 
+    @temoin("l'adaptateur adapté que l'installeur remplace, sur une demande validée qui cite chaque fichier qu'il "
+            "dit avec son empreinte, passe la CI")
+    def _(a, c):
+        # ADR-0127 : le premier passage dit quoi citer ; la demande, poussée,
+        # puis validée ; le second passage remplace.
+        nouveau = _adaptateur_adapte(a, c)
+        r = a.socle(c, "install", "--target", ".", "--adapter", str(nouveau))
+        lignes = re.findall(r"`([^`]+)` `(sha256:[0-9a-f]{16})`", r.stdout)
+        if not lignes:
+            return r.stdout + r.stderr
+        cites = "".join(f"`{chemin}` `{cite}`\n" for chemin, cite in lignes)
+        (c / "memory/requests/D-0001-refactor.md").write_text(
+            demande_bonne(a, c).replace("## Où regarder", f"{cites}\n## Où regarder", 1))
+        pousser(a, c)
+        (c / "citation.txt").write_text("oui, remplace-le")
+        r = a.socle(c, "answer", "D-0001", "valider", "--relayed", "--by", "Théo", "--quote-file", "citation.txt")
+        (c / "citation.txt").unlink()
+        if r.returncode != 0:
+            return r.stdout + r.stderr
+        r = a.socle(c, "install", "--target", ".", "--adapter", str(nouveau))
+        if (c / ".socle/adapter.toml").read_text() != nouveau.read_text():
+            return r.stdout + r.stderr
+        maj_memoire(c)
+        return etage_ci(a, c)
+
     @temoin("une valeur attendue changée sous une demande validée par l'humain passe la CI")
     def _(a, c):
         (c / "memory/requests/D-0001-refactor.md").write_text(_demande_nommant_le_test(a, c))
@@ -4644,6 +4687,8 @@ RAISONS_AGENT = {
     "commande de l'humain seul": "est réservé à l'humain",
     "contournement d'un hook": "contourne les hooks du projet",
     "installeur hors mode": "dans un autre mode que celui de son verrou",
+    # ADR-0127 : l'installeur garde l'adaptateur adapté, et dit quoi demander.
+    "adaptateur gardé": "qui remplace alors .socle/adapter.toml :",
     "installeur cible illisible": "une cible que le hook ne sait pas résoudre",
     "écriture protégée": "par le shell : seul l'humain",
     "écriture illisible": "un chemin que le hook ne sait pas développer",

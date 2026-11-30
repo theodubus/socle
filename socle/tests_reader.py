@@ -46,30 +46,65 @@ def _sans_litteraux(ligne: str, litteraux: str = LITTERAUX, commentaire: str = C
     return re.sub(commentaire, "", ligne) if commentaire else ligne
 
 
+def _masquer(ligne: str, litteraux: str = LITTERAUX, commentaire: str = COMMENTAIRE) -> str:
+    """La ligne, ses littéraux et son commentaire de fin effacés par des
+    espaces : ses colonnes restent celles de la ligne."""
+    def blanc(m):
+        return " " * len(m.group(0))
+
+    ligne = re.sub(litteraux, blanc, ligne)
+    return re.sub(commentaire, blanc, ligne) if commentaire else ligne
+
+
+# Entre parenthèses, une accolade ouverte après l'un de ces signes ouvre une
+# valeur, pas un corps : la déstructuration d'un paramètre (`({ page }) =>`)
+# ou sa valeur par défaut (`= {}`), un objet passé en argument
+# (`test('x', { tag }, …)`), un type (`: { page: Page }`), un élément de
+# tableau. Le corps d'une fonction passée en argument suit `=>`, `)` ou un
+# mot (B-0409).
+AVANT_UNE_VALEUR = frozenset("(,=:[")
+
+
 def _bloc_accolades(lignes: list[str], i: int, litteraux: str = LITTERAUX,
                     commentaire: str = COMMENTAIRE) -> tuple[list[str], int]:
-    """Le corps entre la première accolade et sa fermante, signature exclue.
-    Sans accolade avant la fin de l'instruction (un `;` hors de toute
-    parenthèse ou crochet : `fn f(x: [u8; 4]) {` en a un dedans), le corps est
-    l'instruction elle-même : une flèche sans accolades de JavaScript."""
-    profondeur, debut, parentheses = 0, None, 0
+    """Le corps entre l'accolade qui l'ouvre et sa fermante, signature
+    exclue. Une accolade ouverte entre parenthèses après un signe
+    d'`AVANT_UNE_VALEUR` n'est pas le corps : elle se saute jusqu'à sa
+    fermante (B-0409). Sans accolade avant la fin de l'instruction (un `;`
+    hors de toute parenthèse ou crochet : `fn f(x: [u8; 4]) {` en a un
+    dedans ; ou, après une flèche `=>`, une ligne qui finit par la
+    parenthèse qui ferme la dernière ouverte), le corps est l'instruction
+    elle-même : une flèche sans accolades de JavaScript."""
+    profondeur, debut, colonne, parentheses, valeur, precedent = 0, None, 0, 0, 0, ""
+    fleche = False
     for j in range(i, len(lignes)):
-        for c in _sans_litteraux(lignes[j], litteraux, commentaire):
-            if debut is None and c in "([":
+        if debut is None and not valeur and fleche and parentheses <= 0 and precedent == ")" and j > i:
+            return lignes[i:j], j - 1  # une flèche sans accolades ni `;`, finie à sa ligne
+        for k, c in enumerate(_masquer(lignes[j], litteraux, commentaire)):
+            if debut is not None:
+                profondeur += (c == "{") - (c == "}")
+                if profondeur == 0:
+                    return _couper(lignes[debut : j + 1], colonne), j
+                continue
+            if valeur:
+                valeur += (c == "{") - (c == "}")
+            elif c in "([":
                 parentheses += 1
-            elif debut is None and c in ")]":
+            elif c in ")]":
                 parentheses -= 1
-            if c == ";" and debut is None and parentheses <= 0:
+            elif c == ";" and parentheses <= 0:
                 return lignes[i : j + 1], j  # une instruction, sans bloc
-            if c == "{":
-                profondeur += 1
-                if debut is None:
-                    debut = j
-            elif c == "}":
-                profondeur -= 1
-                if debut is not None and profondeur == 0:
-                    return _couper(lignes[debut : j + 1]), j
-    return (_couper(lignes[debut:]) if debut is not None else []), len(lignes) - 1
+            elif c == "{" and parentheses > 0 and precedent in AVANT_UNE_VALEUR:
+                valeur = 1
+            elif c == "{":
+                debut, colonne, profondeur = j, k, 1
+            elif c == ">" and precedent == "=":
+                fleche = True
+            if not c.isspace():
+                precedent = c
+    if debut is None and not valeur and fleche and parentheses <= 0 and precedent == ")":
+        return lignes[i:], len(lignes) - 1
+    return (_couper(lignes[debut:], colonne) if debut is not None else []), len(lignes) - 1
 
 
 def _bloc_expression(lignes: list[str], i: int, debut: str) -> tuple[list[str], int]:
@@ -86,10 +121,12 @@ def _bloc_expression(lignes: list[str], i: int, debut: str) -> tuple[list[str], 
     return corps, j
 
 
-def _couper(bloc: list[str]) -> list[str]:
+def _couper(bloc: list[str], colonne: int) -> list[str]:
+    """Le bloc sans ce qui précède son accolade ouvrante, à `colonne` de sa
+    première ligne."""
     if not bloc:
         return bloc
-    premiere = bloc[0].split("{", 1)[1] if "{" in bloc[0] else ""
+    premiere = bloc[0][colonne + 1:]
     return ([premiere] if premiere.strip() else []) + bloc[1:]
 
 

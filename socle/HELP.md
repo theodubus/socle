@@ -24,7 +24,9 @@ dans la session qui installe, dès l'appel d'outil qui suit l'écriture de
 ses réglages par l'installeur : ensuite, un fichier protégé (l'adaptateur,
 la CI, la politique) ne se corrige plus à la main. Ce qui ne va pas se
 corrige en relançant l'installeur avec les bonnes options, un adaptateur
-propre au projet se donnant par `--adapter <fichier.toml>` ; un essai se
+propre au projet se donnant par `--adapter <fichier.toml>` ; sur un projet
+équipé, l'adaptateur en place ne se remplace ainsi que sur une demande
+validée (« Remplacer l'adaptateur », section 4) ; un essai se
 défait en le commitant sur sa branche, puis en revenant à la branche de
 départ par `git switch`, jamais fichier par fichier, que le hook refuse :
 non commités, ses fichiers suivraient, et l'installeur relancé y verrait
@@ -624,6 +626,22 @@ Mets à jour le socle de ce dépôt depuis son dépôt public, sans ajouter ce d
 5. Suis les étapes « Et maintenant » de l'installeur, dont la demande qui cite les fichiers protégés changés, puis pousse et ouvre la pull request.
 6. Dis-moi ce qui me revient.
 ```
+
+**Remplacer l'adaptateur.** L'adaptateur principal, `.socle/adapter.toml`,
+est protégé. Relancé sur un projet équipé avec `--adapter <fichier.toml>`
+de son langage et d'un autre texte, l'installeur le garde, et dit chaque
+fichier protégé que le remplacement changera, l'adaptateur et les
+workflows du socle qui s'en génèrent, avec son empreinte nouvelle.
+L'agent pose une demande qui cite chacun sur sa ligne et donne à lire le
+fichier, commité avec elle ou recopié ; vous la validez dans la
+conversation. Relancé ensuite depuis le projet avec le même `--adapter`
+(`python3 .socle/socle install --target . --adapter <fichier.toml>` : le
+même moteur, donc les mêmes empreintes), l'installeur trouve la demande
+validée qui cite son chemin et l'empreinte du fichier, et le remplace ;
+la fin de tour, le commit et la CI le reconnaissent sous elle. L'agent
+n'écrit aucun fichier protégé, et la CI ne rougit pas entre deux gestes.
+Une copie d'un autre langage, `.socle/adapters/<nom>.toml`, se remplace
+autrement : vous la retirez, puis l'agent relance l'installeur.
 
 **Mettre en place la mémoire privée** (mode compagnon). Créer un dépôt
 privé vide sur GitHub, puis

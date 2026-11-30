@@ -132,9 +132,11 @@ def detecter_langage(cible: Path) -> str | None:
 
 def detecter_adaptateur(cible: Path) -> str | None:
     """L'adaptateur maintenu qui convient au dépôt, déduit de ses fichiers ;
-    `None` si rien ne le dit : la question revient alors à l'humain."""
+    `None` si rien ne le dit : la question revient alors à l'humain. Les
+    fichiers du socle et de `.claude/` ne comptent pas : à la mise à jour,
+    le moteur copié sous `.socle/` ferait conclure à Python (B-0408)."""
     langage = detecter_langage(cible)
-    fichiers = outils.fichiers_courants(cible)
+    fichiers = _fichiers_du_projet(cible)
     if langage is None and any(f.endswith(".py") for f in fichiers):
         langage = "python"
     if langage != "python":
@@ -970,19 +972,25 @@ def _etat_des_proteges(cible: Path) -> tuple[dict[str, str], set[str]]:
     return empreintes, set(outils.fichiers_changes(cible, base)) if base else set(empreintes)
 
 
-def _consigner_installes(cible: Path, avant: tuple[dict[str, str], set[str]], ancien: dict) -> None:
+def _consigner_installes(cible: Path, avant: tuple[dict[str, str], set[str]], ancien: dict,
+                         sauf: frozenset[str] = frozenset()) -> None:
     """Consigne au verrou, sous `[installed]`, les fichiers protégés que ce
     passage a posés hors du moteur, avec leur empreinte : la fin de tour les
     reconnaît comme ceux de la mise à jour tant qu'ils l'ont (ADR-0077). Un
     fichier n'y entre que si ce passage l'a changé et qu'il était, avant
     lui, tel que la base ou un passage précédent l'avait laissé : changé par
     l'agent avant, il n'y entre pas, même fusionné ensuite. L'entrée d'un
-    passage précédent reste tant qu'elle vaut."""
+    passage précédent reste tant qu'elle vaut. Ceux de `sauf`, qu'une demande
+    validée couvre déjà (ADR-0127), gardent leur entrée d'avant telle quelle,
+    ou n'en ont pas : le verrou n'en change pas. Périmée, elle ne fait rien
+    reconnaître."""
     empreintes, changes_avant = avant
     anciens = ancien.get("installed") if isinstance(ancien.get("installed"), dict) else {}
-    installes = {c: h for c, h in sorted(_empreintes_protegees(cible).items())
-                 if anciens.get(c) == h or (empreintes.get(c) != h and (
-                     c not in changes_avant or empreintes.get(c) == anciens.get(c)))}
+    installes = {c: h for c, h in _empreintes_protegees(cible).items()
+                 if c not in sauf and (anciens.get(c) == h or (empreintes.get(c) != h and (
+                     c not in changes_avant or empreintes.get(c) == anciens.get(c))))}
+    installes |= {c: anciens[c] for c in sauf if isinstance(anciens.get(c), str)}
+    installes = dict(sorted(installes.items()))
     if not installes:
         return
     p = cible / config.FORMAT_ACTUEL.lock
@@ -997,10 +1005,13 @@ def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict, prive
                          langue_memoire: str | None, ch: config.Chemins,
                          plafonds: dict[str, dict] | None = None, source: str = "",
                          humain: str = "", autres: list[tuple[str, str]] = (),
-                         connus: AdaptateursConnus | None = None) -> tuple[str, list[str]]:
+                         connus: AdaptateursConnus | None = None,
+                         remplacer: tuple[str, str] | None = None) -> tuple[str, list[str]]:
     """La politique, les adaptateurs et les garde-fous, posés s'ils manquent ;
     rend la langue de la mémoire. `autres` : (nom, texte) des adaptateurs des
-    autres langages, posés dans `.socle/adapters/` (ADR-0051). `connus` : à la
+    autres langages, posés dans `.socle/adapters/` (ADR-0051). `remplacer` :
+    (texte, demande) qui remplace le principal en place, sur cette demande
+    validée (ADR-0127). `connus` : à la
     mise à jour, ce que le projet a porté des adaptateurs maintenus ; une copie
     qu'il n'a pas adaptée s'en rafraîchit (ADR-0052)."""
     journal = []
@@ -1055,7 +1066,11 @@ def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict, prive
                                             [x for _, x in autres])),
     ):
         p = cible / nom
-        if p.is_file() and nom == ch.adaptateur and connus is not None:
+        if p.is_file() and nom == ch.adaptateur and remplacer:
+            outils.ecrire(p, remplacer[0])
+            journal.append(trad("{nom} remplacé, sur la demande validée {demande} qui cite son empreinte nouvelle",
+                                nom=nom, demande=remplacer[1]))
+        elif p.is_file() and nom == ch.adaptateur and connus is not None:
             journal += rafraichir_copie(cible, nom, adaptateur_de_base(p.read_text(encoding="utf-8"),
                                                                        connus.versions), connus)
         elif p.is_file():
@@ -1311,20 +1326,13 @@ def _poser_etages(cible: Path, texte_adaptateur: str, dossier_moteur: str, propr
     else:
         journal.append(trad("!! core.hooksPath pointe ailleurs : hooks git NON branchés"))
     textes = [texte_adaptateur, *(x for _, x in autres)]
-    etapes = etapes_traduites(textes)
     workflow, garde = ci_du_socle(cible, textes, lg)
     if garde:
         journal.append(trad("nom du travail de CI gardé : « {nom} », celui qu'une protection de branche exige "
                             "peut-être", nom=garde))
     outils.ecrire(cible / CI_DU_SOCLE, workflow)
     if balayage:
-        installations = [i for x in (texte_adaptateur, *(y for _, y in autres))
-                         if (i := tomllib.loads(x).get("capabilities", {}).get("mutation", {}).get("install", ""))]
-        # En bloc littéral : la commande peut porter ce que YAML lirait autrement.
-        etape = "".join(f"      - name: {trad('Outil de mutation')}\n        run: |\n          {i}\n"
-                        for i in dict.fromkeys(installations))
-        outils.ecrire(cible / mutation.WORKFLOW, gabarit("mutation.yml", lg).replace("@@ETAPES_ADAPTATEUR@@\n", etapes)
-                .replace("@@INSTALLATION@@\n", etape))
+        outils.ecrire(cible / mutation.WORKFLOW, workflow_de_balayage(textes, lg))
     if motif:
         journal.append(motif)
     journal += _codeowners(cible, proprietaire)
@@ -1336,6 +1344,54 @@ def _poser_etages(cible: Path, texte_adaptateur: str, dossier_moteur: str, propr
                                     "CLAUDE.md", ch.canonique,
                                     f"{dossier_moteur}/socle/cli.py"])
     return journal
+
+
+def workflow_de_balayage(textes: list[str], lg: str = "fr") -> str:
+    """Le workflow du balayage de mutation que l'installeur pose pour les
+    adaptateurs `textes`, le principal d'abord."""
+    installations = [i for x in textes
+                     if (i := tomllib.loads(x).get("capabilities", {}).get("mutation", {}).get("install", ""))]
+    # En bloc littéral : la commande peut porter ce que YAML lirait autrement.
+    etape = "".join(f"      - name: {trad('Outil de mutation')}\n        run: |\n          {i}\n"
+                    for i in dict.fromkeys(installations))
+    return (gabarit("mutation.yml", lg).replace("@@ETAPES_ADAPTATEUR@@\n", etapes_traduites(textes))
+            .replace("@@INSTALLATION@@\n", etape))
+
+
+def empreinte_du_texte(texte: str) -> str:
+    """L'empreinte qu'une demande cite pour un fichier écrit de ce texte, celle
+    que `protege.fichiers` calcule sur le fichier."""
+    return empreinte.courte("sha256:" + outils.sha256(texte))
+
+
+def validation_du_remplacement(cible: Path, chemin: str, texte: str):
+    """La demande validée sous laquelle le fichier protégé `chemin`, récrit de
+    `texte`, passerait `protege.fichiers`, jugé comme à la fin de tour :
+    l'arbre de travail contre la base de travail (ADR-0127). `None` sans
+    elle, ou dans un dépôt sans commit."""
+    from socle import checks_ratchet, context as contexte
+
+    if not outils.a_des_commits(cible):
+        return None
+    ctx = contexte.Contexte(config.Projet.charger(cible), etage="agent", base=outils.base_de_travail(cible))
+    return checks_ratchet.validation_d_un_fichier(ctx, chemin, empreinte_du_texte(texte))
+
+
+def fichiers_du_remplacement(cible: Path, ch: config.Chemins, lg: str, texte: str,
+                             autres: list[str]) -> list[tuple[str, str]]:
+    """Chaque fichier protégé que remplacer le principal par `texte`
+    changerait, et l'empreinte qu'il aurait : le principal, puis les
+    workflows du socle qui s'en génèrent, avec les adaptateurs `autres` en
+    place, quand leur texte change (ADR-0127)."""
+    generes = {CI_DU_SOCLE: ci_du_socle(cible, [texte, *autres], lg)[0]}
+    if _balayage_planifie(cible, texte, autres)[0]:
+        generes[mutation.WORKFLOW] = workflow_de_balayage([texte, *autres], lg)
+    res = [(ch.adaptateur, empreinte_du_texte(texte))]
+    for chemin, contenu in generes.items():
+        p = cible / chemin
+        if not p.is_file() or p.read_text(encoding="utf-8") != contenu:
+            res.append((chemin, empreinte_du_texte(contenu)))
+    return res
 
 
 def installer(cible: Path, adaptateur: str | list[str], proprietaire: str = "", adoption: bool = False,
@@ -1376,12 +1432,18 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     # (ADR-0051, point 6).
     demandes_ = [adaptateur] if isinstance(adaptateur, str) else list(adaptateur) or ["auto"]
     noms, detectes, nommes = [], False, set()
+    principal = cible / ch.adaptateur
     for n in demandes_:
         if n != "auto":
             noms += [n] if n not in noms else []
             nommes.add(n)
             continue
         trouves = detecter_adaptateurs(cible)
+        if not trouves and not noms and n == demandes_[-1] and principal.is_file():
+            # Un projet équipé dont rien ne dit le langage, un adaptateur qui
+            # lui est propre : la mise à jour garde son principal, tel quel
+            # (B-0408).
+            continue
         if not trouves and not noms and n == demandes_[-1]:
             connus = "|".join(sorted(x.stem for x in ADAPTATEURS.glob("*.toml")))
             print(trad("refus : langage non détecté (aucun de Cargo.toml, pyproject.toml, go.mod, pom.xml, "
@@ -1392,7 +1454,7 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
         noms += [x for x in trouves if x not in noms]
     from socle.checks_tests import ecarts_au_contrat
 
-    charges, de_fichier, sans_cle = [], set(), {}
+    charges, de_fichier, sans_cle, donnes = [], set(), {}, {}
     for n in noms:
         texte, nom = charger_adaptateur(n)
         try:
@@ -1412,12 +1474,16 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
             sans_cle[nom] = n
         if est_un_fichier(n):
             de_fichier.add(nom)
+            donnes.setdefault(nom, n)
     # Le principal : celui que le projet a déjà, sinon le premier nommé. Un
     # autre adaptateur du même langage que lui ne s'ajoute pas.
-    principal = cible / ch.adaptateur
     texte_principal = principal.read_text(encoding="utf-8") if principal.is_file() else ""
     langage_principal = (str(config.lire_toml(texte_principal).get("language") or "") if principal.is_file()
                          else charges[0][2])
+    if not charges:
+        # Rien de détecté ni de nommé, sur un projet équipé : son principal
+        # seul, gardé tel quel (B-0408).
+        charges.append((langage_principal or principal.stem, texte_principal, langage_principal, False))
     texte_adaptateur, nom_adaptateur = charges[0][1], charges[0][0]
     langages, autres, sans_langage = {langage_principal}, [], []
     # Les copies déjà posées pour les autres langages : un adaptateur de leur
@@ -1456,6 +1522,16 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     # lieu d'afficher son nom comme s'il l'était (revue de B-0168).
     ecartes = [nom for nom, texte, langage, _ in charges if nom in de_fichier and texte_principal
                and langage == langage_principal and texte != texte_principal]
+    # Le premier de ces fichiers remplace le principal quand une demande
+    # validée cite son chemin et l'empreinte de son texte : celle que
+    # `protege.fichiers` accepterait (ADR-0127).
+    remplacant = next(((nom, texte) for nom, texte, _, _ in charges if nom in ecartes), None)
+    validation = validation_du_remplacement(cible, ch.adaptateur, remplacant[1]) if remplacant else None
+    remplacer = (remplacant[1], validation.id) if validation else None
+    if remplacer:
+        ecartes.remove(remplacant[0])
+        if nom_adaptateur == remplacant[0]:
+            texte_adaptateur = remplacant[1]
     if nom_adaptateur in ecartes:
         texte_adaptateur, nom_adaptateur = texte_principal, langage_principal or Path(ch.adaptateur).stem
     ancien = config.Projet.charger(cible).lock if (cible / config.FORMAT_ACTUEL.lock).is_file() else {}
@@ -1465,12 +1541,6 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
         journal.append(trad("!! {adaptateur} ne déclare pas `language` : aucun autre adaptateur ne s'ajoute en "
                             "automatique ({liste}) ; les nommer par `--adapter`, ou y déclarer son langage",
                             adaptateur=ch.adaptateur, liste=", ".join(sans_langage)))
-    for nom in ecartes:
-        journal.append(trad("!! {nom} non posé : {adaptateur} existe déjà pour {langage}, et se garde. Pour le "
-                            "remplacer : sur un essai, le commiter sur sa branche, revenir à la branche de départ "
-                            "par `git switch` et relancer l'installeur sur une branche neuve ; sur un projet "
-                            "équipé, proposer le changement à l'humain par une demande, l'adaptateur étant protégé",
-                            nom=nom, adaptateur=ch.adaptateur, langage=langage_principal))
     for nom, copie, langage in remplaces:
         journal.append(trad("!! {nom} non posé : {copie} existe déjà pour {langage}, et se garde. Pour le "
                             "remplacer : sur un essai, le commiter sur sa branche, revenir à la branche de départ "
@@ -1541,7 +1611,8 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
 
     # 2. Les fichiers du projet : posés s'ils manquent, jamais écrasés.
     lg, poses = _poser_configuration(cible, texte_adaptateur, ancien, prive, relecture, demandes_privees,
-                                     langue_memoire, ch, plafonds, source_plafonds, humain, autres, connus)
+                                     langue_memoire, ch, plafonds, source_plafonds, humain, autres, connus,
+                                     remplacer)
     journal += poses
     # Rien quand le moteur n'est pas recopié : en mode amont, ou lancé depuis
     # le projet, la copie en place est celle que les notes décriraient.
@@ -1572,10 +1643,33 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     # 5. Les étages d'application.
     journal += _poser_etages(cible, texte_adaptateur, dossier_moteur, proprietaire, balayage, motif, ch, lg,
                              tous_autres)
+    # Un fichier donné que le principal garde : ce qu'il faut demander pour
+    # qu'il le remplace, chaque fichier protégé que le remplacement changera
+    # et son empreinte nouvelle, calculée comme le passage qui remplace
+    # l'écrira (ADR-0127).
+    for nom in ecartes:
+        texte = next(t for n, t, _, _ in charges if n == nom)
+        lignes = fichiers_du_remplacement(cible, ch, lg, texte, [x for _, x in tous_autres])
+        journal.append(trad("!! {nom} non posé : {adaptateur} existe déjà pour {langage}, et se garde. Pour le "
+                            "remplacer : sur un essai, le commiter sur sa branche, revenir à la branche de départ "
+                            "par `git switch` et relancer l'installeur sur une branche neuve ; sur un projet "
+                            "équipé, poser une demande que l'humain valide, qui donne à lire {fichier} et cite "
+                            "chacun de ces fichiers protégés sur sa ligne, son chemin et son empreinte nouvelle, "
+                            "puis relancer l'installeur depuis le projet, `{commande}`, qui remplace alors "
+                            "{adaptateur} :\n      {lignes}",
+                            nom=nom, adaptateur=ch.adaptateur, langage=langage_principal, fichier=donnes[nom],
+                            commande=f"python3 {config.LANCEUR} install --target . --adapter {donnes[nom]}",
+                            lignes="\n      ".join(f"`{c}` `{e}`" for c, e in lignes)))
     if prive:
         journal += _prive(cible, prive, filtre)
     if avant is not None:
-        _consigner_installes(cible, avant, ancien)
+        # Ce que la demande du remplacement couvre déjà, l'adaptateur et les
+        # workflows qu'elle cite à leur empreinte nouvelle, n'entre pas au
+        # verrou : il n'en change pas (ADR-0127).
+        couverts = frozenset(c for c in (ch.adaptateur, CI_DU_SOCLE, mutation.WORKFLOW)
+                             if validation and (cible / c).is_file() and c in validation.texte
+                             and empreinte_du_texte((cible / c).read_text(encoding="utf-8")) in validation.texte)
+        _consigner_installes(cible, avant, ancien, couverts)
 
     # 6. La trace : l'installation se voit dans `Socle-Hooks` d'une session
     # en cours (SessionStart a tiré avant que le hook n'existe).

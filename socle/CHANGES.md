@@ -15,6 +15,62 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-11-30-d — Un projet équipé remplace son adaptateur adapté par l'installeur, sur une demande validée qui cite son empreinte
+
+Relancé sur un projet équipé avec `--adapter <fichier.toml>`, l'installeur
+gardait `.socle/adapter.toml`, que le projet avait adapté, et disait de
+proposer le changement à l'humain par une demande ; rien ne le faisait
+ensuite, l'agent n'écrivant jamais un fichier protégé, et l'humain
+n'ayant pas de terminal en session cloud. Il le remplace désormais par le
+fichier donné quand une demande validée cite son chemin et l'empreinte de
+ce fichier, celle que `protege.fichiers` accepterait. Sans elle, il le
+garde, et sa ligne `!!` dit chaque fichier protégé à citer avec son
+empreinte nouvelle : l'adaptateur, et les workflows du socle qui s'en
+génèrent quand le remplacement les change. La demande validée,
+l'installeur relancé depuis le projet avec le même `--adapter`
+(`python3 .socle/socle install --target . --adapter <fichier.toml>`)
+remplace l'adaptateur, et le verrou n'en change pas. Le guide le dit,
+« Remplacer l'adaptateur ».
+
+À faire : rien ; un projet qui garde une adaptation faute d'avoir pu la
+poser peut désormais la proposer à l'humain par cette voie.
+
+## 2026-11-30-c — Le corps d'un test aux paramètres déstructurés, comme ceux de Playwright, se lit en entier
+
+Dans un bloc à accolades (`block = "braces"`), le corps d'un test
+commençait à la première accolade de sa ligne. Pour
+`test('…', async ({ page }) => {`, c'était celle de `{ page }`, la
+déstructuration des fixtures que Playwright exige : le corps lu se
+réduisait à ` page }) => {`, et `tests.creux` refusait le test comme sans
+assertion, alors qu'il en contenait. Entre parenthèses, une accolade
+ouverte après `(`, `,`, `=`, `:` ou `[` ouvre désormais une valeur, pas le
+corps : un paramètre déstructuré et sa valeur par défaut
+(`({ a, b } = {})`), un objet passé en argument (les détails d'un test de
+Playwright, `test('…', { tag: '@rapide' }, …)`), un type. Le corps d'une
+fonction passée en argument suit `=>`, `)` ou un mot, comme avant. Une
+flèche sans accolades et sans `;`, finie à sa ligne
+(`test('…', () => expect(x).toBe(1))`), se lit comme son instruction
+entière : elle se lisait vide, ou s'étendait au test suivant.
+
+À faire : rien ; un test que `tests.creux` refusait à tort, ou qu'une
+exemption gardait, se lit désormais avec ses assertions.
+
+## 2026-11-30-b — À la mise à jour d'un projet sans manifeste reconnu, le moteur copié ne fait plus détecter Python
+
+Sans manifeste reconnu (ni `package.json`, ni `pyproject.toml`, ni un
+autre), l'installeur concluait à Python dès qu'un fichier `.py` était dans
+le dépôt, ceux du moteur copié sous `.socle/` compris : à la mise à jour
+d'un tel projet, il annonçait « python (détecté) » et posait
+`.socle/adapters/python.toml` dans un projet qui n'a pas de Python. Il ne
+compte désormais que les fichiers du projet, hors du socle, de `.claude/`
+et des chemins tiers. Un projet équipé dont rien ne dit le langage, un
+adaptateur qui lui est propre, garde à la mise à jour sans `--adapter` son
+adaptateur principal tel quel. La ligne qu'un adaptateur retiré à la main
+laisse au verrou, sous `[installed]`, s'en va à la mise à jour suivante.
+
+À faire : rien ; le verrou, protégé, change à la mise à jour et se cite
+dans sa demande, avec les autres fichiers protégés qu'elle change.
+
 ## 2026-11-30-a — Sous une politique qui permet la fusion, l'agent fusionne sa pull request par `gh api`
 
 Une politique qui retire la fusion de la liste `[irreversible] tools`

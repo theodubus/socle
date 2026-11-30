@@ -24,7 +24,9 @@ follows the installer writing their settings: from then on, a protected
 file (the adapter, the CI, the policy) can no longer be fixed by hand.
 What is wrong is fixed by running the installer again with the right
 options, an adapter of the project's own being given by `--adapter
-<file.toml>`; a trial is undone by committing it on its branch, then going
+<file.toml>`; on an equipped project, the adapter in place is replaced
+this way only under a validated request ("Replacing the adapter", section
+4); a trial is undone by committing it on its branch, then going
 back to the starting branch with `git switch`, never file by file, which
 the hook refuses: uncommitted, its files would follow, and the installer
 run again would see an update. Before the first
@@ -605,6 +607,23 @@ Update the socle of this repository from its public repository, without adding t
 5. Follow the installer's "What now" steps, including the request that cites the changed protected files, then push and open the pull request.
 6. Tell me what is up to me.
 ```
+
+**Replacing the adapter.** The main adapter, `.socle/adapter.toml`, is
+protected. Run again on an equipped project with `--adapter <file.toml>`
+of its language and of another text, the installer keeps it, and names
+each protected file that the replacement will change, the adapter and the
+socle's workflows generated from it, with its new fingerprint. The agent
+files a request that cites each one on its own line and gives the file to
+read, committed with it or copied out; you validate it in the
+conversation. Run again from the project with the same `--adapter`
+(`python3 .socle/socle install --target . --adapter <file.toml>`: the same
+engine, hence the same fingerprints), the installer finds the validated
+request that cites its path and the file's fingerprint, and replaces it;
+the end of turn, the commit and the CI recognize it under that request.
+The agent writes no protected file, and the CI does not go red between
+two steps. A copy for another language, `.socle/adapters/<name>.toml`, is
+replaced another way: you remove it, then the agent runs the installer
+again.
 
 **Setting up the private memory** (companion mode). Create an empty private
 repository on GitHub, then

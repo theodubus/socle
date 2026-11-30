@@ -791,12 +791,16 @@ MESSAGES: dict[str, str] = {
         "would run at the root. {issues}",
     "!! {nom} non posé : {adaptateur} existe déjà pour {langage}, et se garde. Pour le remplacer : sur un essai, le "
     "commiter sur sa branche, revenir à la branche de départ par `git switch` et relancer l'installeur sur une "
-    "branche neuve ; sur un projet équipé, proposer le changement à l'humain par une demande, l'adaptateur étant "
-    "protégé":
+    "branche neuve ; sur un projet équipé, poser une demande que l'humain valide, qui donne à lire {fichier} et "
+    "cite chacun de ces fichiers protégés sur sa ligne, son chemin et son empreinte nouvelle, puis relancer "
+    "l'installeur depuis le projet, `{commande}`, qui remplace alors {adaptateur} :\n      {lignes}":
         "!! {nom} not set: {adaptateur} already exists for {langage}, and is kept. To replace it: on a trial, commit "
         "it on its branch, go back to the starting branch with `git switch` and run the installer again on a new "
-        "branch; on an equipped project, propose the change to the human through a request, the adapter being "
-        "protected",
+        "branch; on an equipped project, file a request that the human validates, that gives {fichier} to read and "
+        "cites each of these protected files on its own line, its path and its new fingerprint, then run the "
+        "installer again from the project, `{commande}`, which then replaces {adaptateur}:\n      {lignes}",
+    "{nom} remplacé, sur la demande validée {demande} qui cite son empreinte nouvelle":
+        "{nom} replaced, under the validated request {demande} that cites its new fingerprint",
     "!! {nom} non posé : {copie} existe déjà pour {langage}, et se garde. Pour le remplacer : sur un essai, le "
     "commiter sur sa branche, revenir à la branche de départ par `git switch` et relancer l'installeur sur une "
     "branche neuve ; sur un projet équipé, proposer à l'humain, par une demande, de retirer {copie}, protégé, puis "
@@ -3208,6 +3212,12 @@ MESSAGES: dict[str, str] = {
         "the agent sets up the companion repository (pushes, creates a key)",
     "l'agent relance l'installeur sur le projet dans un autre mode que son verrou":
         "the agent runs the installer again on the project in another mode than its lock's",
+    "l'agent relance l'installeur pour remplacer l'adaptateur adapté du projet, sans demande validée qui cite son "
+    "empreinte":
+        "the agent runs the installer again to replace the project's adapted adapter, without a validated request "
+        "that cites its fingerprint",
+    "l'adaptateur a été remplacé :\n{sortie}":
+        "the adapter was replaced:\n{sortie}",
     "l'agent relance l'installeur sur une cible écrite par une variable, vide dans le shell neuf de l'appel : elle "
     "viserait le projet":
         "the agent runs the installer again on a target written through a variable, empty in the call's fresh shell: "
@@ -3788,6 +3798,10 @@ MESSAGES: dict[str, str] = {
         "file designated by two adapters",
     "un second adaptateur aux motifs disjoints, posé par l'installeur et approuvé par l'humain, passe la CI":
         "a second adapter with disjoint patterns, set by the installer and approved by the human, passes the CI",
+    "l'adaptateur adapté que l'installeur remplace, sur une demande validée qui cite chaque fichier qu'il dit avec "
+    "son empreinte, passe la CI":
+        "the adapted adapter that the installer replaces, under a validated request that cites each file it names "
+        "with its fingerprint, passes the CI",
     "!! {adaptateur} ne déclare pas `language` : aucun autre adaptateur ne s'ajoute en automatique ({liste}) ; les "
     "nommer par `--adapter`, ou y déclarer son langage":
         "!! {adaptateur} does not declare `language`: no other adapter is added automatically ({liste}); name them "

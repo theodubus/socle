@@ -14,6 +14,60 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-11-30-d — An equipped project replaces its adapted adapter through the installer, under a validated request that cites its fingerprint
+
+Run again on an equipped project with `--adapter <file.toml>`, the
+installer kept `.socle/adapter.toml`, which the project had adapted, and
+said to propose the change to the human through a request; nothing then
+made it, the agent never writing a protected file, and the human having
+no terminal in a cloud session. It now replaces it with the given file
+when a validated request cites its path and that file's fingerprint, the
+one that `protege.fichiers` would accept. Without it, it keeps it, and its
+`!!` line names each protected file to cite with its new fingerprint: the
+adapter, and the socle's workflows generated from it when the replacement
+changes them. With the request validated, the installer run again from the
+project with the same `--adapter` (`python3 .socle/socle install --target
+. --adapter <file.toml>`) replaces the adapter, and the lock does not
+change. The guide says so, "Replacing the adapter".
+
+To do: nothing; a project that keeps an adaptation for want of being able
+to lay it can now propose it to the human this way.
+
+## 2026-11-30-c — The body of a test with destructured parameters, like Playwright's, is read whole
+
+In a brace block (`block = "braces"`), the body of a test began at the
+first brace of its line. For `test('…', async ({ page }) => {`, that was
+the one of `{ page }`, the destructuring of the fixtures that Playwright
+requires: the body read came down to ` page }) => {`, and `tests.creux`
+refused the test as without assertion, while it had some. Between
+parentheses, a brace opened after `(`, `,`, `=`, `:` or `[` now opens a
+value, not the body: a destructured parameter and its default value
+(`({ a, b } = {})`), an object passed as an argument (the details of a
+Playwright test, `test('…', { tag: '@fast' }, …)`), a type. The body of a
+function passed as an argument follows `=>`, `)` or a word, as before. An
+arrow without braces and without `;`, ending on its line
+(`test('…', () => expect(x).toBe(1))`), is read as its whole statement:
+it was read empty, or ran on into the next test.
+
+To do: nothing; a test that `tests.creux` wrongly refused, or that an
+exemption kept, is now read with its assertions.
+
+## 2026-11-30-b — On the update of a project without a recognized manifest, the copied engine no longer makes Python detected
+
+Without a recognized manifest (no `package.json`, no `pyproject.toml`, no
+other), the installer concluded Python as soon as a `.py` file was in the
+repository, those of the engine copied under `.socle/` included: on the
+update of such a project, it announced “python (detected)” and laid
+`.socle/adapters/python.toml` in a project that has no Python. It now
+counts only the project's files, outside the socle, `.claude/` and the
+third-party paths. An equipped project whose language nothing tells, an
+adapter of its own, keeps its main adapter as it is on an update without
+`--adapter`. The line that an adapter removed by hand leaves in the lock,
+under `[installed]`, goes away on the next update.
+
+To do: nothing; the lock, protected, changes on the update and is cited
+in its request, with the other protected files it changes.
+
 ## 2026-11-30-a — Under a policy that allows the merge, the agent merges its pull request with `gh api`
 
 A policy that removes the merge from the `[irreversible] tools` list let

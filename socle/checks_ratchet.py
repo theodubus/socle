@@ -508,7 +508,7 @@ def proteges(ctx, r):
         def intact(parent, c=c):
             return outils.lire_a(ctx.racine, parent, c) == outils.lire_a(ctx.racine, ctx.depart, c)
 
-        d = next((v for v in (_valide_par(ctx, c, x, intact=intact) for x in cites) if v), None)
+        d = validation_d_un_fichier(ctx, c, *cites)
         attente = None if d else next((a for a in (_en_attente(ctx, c, x, au_commit=True) for x in cites) if a), None)
         if d:
             r.avertir("protege.fichiers", trad("modification validée par {id}", id=d.id), c)
@@ -546,6 +546,19 @@ def proteges(ctx, r):
         r.erreur("protege.fichiers", trad("fichier protégé posé par la mise à jour du socle, sans validation "
                                           "humaine : une demande validée doit citer `{fichier}` et `{cite}`",
                                           fichier=c, cite=cite), c, regroupe=commune)
+
+
+def validation_d_un_fichier(ctx, chemin: str, *empreintes: str):
+    """La demande validée qui couvre le fichier protégé `chemin` à l'une de
+    ses `empreintes` nouvelles : une validation de la plage, ou d'avant elle
+    sous la règle de `Contexte.hors_plage` (D-0189), le fichier n'ayant pas
+    bougé depuis sa demande ; `None` sinon. `protege.fichiers` la demande
+    pour un fichier changé, l'installeur avant de remplacer un adaptateur
+    (ADR-0127)."""
+    def intact(parent):
+        return outils.lire_a(ctx.racine, parent, chemin) == outils.lire_a(ctx.racine, ctx.depart, chemin)
+
+    return next((v for v in (_valide_par(ctx, chemin, x, intact=intact) for x in empreintes) if v), None)
 
 
 def _note_hors_plage(ctx, chemin: str, cites: list[str], intact) -> str:
