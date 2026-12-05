@@ -331,17 +331,24 @@ def contenus_approuves(projet: config.Projet, decisions: list, plafond: int = PL
         if not fichier.is_relative_to(racine) or memoire.est_prive(fichier.relative_to(racine).as_posix()):
             continue
         lignes += [f"### {ident} — `{chemin}`" + (f" (@{empreinte})" if empreinte else ""), ""]
-        actuel = fichier.read_text(encoding="utf-8", errors="replace") if fichier.is_file() else None
-        avant = outils.lire_a(projet.racine, debut, chemin) if debut else None
-        texte = avant if avant is not None else actuel
+        # Les octets, des deux côtés : lu en texte, l'arbre traduisait ses fins
+        # de ligne `\r` et la version d'avant non, et un binaire identique se
+        # disait changé (relevé par turtle_survival, J-2026-12-05-A).
+        actuel = fichier.read_bytes() if fichier.is_file() else None
+        avant = _octets_a(projet.racine, debut, chemin) if debut else None
+        octets = avant if avant is not None else actuel
         if avant is not None and actuel != avant:
             lignes += [trad("(le lot change `{chemin}` : voici sa version d'avant le lot, celle qu'approuve la "
                             "décision ; le diff montre le changement)", chemin=chemin), ""]
-        if texte is None:
+        texte = _texte(octets) if octets is not None else None
+        if octets is None:
             lignes += [trad("(`{chemin}` : introuvable dans l'arbre de travail)", chemin=chemin), ""]
-        elif len(texte.encode("utf-8")) > plafond:
+        elif texte is None:
+            lignes += [trad("(`{chemin}` : fichier binaire de {n} octets, que le dossier ne cite pas : le lire "
+                            "dans le dépôt)", chemin=chemin, n=len(octets)), ""]
+        elif len(octets) > plafond:
             lignes += [trad("(`{chemin}` : {n} octets, au-delà de la borne du dossier ({borne}) : le lire dans le "
-                            "dépôt)", chemin=chemin, n=len(texte.encode("utf-8")), borne=plafond), ""]
+                            "dépôt)", chemin=chemin, n=len(octets), borne=plafond), ""]
         else:
             # Une clôture plus longue que toute suite d'accents graves du
             # texte : un document Markdown garde ses propres blocs.
@@ -351,6 +358,26 @@ def contenus_approuves(projet: config.Projet, decisions: list, plafond: int = PL
         lignes = [trad("## Ce qu'approuvent les décisions de séance qu'elles citent : ta barre, comme leurs "
                        "critères"), ""] + lignes
     return lignes
+
+
+def _octets_a(racine, rev: str, chemin: str) -> bytes | None:
+    """Les octets d'un fichier à la révision `rev`, sans rien décoder ni
+    traduire ; `None` s'il n'y existe pas."""
+    if rev == outils.ARBRE_VIDE:
+        return None
+    r = subprocess.run(["git", "show", f"{rev}:{chemin}"], cwd=racine, capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _texte(octets: bytes) -> str | None:
+    """Le texte de ces octets en UTF-8, fins de ligne gardées ; `None` pour
+    un binaire : un octet nul, ou des octets qui ne se décodent pas."""
+    if b"\0" in octets:
+        return None
+    try:
+        return octets.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def dossier_demande(projet: config.Projet, ident: str) -> str | None:

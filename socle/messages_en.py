@@ -2673,6 +2673,8 @@ MESSAGES: dict[str, str] = {
         "(the batch changes `{chemin}`: here is its version from before the batch, the one the decision approves; the diff shows the change)",
     "(`{chemin}` : introuvable dans l'arbre de travail)":
         "(`{chemin}`: not found in the working tree)",
+    "(`{chemin}` : fichier binaire de {n} octets, que le dossier ne cite pas : le lire dans le dépôt)":
+        "(`{chemin}`: binary file of {n} bytes, which the brief does not quote: read it in the repository)",
     "(`{chemin}` : {n} octets, au-delà de la borne du dossier ({borne}) : le lire dans le dépôt)":
         "(`{chemin}`: {n} bytes, beyond the brief's bound ({borne}): read it in the repository)",
     "## Ce qu'approuvent les décisions de séance qu'elles citent : ta barre, comme leurs critères":

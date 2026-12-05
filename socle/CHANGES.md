@@ -15,6 +15,36 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-05-c — La fin de tour n'exige plus la feuille de route d'une clôture de lot défaite dans le tour
+
+Après `socle close` d'un lot, la fin de tour exigeait la feuille de route
+même quand la clôture avait été défaite avant la fin du tour (le fichier
+du lot restauré, en attendant la revue). Elle juge désormais le statut du
+lot dans l'arbre : un lot qui n'est plus clos n'exige rien.
+
+À faire : rien.
+
+## 2026-12-05-b — Les lignes en `#` du corps d'un message de commit donné par `-m` ou `-F` ne font plus refuser le push
+
+Avec `git commit -F` ou `-m`, git garde les lignes qui commencent par
+`#` ; prepare-commit-msg les prenait pour des commentaires et posait les
+trailers `Socle-Hooks` avant elles, et `hooks.trace` refusait le push
+faute de les trouver dans le dernier paragraphe. Un message donné garde
+désormais ses lignes à leur place, les trailers à la fin ; sous
+l'éditeur, seuls les commentaires du bas de git restent sous eux.
+
+À faire : rien.
+
+## 2026-12-05-a — Le dossier de revue ne dit plus changé, ni ne cite en texte, un fichier binaire qu'approuve une décision de séance
+
+`socle review` lisait le fichier qu'approuve une décision de séance en
+texte dans l'arbre, fins de ligne traduites, et sans les traduire à la
+base du lot : un binaire identique (une image) se disait changé par le
+lot, cité en texte, sa taille fausse. Il compare désormais les octets, et
+d'un binaire ne donne que le chemin et la taille.
+
+À faire : rien.
+
 ## 2026-11-30-d — Un projet équipé remplace son adaptateur adapté par l'installeur, sur une demande validée qui cite son empreinte
 
 Relancé sur un projet équipé avec `--adapter <fichier.toml>`, l'installeur

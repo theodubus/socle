@@ -2999,6 +2999,13 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
     resumee = titre and not feuille.porte_la_sortie(message, charger)
     sans_feuille = not titre and cloture.is_file()
     lot = cloture.read_text(encoding="utf-8", errors="replace").strip() if sans_feuille else ""
+    # Le statut du lot dans l'arbre, non la commande lancée : une clôture
+    # défaite avant la fin du tour n'exige rien (relevé par chess,
+    # J-2026-12-05-A). Un lot introuvable garde l'exigence.
+    clos_dans_l_arbre = charger().entree(lot) if lot else None
+    if clos_dans_l_arbre is not None and clos_dans_l_arbre.statut not in memoire.BACKLOG_CLOS:
+        cloture.unlink(missing_ok=True)
+        sans_feuille, lot = False, ""
     if (titre and not resumee) or entree.get("stop_hook_active"):
         cloture.unlink(missing_ok=True)
     if not (manque or morts or sans_lien or absentes or recopiee or resumee or sans_feuille):
@@ -3446,10 +3453,16 @@ def _ecrire_les_trailers(projet: config.Projet, fichier: str, source: str, depui
         f"Socle-Hooks: {compter_session(projet.racine, os.environ.get('CLAUDE_CODE_SESSION_ID'))}",
         f"Socle-Hooks-Since-Commit: {depuis}",
     ]
-    # Les trailers vont dans le dernier paragraphe, avant les commentaires.
-    contenu, commentaires = [], []
-    for l in corps.rstrip("\n").splitlines():
-        (commentaires if l.startswith("#") else contenu).append(l)
+    # Les trailers vont dans le dernier paragraphe, avant les commentaires
+    # que git ajoute sous l'éditeur, en bas du message. Un message donné
+    # (`-m`, `-F`) n'en a pas : git garde ses lignes en `#`, du corps, et les
+    # trailers les suivent (relevé par chess, J-2026-12-05-A). Une ligne en
+    # `#` au milieu reste à sa place.
+    contenu = corps.rstrip("\n").splitlines()
+    commentaires = []
+    if source != "message":
+        while contenu and contenu[-1].startswith("#"):
+            commentaires.insert(0, contenu.pop())
     texte = "\n".join(contenu).rstrip()
     sep = "\n" if outils.trailers(texte) else "\n\n"
     nouveau = texte + sep + "\n".join(lignes) + "\n"

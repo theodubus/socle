@@ -14,6 +14,36 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-05-c — The end of turn no longer requires the roadmap after a batch closure undone within the turn
+
+After `socle close` of a batch, the end of turn required the roadmap even
+when the closure had been undone before the end of the turn (the batch
+file restored, pending review). It now judges the batch's status in the
+tree: a batch no longer closed requires nothing.
+
+To do: nothing.
+
+## 2026-12-05-b — Lines starting with `#` in the body of a commit message given by `-m` or `-F` no longer get the push refused
+
+With `git commit -F` or `-m`, git keeps lines that start with `#`;
+prepare-commit-msg took them for comments and put the `Socle-Hooks`
+trailers before them, and `hooks.trace` refused the push for not finding
+them in the last paragraph. A given message now keeps its lines in place,
+trailers at the end; under the editor, only git's comments at the bottom
+stay below them.
+
+To do: nothing.
+
+## 2026-12-05-a — The review brief no longer calls changed, nor quotes as text, a binary file that an in-session decision approves
+
+`socle review` read the file an in-session decision approves as text in
+the tree, line endings translated, and untranslated at the batch's base:
+an identical binary (an image) was said to be changed by the batch,
+quoted as text, its size wrong. It now compares the bytes, and of a
+binary gives only the path and the size.
+
+To do: nothing.
+
 ## 2026-11-30-d — An equipped project replaces its adapted adapter through the installer, under a validated request that cites its fingerprint
 
 Run again on an equipped project with `--adapter <file.toml>`, the
