@@ -15,6 +15,70 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-06-e — Le coût d'un lot à cheval sur deux fenêtres se dit inconnu
+
+`socle start` et `socle close --usage` ne prenaient que l'utilisation de
+chaque fenêtre : un lot mené sur plusieurs fenêtres de cinq heures
+notait l'écart comme son coût (« +57 points »), faux au journal et dans
+l'estimation du départ d'une session programmée. Chaque pourcentage peut
+désormais porter la remise à zéro de sa fenêtre, comme pour `handoff
+write` (`--usage 26@1764370800,40@2026-12-01T08:00:00Z`), notée sur la
+ligne de l'entrée (`26 % @ 2025-11-28T23:00:00Z`). Deux remises notées
+qui diffèrent font de cette fenêtre un coût inconnu, que la clôture dit
+et que l'estimation laisse ; sans remise, rien ne change.
+
+À faire : rien ; le skill `socle-batch` remis par l'installeur dit de
+donner la remise à zéro au départ et à la clôture d'un lot.
+
+## 2026-12-06-d — Un prochain jalon sans rien de prêt ni rien d'attendu se signale
+
+Quand aucun besoin du prochain jalon n'avait de tâche prête ni rien
+d'attendu de l'humain, l'état disait « ce qui revient à l'humain : rien »,
+et la feuille de route montrait sous « Maintenant » une tâche prête d'un
+autre besoin : l'agent menait des lots hors des jalons, et l'humain
+n'était pas questionné. L'état le signale désormais, et la feuille de
+route sans lot en cours, avant la tâche prête : « JA-NNNN : rien de prêt, rien
+d'attendu — découper ses besoins, ou demander ce qui manque ». Une tâche
+prête ou en cours d'un de ses besoins, une demande qu'il attend, ou une
+entrée pour l'humain ou bloquée le font taire.
+
+À faire : quand le signal paraît, découper les besoins du jalon en tâches,
+ou poser la demande de ce qui manque.
+
+## 2026-12-06-c — Sans lot en cours, l'état le dit et donne les commandes qui en démarrent un
+
+Quand aucun lot n'était en cours, l'état n'en disait rien, et l'agent
+cherchait comment en former un. Quand une tâche est prête, `socle state`
+le dit désormais sous le backlog : « lot : aucun en cours », avec la
+commande qui démarre le prochain lot s'il est formé, sinon celles qui en
+forment un puis le démarrent (`socle new batch`, `socle start`).
+
+À faire : rien.
+
+## 2026-12-06-b — La section du socle d'AGENTS.md dit en tête la langue de travail
+
+Dans un projet tout en français, une session écrivait en anglais ses
+messages d'étape et son récap, entraînée par les relances de l'outil, en
+anglais : rien dans les instructions ne nommait la langue. La section du
+socle d'`AGENTS.md` dit désormais en tête la langue des messages, des
+récaps, des demandes et de la mémoire, celle de la mémoire du projet. Pour
+lui faire place sous son budget, deux phrases s'allègent sans rien perdre :
+l'état dérivé ne détaille plus ce qu'il imprime, et le reste de la mémoire
+se lit « dès qu'il sert ».
+
+À faire : rien ; la section du socle, régénérée par l'installeur, le dit.
+
+## 2026-12-06-a — L'après d'un lot neuf ne nomme plus le lot d'avant d'office
+
+Le skill `socle-batch` faisait mettre dans l'`après :` d'un lot neuf « le
+lot d'avant et ses tâches » ; la clôture refusant de clore un lot avant un
+lot qu'il attend, un lot formé pendant que le précédent attendait encore
+(une CI, des runners) ne se clôturait pas sans réécrire son `après`. Le
+skill, et le squelette que pose `socle new batch`, disent désormais : ses
+tâches, et un lot ouvert seulement s'il doit être clos avant lui.
+
+À faire : rien ; le skill `socle-batch` remis par l'installeur le dit.
+
 ## 2026-12-05-h — Une passation portée par la pull request d'une autre session a sa voie
 
 Quand la garde accepte une passation portée par la branche d'une autre

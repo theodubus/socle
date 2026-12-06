@@ -18,8 +18,8 @@ the same files, the same guardrail or the same tests.
    before the batch; the rest goes to the next batch
    not in progress whose rule applies, and the recap states each
    placement. It is kept in the backlog: `python3 .socle/socle new batch
-   "Batch …"`, then `after:` the previous batch and its tasks; its body
-   says what brings them together. A whole that one session does not
+   "Batch …"`, then `after:` its tasks, and an open batch only if it must
+   be closed before it; its body says what brings them together. A whole that one session does not
    carry through is formed as a milestone, its batches under it.
 2. Read each task (`python3 .socle/socle show <ID>`) and estimate the
    batch's cost: if it does not fit in what remains of the window, split
@@ -27,8 +27,9 @@ the same files, the same guardrail or the same tests.
    batch to the human (the tasks, their size, the milestone served, the
    estimated cost), and set it `in progress`: `python3 .socle/socle start
    <ID> --usage <five hours>,<week>`, the usage of each window in % (its
-   `utilization`, a fraction, times 100; skill `socle-resume`), or
-   `unknown`.
+   `utilization`, a fraction, times 100; skill `socle-resume`), each
+   followed by `@<reset>` when known, as at closing: a batch straddling
+   two windows then has an unknown cost, not a wrong one; or `unknown`.
 3. In a cloud session, arm the wake-ups (skill `socle-resume`).
 4. Start from a clean, pushed work branch.
 
@@ -93,7 +94,8 @@ agent. A batch leaves only once its blocking findings are fixed.
 5. The active work and the journal are written before the merge, in the
    last commit of the pull request, with the batch's closure: its tasks
    closed, then it, each by `python3 .socle/socle close <ID>`, it with
-   `--usage`, whose output gives the batch's cost, which the journal notes, then
+   `--usage`, each window with its reset as at the start, whose output gives
+   the batch's cost, which the journal notes, then
    `python3 .socle/socle archive` files the lifted directives; the reserve
    is sorted when the state says so; a task its review opens joins the
    next batch whose rule applies, otherwise a new batch in its need's

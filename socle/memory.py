@@ -995,6 +995,9 @@ class Ordre:
     # ceux que `socle close` accepterait (ADR-0083, ADR-0119).
     a_decouper: list[Entree] = field(default_factory=list)
     a_fermer: list[Entree] = field(default_factory=list)
+    # Le prochain jalon n'a rien de prêt ni rien d'attendu de l'humain
+    # (B-0425).
+    jalon_sans_rien: bool = False
 
 
 class Graphe:
@@ -1146,7 +1149,29 @@ def ordre_de(g: Graphe) -> Ordre:
                   if not (d in entrees and est_lot(entrees[d]))] if lot else []
     return Ordre([entrees[i] for i in prets], entrees[jalon] if jalon else None, restants, len(attendus_ouverts),
                  [entrees[i] for i in basses], lot, avancement, attente_entree, attente_demande,
-                 [entrees[i] for i in sorted(a_decouper, key=cle)], [entrees[i] for i in a_fermer])
+                 [entrees[i] for i in sorted(a_decouper, key=cle)], [entrees[i] for i in a_fermer],
+                 _sans_rien(g, restants, taches, {*prets, *basses}))
+
+
+def _sans_rien(g: "Graphe", restants: list[str], taches: dict[str, list[Entree]], pretes: set[str]) -> bool:
+    """Le prochain jalon n'a rien de prêt ni rien d'attendu de l'humain
+    (B-0425) : des besoins ouverts, et ni tâche prête ou en cours, ni demande
+    qu'il ou l'une de ses tâches attend, ni besoin, tâche ou entrée bloquée
+    pour l'humain. L'agent travaillerait ailleurs sans que l'humain le sache."""
+    besoins = [b for b in restants if b in g.entrees]
+    if not besoins or any(r in g.demandes for r in restants):
+        return False
+    for b in besoins:
+        e = g.entrees[b]
+        if pour_l_humain(e) or e.statut != "ouvert" or any(d in g.demandes for d in g.attend(b)):
+            return False
+        for t in taches.get(b, []):
+            if t.statut in BACKLOG_CLOS:
+                continue
+            if t.id in pretes or t.statut != "ouvert" or pour_l_humain(t) or any(
+                    d in g.demandes for d in g.attend(t.id)):
+                return False
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -1302,6 +1327,11 @@ def lignes_ordre(mem: "Memoire", plafond: int | None = 8, titre: int | None = No
                         id=o.lot.id, titre=t(o.lot), clos=len(o.avancement) - len(reste), total=len(o.avancement),
                         restants=", ".join(f"{i} ({trad(AVANCEMENT.get(a, a))})" for i, a in reste)
                         if reste else trad("rien, il se clôt")))
+    if o.jalon and o.jalon_sans_rien:
+        # Avant une tâche prête hors du jalon, que l'agent prendrait sans
+        # que l'humain sache le jalon arrêté (B-0425).
+        res.append(trad("{id} : rien de prêt, rien d'attendu — découper ses besoins, ou demander ce qui manque",
+                        id=o.jalon.id))
     besoins = {b.id: b for b in mem.entrees("B")}
     res += [trad("tâche prête : {id} — {titre} (priorité haute)", id=e.id, titre=t(e))
             if priorite_effective(e, besoins) == "haute"

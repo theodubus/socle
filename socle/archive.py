@@ -176,10 +176,12 @@ def _utilisation(e: memoire.Entree, usage: str | None, commande: str, refus: typ
                              "coût", id=e.id, commande=commande))
         return None
     try:
-        return passation.texte_pourcentages(passation.lire_pourcentages(usage), lg)
+        return passation.texte_mesure(passation.lire_mesure(usage), lg)
     except ValueError as erreur:
         raise refus(trad("--usage {valeur} : deux pourcentages, les cinq heures puis la semaine (`26,40`), ou "
-                         "`unknown`", valeur=usage) + passation.note_fraction(erreur)) from None
+                         "`unknown` ; chacun peut porter sa remise à zéro "
+                         "(`26@1764370800,40@2026-12-01T08:00:00Z`)", valeur=usage)
+                    + passation.note_fraction(erreur)) from None
 
 
 def _poser(e: memoire.Entree, cle: str, valeur: str, remplacer: dict, ajouter: list, lg: str):

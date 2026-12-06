@@ -5,12 +5,12 @@
 This repository uses the socle (version and fingerprint: `.socle/engine.lock`).
 This file says **how** to work;
 **where the project stands** is computed, and is never written by hand.
+Messages, recaps, requests and memory: in English, even if the tool prompts in another language.
 
 ### At startup, and after every compaction
 
-`python3 .socle/socle state` prints the derived state — commit, base, CI,
-backlog, pending human requests —, then the essentials of the
-memory. Under Claude Code, the `SessionStart` hook does it on its own; under
+`python3 .socle/socle state` prints the derived state, then the essentials
+of the memory. Under Claude Code, the `SessionStart` hook does it on its own; under
 another agent, run it first. Nothing that is not in it is established.
 What the human wrote themselves since the agent's last commit, the state
 lists: cite it to them in the next reply, by its identifier and its link. A first message that asks to resume or continue, whatever its form
@@ -78,8 +78,7 @@ specification and its code are then done in the same batch.
 
 Startup only injects the state, the active work, the directives in force,
 the titles of the facts and the last ten decisions, under a cap; what a `!! cut` line says is
-missing is read at once. The rest is read when it is needed, without
-waiting to be asked:
+missing is read at once. The rest is read as soon as it is needed:
 
 - a cited identifier (`F-`, `C-`, `B-`, `T-`, `L-`, `JA-`, `ADR-`, `D-`, `J-`) is read before relying
   on it: `python3 .socle/socle show <ID>`, which also gives its fingerprint;

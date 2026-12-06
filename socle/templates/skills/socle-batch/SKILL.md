@@ -17,8 +17,9 @@ les mêmes fichiers, garde-fous ou tests.
    comportement nomme le test qui affirme le contraire, sa demande posée
    aussitôt, avant le lot ; le reste va au prochain lot pas en cours dont la
    règle s'applique, et le récap dit chaque placement. Il se garde au
-   backlog (`python3 .socle/socle new batch "Lot …"`), son `après :` le lot
-   d'avant et ses tâches ; son corps dit ce qui les réunit. Un ensemble
+   backlog (`python3 .socle/socle new batch "Lot …"`), son `après :` ses
+   tâches, et un lot ouvert seulement s'il doit être clos avant lui ; son
+   corps dit ce qui les réunit. Un ensemble
    qu'une session ne mène pas se forme en jalon, ses lots dessous.
 2. Lire chaque tâche (`python3 .socle/socle show <ID>`) et estimer le
    coût du lot : s'il ne tient pas dans ce qui reste de la fenêtre, le
@@ -27,7 +28,9 @@ les mêmes fichiers, garde-fous ou tests.
    coût estimé), et le passer `en cours` : `python3 .socle/socle start
    <ID> --usage <cinq heures>,<semaine>`, l'utilisation de chaque fenêtre
    en % (son `utilization`, une fraction, fois 100 ; skill
-   `socle-resume`), ou `unknown`.
+   `socle-resume`), chacune suivie de `@<remise à zéro>` quand elle est
+   connue, comme à la clôture : un lot à cheval sur deux fenêtres a
+   alors un coût inconnu, pas faux ; ou `unknown`.
 3. En session cloud, armer les réveils (skill `socle-resume`).
 4. Partir d'une branche de travail propre et poussée.
 
@@ -90,7 +93,8 @@ part qu'après la correction de ses bloquants.
 5. Le chantier actif et le journal s'écrivent avant la fusion, dans le
    dernier commit de la pull request, avec la clôture du lot : ses tâches
    closes puis lui, chacun par `python3 .socle/socle close <ID>`, lui avec
-   `--usage`, dont la sortie donne le coût du lot, que le journal note, puis
+   `--usage`, chaque fenêtre avec sa remise à zéro comme au départ, dont la
+   sortie donne le coût du lot, que le journal note, puis
    `python3 .socle/socle archive` range les consignes levées ; la réserve
    se trie quand l'état le dit ; une tâche que sa revue ouvre rejoint le
    prochain lot dont la règle s'applique, sinon un lot neuf dans le jalon

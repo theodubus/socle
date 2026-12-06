@@ -118,9 +118,14 @@ def note_fraction(erreur: ValueError) -> str:
                 "pour 54 %) : les multiplier par 100")
 
 
-def lire_pourcentages(texte: str) -> tuple[float, float] | None:
-    """Deux pourcentages, les cinq heures puis la semaine : `26,40`, ou tels
-    que la ligne d'une entrée les écrit, `26 %, 40 %` ; `unknown` (ou
+Mesure = tuple[tuple[float, datetime | None], tuple[float, datetime | None]]
+
+
+def lire_mesure(texte: str) -> Mesure | None:
+    """L'utilisation de chaque fenêtre, les cinq heures puis la semaine,
+    chacune avec sa remise à zéro quand elle est donnée (B-0417) : `26,40`,
+    `26@1764370800,40@2026-12-01T08:00:00Z`, ou telle que la ligne d'une
+    entrée l'écrit, `26 % @ 2026-12-06T17:30:00Z, 40 %` ; `unknown` (ou
     `inconnue`) rend `None`. `ValueError` sinon, `Fraction` pour deux
     valeurs sous 1 dont l'une décimale."""
     t = memoire.nettoyer(texte)
@@ -129,7 +134,22 @@ def lire_pourcentages(texte: str) -> tuple[float, float] | None:
     morceaux = t.split(",")
     if len(morceaux) != 2:
         raise ValueError(texte)
-    return _pas_une_fraction(morceaux, (_pourcentage(morceaux[0]), _pourcentage(morceaux[1])))
+    valeurs, res = [], []
+    for m in morceaux:
+        valeur, sep, remise = m.partition("@")
+        valeurs.append(valeur)
+        res.append((_pourcentage(valeur), _remise(remise) if sep else None))
+    _pas_une_fraction(valeurs, (res[0][0], res[1][0]))
+    return res[0], res[1]
+
+
+def lire_pourcentages(texte: str) -> tuple[float, float] | None:
+    """Deux pourcentages, les cinq heures puis la semaine : `26,40`, ou tels
+    que la ligne d'une entrée les écrit, `26 %, 40 %`, la remise à zéro de
+    chacun laissée ; `unknown` (ou `inconnue`) rend `None`. `ValueError`
+    sinon, `Fraction` pour deux valeurs sous 1 dont l'une décimale."""
+    m = lire_mesure(texte)
+    return None if m is None else (m[0][0], m[1][0])
 
 
 def _remise(texte: str) -> datetime:
@@ -173,28 +193,47 @@ def _pc(v: float, lg: str | None = None) -> str:
 
 def texte_pourcentages(valeurs: tuple[float, float] | None, lg: str) -> str:
     """La valeur de `utilisation-début` ou `utilisation-fin`, dans la langue
-    de la mémoire : `26 %, 40 %`, ou `inconnue`."""
-    if valeurs is None:
+    de la mémoire, sans remise à zéro : `26 %, 40 %`, ou `inconnue`."""
+    return texte_mesure(None if valeurs is None else ((valeurs[0], None), (valeurs[1], None)), lg)
+
+
+def texte_mesure(mesure: Mesure | None, lg: str) -> str:
+    """La valeur de `utilisation-début` ou `utilisation-fin`, dans la langue
+    de la mémoire, chaque remise à zéro donnée notée après son
+    pourcentage : `26 % @ 2026-12-06T17:30:00Z, 40 %`, ou `inconnue`."""
+    if mesure is None:
         return langue.mot(langue.VALEURS, "inconnue", lg)
-    return ", ".join(_pc(v, lg) for v in valeurs)
+    return ", ".join(_pc(v, lg) + (f" @ {r.strftime(FORMAT_HEURE)}" if r else "") for v, r in mesure)
 
 
-def _mesure(e: memoire.Entree, cle: str) -> tuple[float, float] | None:
+def _mesure(e: memoire.Entree, cle: str) -> Mesure | None:
     try:
-        return lire_pourcentages(e.meta.get(cle, ""))
+        return lire_mesure(e.meta.get(cle, ""))
     except ValueError:
         return None
+
+
+# Deux remises à zéro d'une fenêtre qui diffèrent de plus d'une minute
+# sont deux fenêtres.
+MEME_FENETRE = timedelta(minutes=1)
+
+
+def _deux_fenetres(d: tuple[float, datetime | None], f: tuple[float, datetime | None]) -> bool:
+    """Le début et la fin notent chacun sa remise à zéro, et elles
+    diffèrent : l'entrée court sur deux fenêtres (B-0417)."""
+    return d[1] is not None and f[1] is not None and abs(f[1] - d[1]) > MEME_FENETRE
 
 
 def cout_mesure(e: memoire.Entree) -> tuple[float | None, float | None]:
     """Le coût d'une entrée du backlog, fenêtre par fenêtre : son utilisation
     à la fin moins celle du début. `None` pour une fenêtre inconnue à l'un
-    des deux bouts, ou remise à zéro pendant l'entrée (un écart négatif) :
-    elle ne compte pas."""
+    des deux bouts, dont les deux remises à zéro notées diffèrent (B-0417),
+    ou remise à zéro pendant l'entrée (un écart négatif) : elle ne compte
+    pas."""
     debut, fin = _mesure(e, "utilisation-debut"), _mesure(e, "utilisation-fin")
     if debut is None or fin is None:
         return None, None
-    return tuple(f - d if f >= d else None for d, f in zip(debut, fin))
+    return tuple(None if _deux_fenetres(d, f) or f[0] < d[0] else f[0] - d[0] for d, f in zip(debut, fin))
 
 
 def ligne_du_cout(e: memoire.Entree) -> str:
@@ -206,12 +245,15 @@ def ligne_du_cout(e: memoire.Entree) -> str:
                     id=e.id)
     morceaux = []
     for nom, d, f in zip(FENETRES, debut, fin):
-        if f >= d:
+        if _deux_fenetres(d, f):
+            morceaux.append(trad("{fenetre} inconnu, le lot courant sur deux fenêtres ({debut} → {fin}), qui ne "
+                                 "compte pas", fenetre=trad(nom), debut=_pc(d[0]), fin=_pc(f[0])))
+        elif f[0] >= d[0]:
             morceaux.append(trad("{fenetre} +{ecart} points ({debut} → {fin})", fenetre=trad(nom),
-                                 ecart=_nombre(f - d), debut=_pc(d), fin=_pc(f)))
+                                 ecart=_nombre(f[0] - d[0]), debut=_pc(d[0]), fin=_pc(f[0])))
         else:
             morceaux.append(trad("{fenetre} remise à zéro pendant le lot ({debut} → {fin}), qui ne compte pas",
-                                 fenetre=trad(nom), debut=_pc(d), fin=_pc(f)))
+                                 fenetre=trad(nom), debut=_pc(d[0]), fin=_pc(f[0])))
     return trad("coût de `{id}` : {couts} — pour l'entrée du journal de la clôture", id=e.id,
                 couts=", ".join(morceaux))
 

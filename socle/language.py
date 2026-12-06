@@ -215,8 +215,8 @@ SQUELETTES = {
              "lu : backlog@{lu}\n\n<le livrable, en principe un commit>\n\n## Fait quand\n\n"
              "- [ ] <ce qu'un test vérifie>",
         "L": "> statut : ouvert · origine : <J-… ou commit:… où le lot est formé> · lu : backlog@{lu}\n\n"
-             "<ce qui réunit ses tâches, les fichiers qu'elles touchent ; son `après` nomme le lot d'avant, puis "
-             "ses tâches>",
+             "<ce qui réunit ses tâches, les fichiers qu'elles touchent ; son `après` nomme ses tâches, et un lot "
+             "ouvert seulement s'il doit être clos avant lui>",
         "JA": "> statut : ouvert · origine : <J-… ou commit:… où le jalon est posé> · lu : backlog@{lu}\n\n"
               "<le but que servent ses besoins ; son `après` nomme le jalon d'avant, puis ses besoins>",
         "J": "<ce qui s'est passé, avec ses références>",
@@ -234,8 +234,8 @@ SQUELETTES = {
              "read : backlog@{lu}\n\n<the deliverable, as a rule one commit>\n\n## Done when\n\n"
              "- [ ] <what a test checks>",
         "L": "> status : open · origin : <J-… or commit:… where the batch is formed> · read : backlog@{lu}\n\n"
-             "<what brings its tasks together, the files they touch; its `after` names the previous batch, then "
-             "its tasks>",
+             "<what brings its tasks together, the files they touch; its `after` names its tasks, and an open "
+             "batch only if it must be closed before it>",
         "JA": "> status : open · origin : <J-… or commit:… where the milestone is set> · read : backlog@{lu}\n\n"
               "<the goal its needs serve; its `after` names the previous milestone, then its needs>",
         "J": "<what happened, with its references>",

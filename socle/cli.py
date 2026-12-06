@@ -1403,8 +1403,9 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     # backlog, qu'un lot exige (ADR-0120). Le `%` d'une aide s'échappe :
     # argparse 3.14 la formate dès sa déclaration, et un `%` seul y plante
     # toute commande, les hooks compris (CI de L-0059).
-    usage = trad("l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), ou `unknown` ; "
-                 "exigée d'un lot, pour mesurer son coût").replace("%", "%%")
+    usage = trad("l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), chacune avec sa "
+                 "remise à zéro si elle est connue (`26@1764370800,40@2026-12-01T08:00:00Z`), ou `unknown` ; exigée "
+                 "d'un lot, pour mesurer son coût").replace("%", "%%")
     s = sp.add_parser("start", help=trad("passe une entrée ouverte du backlog en cours ; un lot inscrit "
                                          "l'utilisation de chaque fenêtre à son départ"))
     s.add_argument("id")

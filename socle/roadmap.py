@@ -122,6 +122,9 @@ class Suite:
     # jalons ou non, et ceux d'entre eux à placer (ADR-0118).
     reserve: list[memoire.Entree] = field(default_factory=list)
     a_placer: list[memoire.Entree] = field(default_factory=list)
+    # Le prochain jalon, quand il n'a rien de prêt ni rien d'attendu de
+    # l'humain (B-0425).
+    jalon_sans_rien: memoire.Entree | None = None
 
 
 def calculer(mem: memoire.Memoire) -> Suite:
@@ -163,6 +166,7 @@ def calculer(mem: memoire.Memoire) -> Suite:
         alertes=alertes(g, [lot.entree.id for lot in lots]),
         prete=next(iter([*o.prets, *o.basses]), None),
         reserve=reserve, a_placer=memoire.a_placer(g),
+        jalon_sans_rien=o.jalon if o.jalon_sans_rien else None,
     )
 
 
@@ -260,6 +264,8 @@ class Forme:
     alertes: list[tuple[str, str, str]]
     # Parmi ceux de la réserve, ceux à placer (ADR-0118).
     a_placer: int = 0
+    # Le prochain jalon sans rien de prêt ni d'attendu (B-0425).
+    sans_rien: memoire.Entree | None = None
 
 
 def forme(s: Suite, tout: bool = False) -> Forme:
@@ -300,7 +306,10 @@ def forme(s: Suite, tout: bool = False) -> Forme:
     return Forme(en_cours=en_cours, prete=None if en_cours else s.prete, etapes=etapes,
                  pour_toi=list(s.pour_l_humain), demandes=list(s.demandes), reserve=len(reserve),
                  prioritaires=sum(memoire.priorite(e) == "haute" for e in reserve), bloques=list(s.bloques),
-                 alertes=list(s.alertes), a_placer=sum(e.id in places for e in reserve))
+                 alertes=list(s.alertes), a_placer=sum(e.id in places for e in reserve),
+                 # Sans lot en cours, là où la tâche prête s'affiche : le
+                 # choix du prochain lot (B-0425).
+                 sans_rien=None if en_cours else s.jalon_sans_rien)
 
 
 def _nombre(n: int, formes: tuple[str, str]) -> str:
@@ -376,7 +385,7 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
     identifiant, une demande en attente dite par son titre seul."""
     f = forme(s, tout)
     blocs = [[entete(nom, jour)]]
-    if f.en_cours or f.prete:
+    if f.en_cours or f.prete or f.sans_rien:
         maintenant = [trad("Maintenant")]
         for c in f.en_cours:
             maintenant += _plier(_nomme(c.lot), " ▶ ")
@@ -390,6 +399,10 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
                     maintenant += _plier(_nomme(t), tete if k == 0 else " " * len(tete), len(tete))
                 if m.autres:
                     maintenant += _plier(_nombre(m.autres, AUTRES), " " * len(tete))
+        if f.sans_rien:
+            # Avant une tâche prête, hors du jalon (B-0425).
+            maintenant += _plier(trad("{jalon} : rien de prêt, rien d'attendu — découper ses besoins, ou demander "
+                                      "ce qui manque", jalon=_nomme(f.sans_rien)), "   ! ")
         if f.prete:
             maintenant += _plier(_nomme(f.prete), "   " + trad("prête :") + " ")
         blocs.append(maintenant)

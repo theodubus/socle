@@ -4729,12 +4729,15 @@ MESSAGES: dict[str, str] = {
     "(en %), ou `--usage unknown`, pour mesurer son coût":
         "`{id}` is a batch: `socle {commande}` requires the usage of each window, `--usage <five hours>,<week>` (in "
         "%), or `--usage unknown`, to measure its cost",
-    "--usage {valeur} : deux pourcentages, les cinq heures puis la semaine (`26,40`), ou `unknown`":
-        "--usage {valeur}: two percentages, the five hours then the week (`26,40`), or `unknown`",
-    "l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), ou `unknown` ; exigée d'un "
-    "lot, pour mesurer son coût":
-        "the usage of each window, in %, the five hours then the week (`26,40`), or `unknown`; required of a batch, "
-        "to measure its cost",
+    "--usage {valeur} : deux pourcentages, les cinq heures puis la semaine (`26,40`), ou `unknown` ; chacun peut "
+    "porter sa remise à zéro (`26@1764370800,40@2026-12-01T08:00:00Z`)":
+        "--usage {valeur}: two percentages, the five hours then the week (`26,40`), or `unknown`; each may carry its "
+        "reset (`26@1764370800,40@2026-12-01T08:00:00Z`)",
+    "l'utilisation de chaque fenêtre, en %, les cinq heures puis la semaine (`26,40`), chacune avec sa remise à "
+    "zéro si elle est connue (`26@1764370800,40@2026-12-01T08:00:00Z`), ou `unknown` ; exigée d'un lot, pour "
+    "mesurer son coût":
+        "the usage of each window, in %, the five hours then the week (`26,40`), each with its reset if known "
+        "(`26@1764370800,40@2026-12-01T08:00:00Z`), or `unknown`; required of a batch, to measure its cost",
     "passe une entrée ouverte du backlog en cours ; un lot inscrit l'utilisation de chaque fenêtre à son départ":
         "sets an open backlog entry in progress; a batch records the usage of each window at its start",
     "`socle handoff check` : --usage et --cost vont avec `write --scheduled`":
@@ -4800,6 +4803,8 @@ MESSAGES: dict[str, str] = {
         "{fenetre} +{ecart} points ({debut} → {fin})",
     "{fenetre} remise à zéro pendant le lot ({debut} → {fin}), qui ne compte pas":
         "{fenetre} reset during the batch ({debut} → {fin}), which does not count",
+    "{fenetre} inconnu, le lot courant sur deux fenêtres ({debut} → {fin}), qui ne compte pas":
+        "{fenetre} unknown, the batch running over two windows ({debut} → {fin}), which does not count",
     "le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune fenêtre entière, qui en laisse {plafond} "
     "au plus, la marge comprise : le découper en lots plus petits":
         "the batch's estimated cost ({fenetre}: {cout} points) fits in no whole window, which leaves {plafond} at "
@@ -4843,4 +4848,14 @@ MESSAGES: dict[str, str] = {
     "(ADR-0120)":
         "a scheduled session whose cost is estimated on a measured closed batch writes its handoff, without "
         "`--cost` (ADR-0120)",
+    "{jalon} : rien de prêt, rien d'attendu — découper ses besoins, ou demander ce qui manque":
+        "{jalon}: nothing ready, nothing awaited — split its needs, or ask for what is missing",
+    "{id} : rien de prêt, rien d'attendu — découper ses besoins, ou demander ce qui manque":
+        "{id}: nothing ready, nothing awaited — split its needs, or ask for what is missing",
+    "lot : aucun en cours — démarrer {id} : `python3 .socle/socle start {id} --usage <cinq heures>,<semaine>`":
+        "batch: none in progress — start {id}: `python3 .socle/socle start {id} --usage <five hours>,<week>`",
+    "lot : aucun en cours — en former un : `python3 .socle/socle new batch \"Lot …\"`, puis le démarrer : "
+    "`python3 .socle/socle start L-NNNN --usage <cinq heures>,<semaine>`":
+        "batch: none in progress — form one: `python3 .socle/socle new batch \"Batch …\"`, then start it: "
+        "`python3 .socle/socle start L-NNNN --usage <five hours>,<week>`",
 }

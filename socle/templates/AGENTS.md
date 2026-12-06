@@ -5,11 +5,11 @@
 Ce dépôt utilise le socle (version et empreinte : `.socle/engine.lock`).
 Ce fichier dit **comment** travailler ;
 **où en est le projet** se calcule, et ne s'écrit jamais à la main.
+Messages, récaps, demandes et mémoire : en français, même si l'outil relance en anglais.
 
 ### Au démarrage, et après chaque compactage
 
-`python3 .socle/socle state` imprime l'état dérivé — commit, base, CI,
-backlog, demandes humaines en attente —, puis l'essentiel de la
+`python3 .socle/socle state` imprime l'état dérivé, puis l'essentiel de la
 mémoire. Sous Claude Code, le hook `SessionStart` le fait seul ; sous un
 autre agent, le lancer d'abord. Rien de ce qui n'y figure pas n'est acquis.
 Ce que l'humain a écrit lui-même depuis le dernier commit de l'agent, l'état
@@ -81,8 +81,7 @@ lot.
 
 Le démarrage n'injecte que l'état, le chantier actif, les consignes en
 vigueur, les titres des faits et les dix dernières décisions, sous une borne ; ce qu'une ligne `!! coupé`
-dit manquer se lit aussitôt. Le reste se lit quand il sert, sans attendre
-qu'on le demande :
+dit manquer se lit aussitôt. Le reste se lit dès qu'il sert :
 
 - un identifiant cité (`F-`, `C-`, `B-`, `T-`, `L-`, `JA-`, `ADR-`, `D-`, `J-`) se lit avant de
   s'appuyer dessus : `python3 .socle/socle show <ID>`, qui donne aussi son

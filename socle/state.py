@@ -869,6 +869,24 @@ def _memoire(mem: memoire.Memoire, projet) -> list[str]:
     return res
 
 
+def ligne_sans_lot(mem: memoire.Memoire, backlog: list[memoire.Entree] | None = None) -> str | None:
+    """Sans lot en cours, quand une tâche est prête, la ligne qui le dit et
+    donne les commandes qui en démarrent un : le prochain lot s'il est formé,
+    sinon `socle new batch` puis `socle start` (B-0403). `None` sinon."""
+    if backlog is None:
+        backlog = [e for e in mem.entrees(memoire.BACKLOG) if not e.archivee]
+    if any(memoire.est_lot(e) and e.statut == "en-cours" for e in backlog):
+        return None
+    o = memoire.ordre(mem)
+    if o is None or not (o.prets or o.basses):
+        return None
+    if o.lot is not None:
+        return trad("lot : aucun en cours — démarrer {id} : `python3 .socle/socle start {id} --usage <cinq heures>,"
+                    "<semaine>`", id=o.lot.id)
+    return trad("lot : aucun en cours — en former un : `python3 .socle/socle new batch \"Lot …\"`, puis le démarrer : "
+                "`python3 .socle/socle start L-NNNN --usage <cinq heures>,<semaine>`")
+
+
 def _backlog(mem: memoire.Memoire, borne: bool = False) -> list[tuple[int, list[str]]]:
     """Le backlog, en blocs de l'état avec leur rang de coupe : ses comptes
     et la commande de la suite, puis ce qui est en cours ou bloqué, et ce qui vient ensuite, qui se
@@ -887,6 +905,9 @@ def _backlog(mem: memoire.Memoire, borne: bool = False) -> list[tuple[int, list[
                                                    f"{outils.raccourcir(e.titre, titre) if titre else e.titre}"]
                                                   for e in backlog if e.statut == statut],
                                              PRETS_MONTRES if borne else None)]
+    sans_lot = ligne_sans_lot(mem, backlog)
+    if sans_lot:
+        res.append((RELU, [f"  {sans_lot}"]))
     res += [(RELU, [f"  {l}"]) for l in memoire.lignes_ordre(mem, plafond=PRETS_MONTRES if borne else None,
                                                              titre=titre, basses=BASSES_MONTREES if borne else None)]
     # Les besoins de la réserve à trier (ADR-0118), zone par zone : chacune
