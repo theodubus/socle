@@ -40,8 +40,10 @@ at a bound.
 
 A session starts only if its batch's estimated cost fits in what
 remains of the five-hour window, the tidying-up margin included, and
-never on a week beyond 75%: otherwise, its time moves back to the reset
-of that window, plus five minutes. The command computes this time: with
+never on a week beyond 75% (the default of `[handoff] week_ceiling`,
+which the policy sets; at 100, the week sets no bound): otherwise, its
+time moves back to the reset of that window, plus five minutes. The
+command computes this time: with
 `--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, the usage
 in % (each window's `utilization`, a fraction, times 100) and the reset
 in seconds since 1970 or as an ISO time, in UTC, read as for the
@@ -146,6 +148,20 @@ human, continues the open pull request of its branch without asking: it
 becomes its own. It merges it if the policy allows the agent to, under
 the conditions of `socle-batch`; otherwise the human merges it.
 
+Carried by another session's branch, where the new session does not push
+(a cloud session pushes only to its own), the pull request becomes its
+own all the same, without its pushing there. If the policy allows the
+agent to merge and the session's GitHub tool can, the session merges it
+first, under the conditions of `socle-batch`: CI green on its head, which
+it gives, the last batch's review done, no request pending on its
+content; then it reruns `git fetch --prune origin` and the guard, which
+finds the handoff on the default branch. Otherwise, it places itself on
+that branch, starts its own from it, and removes the handoff there in its
+first commit, pushed at once; it opens no pull request, and runs no
+`prune-branches`, until the other is merged: "For you" asks the human to
+merge it, with its link. Merging through `gh api` remains refused on a
+head this clone did not push.
+
 ## Seeing and stopping
 
 The last message of the created session says what it did, why the chain stops or what the guard
@@ -164,4 +180,5 @@ A failed turn or a restarted container in the created session may give a
 turn back to the one that scheduled it. It says so in one line and does
 nothing else.
 
-The wake-ups of `socle-resume` remain, in both modes.
+The wake-ups of `socle-resume` remain, in both modes, as long as work
+remains to resume.

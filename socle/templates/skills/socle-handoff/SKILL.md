@@ -40,8 +40,10 @@ et à une borne.
 
 Une session ne part que si le coût estimé de son lot tient dans ce qui
 reste de la fenêtre de cinq heures, la marge du rangement comprise, et
-jamais sur une semaine au-delà de 75 % : sinon, son heure recule à la
-remise à zéro de cette fenêtre, plus cinq minutes. La commande calcule
+jamais sur une semaine au-delà de 75 % (le défaut de `[handoff]
+week_ceiling`, que la politique règle ; à 100, la semaine ne borne pas) :
+sinon, son heure recule à la remise à zéro de cette fenêtre, plus cinq
+minutes. La commande calcule
 cette heure : avec `--scheduled`, `--usage <cinq heures>@<remise à
 zéro>,<semaine>@<remise à zéro>`, l'utilisation en % (`utilization` de
 chaque fenêtre, une fraction, fois 100) et la remise à zéro en secondes
@@ -150,6 +152,20 @@ demander : elle devient la sienne. Elle la fusionne si la politique le
 permet à l'agent, aux conditions de `socle-batch` ; sinon l'humain la
 fusionne.
 
+Portée par la branche d'une autre session, où la session neuve ne pousse
+pas (une session cloud ne pousse que sur la sienne), la pull request
+devient la sienne de même, sans qu'elle y pousse. Si la politique permet
+à l'agent de fusionner et que l'outil GitHub de la session le peut, la
+session la fusionne d'abord, aux conditions de `socle-batch` : CI verte
+sur sa tête, qu'elle donne, revue du dernier lot faite, aucune demande
+en attente sur son contenu ; puis elle relance `git fetch --prune origin`
+et la garde, qui trouve la passation sur la branche par défaut. Sinon,
+elle se place sur cette branche, part la sienne d'elle, et y retire la
+passation au premier commit, poussé aussitôt ; elle n'ouvre aucune pull
+request, et ne lance `prune-branches`, qu'après la fusion de l'autre :
+« Pour toi » demande à l'humain de la fusionner, avec son lien. La fusion
+par `gh api` reste refusée sur une tête que ce clone n'a pas poussée.
+
 ## Voir et arrêter
 
 Le dernier message de la session créée dit ce qu'elle a fait, pourquoi la chaîne s'arrête
@@ -168,4 +184,5 @@ Un tour en échec ou un conteneur redémarré dans la session créée peut
 rendre un tour à celle qui l'a programmée. Elle le dit en une ligne et
 ne fait rien d'autre.
 
-Les réveils de `socle-resume` restent, dans les deux modes.
+Les réveils de `socle-resume` restent, dans les deux modes, tant qu'il
+reste du travail à reprendre.

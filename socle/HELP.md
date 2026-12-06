@@ -315,7 +315,9 @@ crée lui-même la session suivante, qui paraît aussitôt dans votre liste
 de sessions avec son titre et son heure de départ, et programme son
 prompt ; jamais si le coût de son lot ne tient pas dans ce qui reste de
 la fenêtre de cinq heures, ni sur une semaine à 75 % : elle attend alors
-la remise à zéro. Cette heure, la commande qui écrit la passation la
+la remise à zéro. Ce plafond de la semaine se règle dans la politique
+(`[handoff] week_ceiling`) ; à 100, la semaine ne borne pas, si vous
+changez vous-même de compte quand le quota manque. Cette heure, la commande qui écrit la passation la
 calcule elle-même, sur l'utilisation des deux fenêtres que l'agent lit
 dans Claude Code et le coût mesuré des derniers lots : l'agent inscrit
 l'utilisation de chaque fenêtre au départ et à la clôture d'un lot
@@ -841,7 +843,13 @@ reprendre. Les réveils restent d'un tour à l'autre : les armer au début de
 chaque tour et les retirer à sa fin coûtait environ un appel d'outil sur
 dix d'une séance ; un réveil qui tire sans objet coûte moins, une
 vérification et une ligne, et la vérification au réveil le rend sans
-danger. Au réveil d'un travail que l'humain avait interrompu, l'agent
+danger. Un tour qui finit en attendant l'humain, sans lot en cours ni
+attente bornée, retire pourtant les siens : gardés, ils tiraient des
+jours plus tard dans une session finie, et la session suivante ne pouvait
+que les signaler ; et un tour n'en arme qu'en laissant du travail à
+reprendre : un lot en cours, un sous-agent, une commande en arrière-plan,
+une CI attendue. Les réveils qu'a laissés une session archivée du même
+dépôt, une session les désactive d'elle-même, et le dit. Au réveil d'un travail que l'humain avait interrompu, l'agent
 dit en une ligne que le contrôle de fin de tour refuse sur des contrôles
 en échec, sans y toucher ni réarmer : relancé sur le même arbre, il laisse
 conclure. L'humain arrête tout en écrivant « arrête » dans la session, ou

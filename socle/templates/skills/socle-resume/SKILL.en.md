@@ -6,18 +6,20 @@ description: Have the agent that a usage limit cuts off resume on its own, throu
 # Resuming after a usage limit
 
 Two wake-ups, messages the agent schedules for its own session, make it
-resume when a usage limit lifts. They remain from one turn to the next: a
-wake-up that fires with nothing to resume, after a turn that ended for
-another reason than a limit, is checked and told in one line; it
-never restarts the agent.
+resume when a usage limit lifts. They remain from one turn to the next
+as long as work remains to resume: a wake-up that fires with nothing to
+resume, after a turn that ended for another reason than a limit, is
+checked and told in one line; it never restarts the agent.
 
 ## When
 
 In a Claude Code cloud session only, where the tools `send_later`,
 `update_trigger`, `delete_trigger`, `list_triggers` and `get_session`
 exist. Elsewhere, this skill does not apply. A text-only answer touches
-no wake-up; a turn where the agent runs a command, writes a file or
-launches a subagent arms the missing one. A subagent
+no wake-up; a turn that acts arms the missing one only if it leaves work
+to resume: it leads a batch (the state shows one in progress), launches a
+subagent or a background command, or awaits a CI. A turn that answers the
+human with none of these arms none, even if it runs commands. A subagent
 touches no wake-up: it neither arms, moves nor removes one.
 
 ## The two wake-ups
@@ -64,10 +66,12 @@ Once, before or with its first action:
    with their `trigger_id`. At the session's first turn, or lost to a
    compaction: `list_triggers` with `enabled: true` and `limit: 100`;
    those with these two names whose `persistent_session_id` is this
-   session are its own. Those of an archived session (`get_session`:
-   `SESSION_STATUS_ARCHIVED`) are told to the human with their times, and
-   are disabled (`update_trigger`, `enabled: false`) only at their
-   request. A handoff that is waiting ("Handoff — <repository>") likewise.
+   session are its own. Those with these two names, for this repository,
+   whose session is archived (`get_session`: `SESSION_STATUS_ARCHIVED`)
+   are disabled (`update_trigger`, `enabled: false`) without asking:
+   their session will resume nothing; the recap says so, with their
+   times. A handoff that is waiting ("Handoff — <repository>") is told to
+   the human with its time, and is cancelled only at their request.
    The turn that opens, on a message from the human as on a
    wake-up, makes the wake-ups left its own; the one that fired, spent,
    is missing. A wake-up left at the right time, for the same batch, is
@@ -76,8 +80,8 @@ Once, before or with its first action:
    (`update_trigger`, with `run_once_at` and `prompt`); the one whose
    time is right gets the text only if the batch changed.
 2. The missing wake-up is armed: `send_later`, with `at` (the reset plus
-   five minutes, never in the past), `name` and `message`. Never two
-   wake-ups for the same window.
+   five minutes, never in the past), `name` and `message`, when the turn
+   arms one ("When"). Never two wake-ups for the same window.
 
 ## When launching a subagent
 
@@ -86,12 +90,15 @@ for the subagents launched together, when their ids are known.
 
 ## At the end of every turn
 
-The wake-ups remain: the end of a turn removes none. During a wait with
-a bounded time (a reminder, a background command, a CI), until the
-event's turn, each is pushed back after that time if it fell before. A
-turn cut off or refused removes nothing. They are removed
-(`delete_trigger`) only when a session that hands over tidies up, or
-when the human says to stop.
+The wake-ups remain as long as work remains to resume: a batch in
+progress in the state, a subagent or a background command, an awaited
+CI. During a wait with a bounded time (a reminder, a background command,
+a CI), until the event's turn, each is pushed back after that time if it
+fell before. A turn cut off or refused removes nothing. A turn that ends
+waiting for the human, with no batch in progress nor bounded wait,
+removes its own (`delete_trigger`): nothing in it is to resume, and the
+next turn that leaves some re-arms them. They are also removed when a session
+that hands over tidies up, and when the human says to stop.
 
 ## On waking: check first
 
@@ -127,8 +134,9 @@ A message that starts with "Resume after limit":
    - if the branch's pull request was merged or closed since.
 
    Then answer why in one line, then the project's closing lines,
-   without resuming the work: the remaining wake-up stays, and this answer
-   arms nothing.
+   without resuming the work: the remaining wake-up stays only if work
+   remains to resume ("At the end of every turn"), otherwise it is
+   removed, and this answer arms nothing.
    If the human had interrupted the work and the end-of-turn check
    refuses on failing checks, say so in one line, without touching it or
    re-arming.
@@ -144,6 +152,7 @@ A message that starts with "Resume after limit":
 ## What the agent never does
 
 Arm a recurring wake-up; rewrite a wake-up at every step; touch another
-session's wake-up without the human asking; the human finds the
+session's wake-up without the human asking, except those of an archived
+session of the same repository; the human finds the
 wake-ups in the list of scheduled tasks of their account
 (claude.ai/code/routines).

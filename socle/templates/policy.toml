@@ -92,6 +92,14 @@ keep_branches = []
 # ouverte du cadrage) : aucune au-delà des règles ordinaires.
 allowed = []
 
+# La passation programmée (skill `socle-handoff`) : son départ recule à la
+# remise à zéro de la semaine quand l'utilisation de la semaine plus le coût
+# estimé du lot passe ce plafond, en % ; 75 sans ce réglage. À 100, la
+# semaine ne borne pas : pour l'humain qui change lui-même de compte quand le
+# quota manque. La passation note le plafond réglé.
+# [handoff]
+# week_ceiling = 75
+
 # Mémoire privée, au choix (`memory/private/`, même format que le reste) :
 # - "compagnon" : un dépôt privé cloné dans `memory/private/`, ignoré ici ; le
 #   verrou `.socle/private.lock` dit à quel commit privé correspond chaque commit

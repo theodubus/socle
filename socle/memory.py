@@ -274,7 +274,8 @@ class Passation:
     menés sans message de l'humain ; ce qui attend, tel qu'écrit. Une
     passation programmée porte aussi son heure de `départ` et ses chiffres,
     l'utilisation des fenêtres et le coût estimé, tels qu'écrits
-    (ADR-0120) ; `motifs`, le jugement de chaque fenêtre que `socle handoff
+    (ADR-0120), et le plafond de la semaine quand la politique le règle
+    (B-0419) ; `motifs`, le jugement de chaque fenêtre que `socle handoff
     write` imprime, ne s'écrit pas."""
 
     ecrite: datetime
@@ -284,6 +285,7 @@ class Passation:
     depart: datetime | None = None
     utilisation: str = ""
     cout: str = ""
+    plafond: str = ""
     motifs: tuple[str, ...] = field(default=(), compare=False, repr=False)
 
     @property
@@ -328,20 +330,22 @@ def lire_passation(texte: str) -> tuple[Passation | None, list[str], int]:
     if fautes or ecrite is None:
         return None, fautes, ligne
     return Passation(ecrite, branche, int(chaine), "\n".join(lignes[fin:]).strip(), depart,
-                     meta.get("utilisation", "").strip(), meta.get("cout", "").strip()), [], ligne
+                     meta.get("utilisation", "").strip(), meta.get("cout", "").strip(),
+                     meta.get("plafond-semaine", "").strip()), [], ligne
 
 
 def texte_passation(p: Passation, lg: str) -> str:
     """Le fichier `handoff.md` d'une passation, dans la langue de la mémoire ;
     `p.attente` est le texte qui suit l'estampille. Le départ d'une passation
-    programmée et ses chiffres vont sur une seconde ligne `>` (ADR-0120)."""
+    programmée et ses chiffres vont sur une seconde ligne `>` (ADR-0120), le
+    plafond de la semaine en dernier, quand la politique le règle (B-0419)."""
     def ligne(paires) -> str:
         return "> " + " · ".join(f"{langue.mot(langue.CHAMPS, k, lg)} : {v}" for k, v in paires)
 
     champs = ligne((("ecrite", p.heure), ("branche", p.branche), ("chaine", p.chaine)))
     if p.depart is not None:
         champs += "\n" + ligne((("depart", p.depart.strftime(FORMAT_HEURE)), ("utilisation", p.utilisation),
-                                ("cout", p.cout)))
+                                ("cout", p.cout)) + ((("plafond-semaine", p.plafond),) if p.plafond else ()))
     return (f"{langue.entete_fichier('passation', 'publique', lg)}\n"
             f"# {langue.mot(langue.TEXTES, 'titre-passation', lg)}\n\n{champs}\n\n{p.attente.strip()}\n")
 

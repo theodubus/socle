@@ -1988,6 +1988,21 @@ def _cas() -> list[Cas]:
         r = _session_neuve(a, neuve)
         return r.stdout + r.stderr
 
+    # La session qui part a continué sur une autre branche après sa
+    # passation, sans la réécrire : refusée, en le disant (B-0412).
+    @defaut("passation-continuee-sans-reecriture", "session neuve d'une passation que la session qui part a continuée "
+            "sur une autre branche, sans la réécrire", "passation", "passation continuée sans réécriture")
+    def _(a, c):
+        neuve, ecrite = _passation(a, c)
+        a.git(c, "checkout", "-q", "-b", "suite")
+        remplacer(c, "memory/active.md", "La passation de l'essai.", "La suite, après la passation.")
+        r = a.commit(c, "la suite, sans réécrire la passation", env=_apres_la_passation(ecrite))
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr)
+        a.git(c, "push", "-q", "--no-verify", "origin", "suite")
+        r = _session_neuve(a, neuve)
+        return r.stdout + r.stderr
+
     # Reprise par une session dont le retrait n'est pas encore dans la
     # branche par défaut : une seconde demande de reprendre est refusée.
     @defaut("passation-deja-reprise", "session neuve d'une passation qu'une autre session a déjà reprise, son retrait "
@@ -2102,6 +2117,18 @@ def _cas() -> list[Cas]:
         ajouter_sujet(c, tache_essai(a, c))
         _ranger(a, c)
         r = a.socle(c, "handoff", "write", "--scheduled", "--usage", _usage_libre(), "--cost", "95,10")
+        return r.stdout + r.stderr
+
+    # Le plafond de la semaine que règle la politique (`[handoff]
+    # week_ceiling`, B-0419) : hors d'un pourcentage de plus de 0 à 100, la
+    # passation programmée ne s'écrit pas.
+    @defaut("passation-plafond-illisible", "session programmée sous un plafond de la semaine que la politique règle "
+            "hors d'un pourcentage de plus de 0 à 100", "passation", "plafond de la semaine illisible")
+    def _(a, c):
+        ajouter_sujet(c, tache_essai(a, c))
+        _ranger(a, c)
+        ajouter(c, ".socle/policy.toml", "\n[handoff]\nweek_ceiling = 150\n")
+        r = a.socle(c, "handoff", "write", "--scheduled", "--usage", _usage_libre(), "--cost", "25,5")
         return r.stdout + r.stderr
 
     @defaut("lot-demarre-sans-utilisation", "lot passé en cours sans l'utilisation des fenêtres à son départ", "lot",
@@ -3767,6 +3794,19 @@ def _temoins() -> list[tuple[str, Callable]]:
         ecrite = (c / "memory/handoff.md").read_text() if (c / "memory/handoff.md").is_file() else ""
         return "" if r.returncode == 0 and "· chaîne : 1\n> départ : " in ecrite else r.stdout + r.stderr + ecrite
 
+    @temoin("une session programmée sous un plafond de la semaine réglé à 100 dans la politique, sa semaine à 90 %, "
+            "écrit sa passation, qui ne recule pas son départ et note le plafond (B-0419)")
+    def _(a, c):
+        ajouter_sujet(c, tache_essai(a, c))
+        _ranger(a, c)
+        ajouter(c, ".socle/policy.toml", "\n[handoff]\nweek_ceiling = 100\n")
+        maintenant = int(datetime.now(timezone.utc).timestamp())
+        r = a.socle(c, "handoff", "write", "--scheduled", "--usage",
+                    f"26@{maintenant + 3600},90@{maintenant + 2 * 86400}", "--cost", "20,5")
+        ecrite = (c / "memory/handoff.md").read_text() if (c / "memory/handoff.md").is_file() else ""
+        vu = r.returncode == 0 and "sans plafond" in r.stdout and "· plafond-semaine : 100 %" in ecrite
+        return "" if vu else r.stdout + r.stderr + ecrite
+
     @temoin("un lot passé en cours par `socle start` et clos par `socle close`, l'utilisation de chaque fenêtre "
             "inscrite, imprime son coût et passe le commit et la CI (ADR-0120)")
     def _(a, c):
@@ -4741,6 +4781,7 @@ RAISONS_AGENT = {
     # push.
     "passation poussée depuis": "quelqu'un a poussé sur origin/travail depuis la passation",
     "passation d'une autre session": "une autre session travaille sur le projet",
+    "passation continuée sans réécriture": "la session d'avant a continué après sa passation sans la réécrire",
     "passation déjà reprise": "est déjà reprise : origin/travail porte son retrait",
     "passation squash d'une autre session": "porte parmi ses ancêtres 1 commit(s) écrit(s) après",
     "passation non poussée": "n'est pas poussée : aucune branche de origin ne la porte",
@@ -4755,6 +4796,7 @@ RAISONS_AGENT = {
     "passation sans coût": "le coût du prochain lot ne s'estime pas",
     "utilisation en fraction": "ces valeurs, sous 1, sont des fractions",
     "lot trop gros": "ne tient dans aucune fenêtre entière",
+    "plafond de la semaine illisible": "`[handoff] week_ceiling` de la politique vaut 150",
     "lot démarré sans utilisation": "est un lot : `socle start` exige l'utilisation de chaque fenêtre",
     "lot déjà en cours": "`L-0001` est déjà en cours",
     "lot clos sans utilisation": "est un lot : `socle close` exige l'utilisation de chaque fenêtre",

@@ -15,6 +15,77 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-05-h — Une passation portée par la pull request d'une autre session a sa voie
+
+Quand la garde accepte une passation portée par la branche d'une autre
+session, où la session neuve ne pousse pas (une session cloud ne pousse
+que sur la sienne), rien ne disait que faire de la pull request de la
+session d'avant. Le skill `socle-handoff` le dit : cette pull request
+devient la sienne ; la session la fusionne si la politique le permet à
+l'agent et que l'outil GitHub de la session le peut, aux conditions de
+`socle-batch` (CI verte sur sa tête, revue faite, aucune demande en
+attente sur son contenu), puis relance la garde ; sinon, elle part sa
+branche de celle-ci, y retire la passation, et n'ouvre sa pull request,
+ni ne lance `prune-branches`, qu'après la fusion de l'autre par
+l'humain.
+
+À faire : rien ; le skill `socle-handoff` remis par l'installeur le dit.
+
+## 2026-12-05-g — Les réveils de reprise se retirent à la fin d'un tour qui attend l'humain sans lot en cours ; ceux d'une session archivée se désactivent sans demander
+
+Les deux réveils de `socle-resume` restaient d'un tour à l'autre jusqu'au
+rangement d'une session qui passe la main : une session qui finissait en
+attendant l'humain gardait les siens, qui tiraient des jours plus tard
+dans une session archivée, et la session suivante ne pouvait que les
+signaler. Un tour qui finit en attendant l'humain, sans lot en cours ni
+attente bornée, retire désormais les siens, et un tour n'en arme qu'en
+laissant du travail à reprendre (un lot en cours, un sous-agent ou une
+commande en arrière-plan, une CI attendue) ; au réveil qui ne reprend
+pas, le réveil restant se retire de même ; ceux d'une session archivée
+du même dépôt, une session les
+désactive sans demander, et son récap le dit. Une passation programmée
+qui attend ne s'annule toujours qu'à la demande de l'humain.
+
+À faire : rien ; le skill `socle-resume` remis par l'installeur le dit.
+
+## 2026-12-05-e — La garde de la passation dit quand la session d'avant a continué après sa passation sans la réécrire
+
+Quand une autre branche distante portait, après l'heure de la passation,
+des commits qui touchent la mémoire sans être dans sa tête, `socle
+handoff check` refusait en disant « une autre session travaille sur le
+projet », même quand ces commits descendaient tous du commit de la
+passation : la session d'avant avait continué, sur une autre branche ou
+dans la branche par défaut après la fusion, sans réécrire sa passation.
+Le refus de `socle handoff check` sans argument le dit désormais ; un
+travail parallèle, et la garde de la reprise après une limite d'usage
+(`--ref`, `--head`), restent dits comme avant.
+
+À faire : rien.
+
+## 2026-12-05-d — Le plafond de la semaine de la passation programmée se règle dans la politique, jusqu'à ne plus borner
+
+`socle handoff write --scheduled` reculait le départ de la session
+suivante à la remise à zéro de la semaine dès que l'utilisation de la
+semaine plus le coût estimé du lot passait 75 %, sans réglage : un départ
+cinq jours plus tard pour une suite de quelques minutes, chez l'humain qui
+change lui-même de compte quand le quota manque. La politique règle
+désormais ce plafond, `[handoff] week_ceiling` (un pourcentage, de plus
+de 0 à 100 ; 75 sans réglage, comme avant) ; à 100, la semaine ne borne
+pas. Une autre valeur refuse la passation programmée, en le disant. La
+passation note le plafond que la politique règle
+(`· plafond-semaine : 100 %`), `socle handoff check` le redit, et le
+motif d'une semaine qui recule le départ nomme la clé. Les gabarits de la
+politique la portent en commentaire ; le skill `socle-handoff`, le guide
+et `FORMAT.md` la disent.
+
+À faire : dire à l'humain, dans le récap de la mise à jour, que le
+plafond de la semaine de la passation programmée se règle désormais dans
+la politique (`[handoff] week_ceiling`, 75 par défaut ; 100 : la semaine
+ne borne pas), utile s'il change lui-même de compte quand le quota manque.
+La politique est à lui seul : il écrit la ligne et l'approuve comme tout
+changement protégé ; le diff de la politique, à cette mise à jour, montre
+les lignes commentées du gabarit.
+
 ## 2026-12-05-c — La fin de tour n'exige plus la feuille de route d'une clôture de lot défaite dans le tour
 
 Après `socle close` d'un lot, la fin de tour exigeait la feuille de route

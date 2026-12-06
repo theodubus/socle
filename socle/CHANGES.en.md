@@ -14,6 +14,76 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-05-h — A handoff carried by another session's pull request has its way
+
+When the guard accepts a handoff carried by another session's branch,
+where the new session does not push (a cloud session pushes only to its
+own), nothing said what to do with the previous session's pull request.
+The `socle-handoff` skill says it: that pull request becomes its own;
+the session merges it if the policy allows the agent to and the
+session's GitHub tool can, under the conditions of `socle-batch` (CI
+green on its head, review done, no request pending on its content), then
+reruns the guard; otherwise, it starts its branch from that one, removes
+the handoff there, and opens its pull request, or runs `prune-branches`,
+only after the human merges the other one.
+
+To do: nothing; the `socle-handoff` skill the installer puts back says
+so.
+
+## 2026-12-05-g — The resume wake-ups are removed at the end of a turn that waits for the human with no batch in progress; those of an archived session are disabled without asking
+
+The two wake-ups of `socle-resume` remained from one turn to the next
+until a session that hands over tidied up: a session that ended waiting
+for the human kept its own, which fired days later in an archived
+session, and the next session could only report them. A turn that ends
+waiting for the human, with no batch in progress nor bounded wait, now
+removes its own, and a turn arms them only when it leaves work to
+resume (a batch in progress, a subagent or a background command, an
+awaited CI); on a wake-up that does not resume, the remaining wake-up is
+removed likewise; those of an archived session of the same repository,
+a session disables without
+asking, and its recap says so. A waiting scheduled handoff is still
+cancelled only at the human's request.
+
+To do: nothing; the `socle-resume` skill the installer puts back says so.
+
+## 2026-12-05-e — The handoff guard says when the previous session went on after its handoff without rewriting it
+
+When another remote branch carried, after the handoff's time, commits
+that touch the memory without being in its head, `socle handoff check`
+refused saying “another session is working on the project”, even when
+all those commits descended from the handoff's commit: the previous
+session had gone on, on another branch or in the default branch after
+the merge, without rewriting its handoff. The refusal of `socle handoff
+check` without arguments now says so; parallel work, and the guard of
+the resumption after a usage limit (`--ref`, `--head`), are still
+reported as before.
+
+To do: nothing.
+
+## 2026-12-05-d — The scheduled handoff's week ceiling is set in the policy, up to no bound at all
+
+`socle handoff write --scheduled` moved the next session's departure back
+to the week's reset as soon as the week's usage plus the batch's
+estimated cost passed 75%, with no setting: a departure five days later
+for a few minutes' continuation, for a human who switches accounts
+themselves when the quota runs out. The policy now sets this ceiling,
+`[handoff] week_ceiling` (a percentage, from more than 0 to 100; 75
+without the setting, as before); at 100, the week sets no bound. Any
+other value refuses the scheduled handoff, saying so. The handoff notes
+the ceiling the policy sets (`· week-ceiling : 100%`), `socle handoff
+check` repeats it, and the reason of a week that moves the departure back
+names the key. The policy templates carry it as a comment; the
+`socle-handoff` skill, the guide and `FORMAT.md` state it.
+
+To do: tell the human, in the update's recap, that the scheduled
+handoff's week ceiling is now set in the policy (`[handoff]
+week_ceiling`, 75 by default; 100: the week sets no bound), useful if
+they switch accounts themselves when the quota runs out. The policy is
+theirs alone: they write the line and approve it like any protected
+change; the policy diff, at this update, shows the template's commented
+lines.
+
 ## 2026-12-05-c — The end of turn no longer requires the roadmap after a batch closure undone within the turn
 
 After `socle close` of a batch, the end of turn required the roadmap even

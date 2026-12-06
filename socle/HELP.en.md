@@ -298,7 +298,9 @@ cloud session, the **scheduled session**: it creates the next session
 itself, which appears at once in your list of sessions with its title and
 start time, and schedules its prompt; never if its batch's cost does not
 fit in what remains of the five-hour window, nor on a week at 75%: it
-then waits for the reset. The command that writes the handoff computes
+then waits for the reset. This week ceiling is set in the policy
+(`[handoff] week_ceiling`); at 100, the week sets no bound, if you
+switch accounts yourself when the quota runs out. The command that writes the handoff computes
 this time itself, on the usage of the two windows that the agent reads
 in Claude Code and the measured cost of the last batches: the agent
 records the usage of each window at a batch's start and closure (`socle
@@ -821,7 +823,14 @@ off or refused removes nothing: that is what makes it resume. The
 wake-ups remain from one turn to the next: arming them at the start of
 every turn and removing them at its end cost about one tool call in ten
 of a sitting; a wake-up that fires with nothing to resume costs less, one
-check and one line, and the check on waking makes it harmless. On waking
+check and one line, and the check on waking makes it harmless. A turn
+that ends waiting for the human, with no batch in progress nor bounded
+wait, still removes its own: kept, they fired days later in a finished
+session, and the next session could only report them; and a turn arms
+them only when it leaves work to resume: a batch in progress, a subagent,
+a background command, an awaited CI. The wake-ups left
+by an archived session of the same repository, a session disables on its
+own, and says so. On waking
 from work the human had interrupted, the agent says in one line that the
 end-of-turn check refuses on failing checks, without touching it or
 re-arming: relaunched on the same tree, it lets the turn conclude. The

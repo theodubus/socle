@@ -87,7 +87,9 @@ agent. A batch leaves only once its blocking findings are fixed.
    on its content; through its session's GitHub tool, otherwise through
    `gh api` (the guide, “Merging by the agent”). It then waits likewise
    for the workflows the merge starts on the default branch; the recap
-   says whether they succeeded.
+   says whether they succeeded. The turn that ends waiting for the
+   human's merge, the batch closed, removes its wake-ups (skill
+   `socle-resume`).
 5. The active work and the journal are written before the merge, in the
    last commit of the pull request, with the batch's closure: its tasks
    closed, then it, each by `python3 .socle/socle close <ID>`, it with

@@ -996,8 +996,13 @@ def cmd_handoff(args) -> int:
     if depart:
         # L'heure que reçoit la tâche programmée, jamais dans le passé
         # (ADR-0120).
-        print(trad("départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout}",
-                   heure=depart.strftime(passation.FORMAT_HEURE), utilisation=p.utilisation, cout=p.cout))
+        if p.plafond:
+            print(trad("départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout} ; plafond de la "
+                       "semaine {plafond} ({cle})", heure=depart.strftime(passation.FORMAT_HEURE),
+                       utilisation=p.utilisation, cout=p.cout, plafond=p.plafond, cle=passation.CLE_DU_PLAFOND))
+        else:
+            print(trad("départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout}",
+                       heure=depart.strftime(passation.FORMAT_HEURE), utilisation=p.utilisation, cout=p.cout))
         if depart != p.depart:
             print(trad("  l'heure de départ écrite, {heure}, est passée : la minute qui suit",
                        heure=p.depart.strftime(passation.FORMAT_HEURE)))

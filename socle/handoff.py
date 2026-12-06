@@ -17,6 +17,9 @@ message de l'humain.
   passe, en % (la fraction de la plateforme, fois 100), et le coût estimé du lot : le
   plus grand des trois derniers lots clos mesurés, que `socle start` et
   `socle close` inscrivent sur la ligne du lot, ou celui que l'agent donne.
+  Le plafond de la semaine se règle dans la politique (`[handoff]
+  week_ceiling`, 75 % sans réglage ; à 100, la semaine ne borne pas), que la
+  passation note alors.
 - `check`, sans argument : parmi les passations que l'origine connaît (à la
   tête d'une branche distante, ou qu'un commit d'une branche distante a
   retirées), la plus récente. Reprise par une session dont le retrait n'est
@@ -24,7 +27,9 @@ message de l'humain.
   fusionnée, aucune n'attend ; sinon, sa garde, ses trois arguments tirés du
   dépôt. La passation de ce clone que l'origine n'a pas, ou un changement
   non commité, la fait refuser : c'est la vérification de la session qui
-  part, après son push.
+  part, après son push. Quand les commits d'une autre branche qui la rendent
+  caduque descendent tous du commit de la passation, le refus dit que la
+  session d'avant a continué sans la réécrire.
 - `check --ref --head [--since]` : la garde seule, comme la reprise après
   une limite d'usage la donne. La session neuve ne travaille pas si
   quelqu'un a poussé sur sa branche depuis la passation, ou si une autre
@@ -70,8 +75,15 @@ class PassationRefusee(Exception):
 # Les deux fenêtres, dans l'ordre des arguments `--usage` et `--cost`.
 FENETRES = (a_traduire("cinq heures"), a_traduire("semaine"))
 # Ce que chaque fenêtre laisse à un lot : la limite des cinq heures moins la
-# marge du rangement, dix points ; 75 % de la semaine.
+# marge du rangement, dix points ; 75 % de la semaine, que la politique
+# règle (`plafond_de_la_semaine`, B-0419).
 PLAFONDS = (90.0, 75.0)
+SEMAINE = 1
+# La clé de la politique qui règle le plafond de la semaine ; à 100, la
+# semaine ne borne pas : l'humain qui change lui-même de compte quand le
+# quota manque n'attend pas sa remise à zéro.
+CLE_DU_PLAFOND = "`[handoff] week_ceiling`"
+SANS_PLAFOND = 100.0
 # Le départ suit la remise à zéro de la fenêtre qui bloque de cinq minutes.
 APRES_LA_REMISE = timedelta(minutes=5)
 # Les lots clos les plus récents sur lesquels s'estime le prochain.
@@ -242,24 +254,41 @@ class Depart:
     motifs: list[str]
 
 
+def plafond_de_la_semaine(projet: config.Projet) -> float | None:
+    """Le plafond de la semaine que règle la politique (`[handoff]
+    week_ceiling`), en % ; `None` sans réglage, celui de `PLAFONDS`. Refusé,
+    par `PassationRefusee`, hors d'un nombre de plus de 0 à 100."""
+    v = projet.pol("handoff", "week_ceiling")
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= SANS_PLAFOND:
+        raise PassationRefusee(trad("{cle} de la politique vaut {valeur} : un pourcentage, plus de 0 et au plus 100 "
+                                    "(100 : la semaine ne borne pas) ; l'humain le corrige dans `.socle/policy.toml`",
+                                    cle=CLE_DU_PLAFOND, valeur=repr(v)))
+    return float(v)
+
+
 def juger_depart(maintenant: datetime, utilisation: tuple[tuple[float, datetime], tuple[float, datetime]],
-                 cout: tuple[float, float]) -> Depart:
+                 cout: tuple[float, float], plafonds: tuple[float, float] = PLAFONDS) -> Depart:
     """L'heure de départ (ADR-0120) : la minute qui suit si l'utilisation
     plus le coût tient sous le plafond de chaque fenêtre, bornes comprises ;
     sinon la remise à zéro de la fenêtre qui bloque plus cinq minutes, à
     l'heure de laquelle chaque fenêtre se rejuge, celle dont la remise à
-    zéro est passée à zéro. Refusé, par `PassationRefusee`, pour un coût
-    qui ne tient dans aucune fenêtre entière."""
-    for nom, c, plafond in zip(FENETRES, cout, PLAFONDS):
-        if c > plafond:
+    zéro est passée à zéro. Une fenêtre au plafond de 100 ne bloque jamais
+    (B-0419). Refusé, par `PassationRefusee`, pour un coût qui ne tient
+    dans aucune fenêtre entière."""
+    for nom, c, plafond in zip(FENETRES, cout, plafonds):
+        if plafond < SANS_PLAFOND and c > plafond:
             raise PassationRefusee(trad("le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune "
                                         "fenêtre entière, qui en laisse {plafond} au plus, la marge comprise : le "
                                         "découper en lots plus petits", fenetre=trad(nom), cout=_nombre(c),
                                         plafond=_nombre(plafond)))
 
     def tient(k: int, t: datetime) -> bool:
+        if plafonds[k] >= SANS_PLAFOND:
+            return True
         u, remise = utilisation[k]
-        return round((0.0 if remise <= t else u) + cout[k], 6) <= PLAFONDS[k]
+        return round((0.0 if remise <= t else u) + cout[k], 6) <= plafonds[k]
 
     t = minute_qui_suit(maintenant)
     while not all(tient(k, t) for k in range(len(FENETRES))):
@@ -268,11 +297,20 @@ def juger_depart(maintenant: datetime, utilisation: tuple[tuple[float, datetime]
         t = max(_a_la_minute(utilisation[k][1] + APRES_LA_REMISE) for k in range(len(FENETRES))
                 if not tient(k, t))
     motifs = []
-    for nom, (u, remise), c, plafond in zip(FENETRES, utilisation, cout, PLAFONDS):
+    for k, (nom, (u, remise), c, plafond) in enumerate(zip(FENETRES, utilisation, cout, plafonds)):
         total = round(u + c, 6)
-        if total <= plafond:
+        if plafond >= SANS_PLAFOND:
+            motifs.append(trad("{fenetre} : {u} + {c} = {total}, sans plafond : {cle} vaut 100 dans la politique",
+                               fenetre=trad(nom), u=_pc(u), c=_nombre(c), total=_pc(total), cle=CLE_DU_PLAFOND))
+        elif total <= plafond:
             motifs.append(trad("{fenetre} : {u} + {c} = {total}, sous {plafond}", fenetre=trad(nom),
                                u=_pc(u), c=_nombre(c), total=_pc(total), plafond=_pc(plafond)))
+        elif k == SEMAINE:
+            # Le départ qui recule sur la semaine nomme la clé qui le règle.
+            motifs.append(trad("{fenetre} : {u} + {c} = {total}, au-delà de {plafond}, le plafond de la semaine "
+                               "({cle} de la politique ; 100 : la semaine ne borne pas) : le départ suit sa remise à "
+                               "zéro, à {remise}", fenetre=trad(nom), u=_pc(u), c=_nombre(c), total=_pc(total),
+                               plafond=_pc(plafond), cle=CLE_DU_PLAFOND, remise=remise.strftime(FORMAT_HEURE)))
         else:
             motifs.append(trad("{fenetre} : {u} + {c} = {total}, au-delà de {plafond} : le départ suit sa remise à "
                                "zéro, à {remise}", fenetre=trad(nom), u=_pc(u), c=_nombre(c), total=_pc(total),
@@ -400,18 +438,23 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
         # Un lot privé ne se nomme pas dans la passation, publique.
         cout = tuple(e[0] for e in estime)
         sources = [langue.mot(langue.TEXTES, "lot-prive", lg) if e[1].prive else e[1].id for e in estime]
+    # Le plafond de la semaine que règle la politique : la passation le
+    # note, et seulement lui ; sans réglage, elle reste telle qu'avant.
+    semaine = plafond_de_la_semaine(projet) if programmee else None
     quand = (maintenant or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
     chemin = racine / projet.chemins.passation
     avant = memoire.lire_passation(chemin.read_text(encoding="utf-8"))[0] if chemin.is_file() else None
     if avant and avant.ecrite >= quand:
         quand = avant.ecrite + timedelta(seconds=1)
-    depart = juger_depart(quand, utilisation, cout) if programmee else None
+    depart = juger_depart(quand, utilisation, cout,
+                          PLAFONDS if semaine is None else (PLAFONDS[0], semaine)) if programmee else None
     attente = (attente or "").strip().rstrip(".") or langue.mot(langue.TEXTES, "rien", lg)
     chiffres = {}
     if depart:
         chiffres = {"depart": depart.heure, "motifs": tuple(depart.motifs),
                     "utilisation": ", ".join(f"{_pc(u, lg)} @ {r.strftime(FORMAT_HEURE)}" for u, r in utilisation),
-                    "cout": ", ".join(f"{_pc(c, lg)} ({s})" for c, s in zip(cout, sources))}
+                    "cout": ", ".join(f"{_pc(c, lg)} ({s})" for c, s in zip(cout, sources)),
+                    "plafond": "" if semaine is None else _pc(semaine, lg)}
     p = memoire.Passation(quand, branche, chaine,
                           langue.mot(langue.TEXTES, "attente-passation", lg).format(attente=attente), **chiffres)
     outils.ecrire(chemin, memoire.texte_passation(p, lg))
@@ -435,6 +478,13 @@ def _branches_distantes(racine: Path, contient: str | None = None) -> list[str]:
 
 def _ancetre(racine: Path, a: str, b: str) -> bool:
     return outils.git_reussit(racine, "merge-base", "--is-ancestor", a, b)
+
+
+def _descendent(racine: Path, tete: str, branche: str, shas: list[str]) -> bool:
+    """Si chacun de ces commits de `branche` descend de `tete` : sur le
+    chemin d'ascendance de l'une à l'autre (un appel git)."""
+    chemin = set(outils.git(racine, "rev-list", "--ancestry-path", f"{tete}..{branche}", check=False).split())
+    return bool(shas) and all(sha in chemin for sha in shas)
 
 
 def _retraits(racine: Path, chemin: str) -> list[tuple[str, int, str]]:
@@ -566,7 +616,7 @@ def trouver(projet: config.Projet) -> Trouvee:
                           "{defaut} : `git fetch {distant}` d'abord", heure=p.heure, ref=ref,
                           defaut=defaut or trad("la branche par défaut"), distant=DISTANT))
         return Trouvee(p, Verdict(refus))
-    verdict = juger(projet, ref, tete, p.ecrite, ancetres=ancetres)
+    verdict = juger(projet, ref, tete, p.ecrite, ancetres=ancetres, passation=True)
     if refus:
         verdict = Verdict(refus + verdict.refus)
     return Trouvee(p, verdict)
@@ -636,13 +686,15 @@ def ligne_etat(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue]
 
 
 def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = None,
-          ancetres: bool = False) -> Verdict:
+          ancetres: bool = False, passation: bool = False) -> Verdict:
     """La garde d'une passation, dans la session neuve après `git fetch` :
     refusée si la tête de `ref` n'est plus `tete` (quelqu'un a poussé
     depuis), ou si une autre branche distante porte un commit, hors des
     fusions, daté d'après `depuis` (par défaut, la date de `tete`), qui
     touche la mémoire sans être un ancêtre de `tete` (une autre session
-    travaille). Une pull request fusionnée par un commit de fusion pendant
+    travaille ; avec `passation`, quand `tete` est le commit d'une
+    passation et que tous descendent de lui, le refus dit que la session
+    d'avant a continué sans la réécrire, B-0412). Une pull request fusionnée par un commit de fusion pendant
     l'attente fait de `tete` un ancêtre de la branche par défaut : la
     session repart de celle-ci ; fusionnée par squash, son commit refuse.
     Avec `ancetres`, quand `tete` est le commit de la branche par défaut qui
@@ -677,7 +729,17 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
                             "--format=%H%x00%ct%x00%s", branche, f"^{tete}", "--", memoire_, check=False)
         commits = [c.split("\0") for c in sortie.splitlines() if c.count("\0") == 2]
         commits = [(sha, sujet) for sha, date, sujet in commits if int(date) > seuil]
-        if commits:
+        if commits and passation and _descendent(racine, tete, branche, [sha for sha, _ in commits]):
+            # Tous descendent du commit de la passation : la session d'avant
+            # a continué sans la réécrire (B-0412). La reprise (`--ref`,
+            # `--head`) juge une autre tête, et garde le refus d'une autre
+            # session (ADR-0130).
+            refus.append(trad("{branche} porte {n} commit(s) daté(s) d'après {heure} qui touche(nt) {memoire}/ et "
+                              "descend(ent) de {tete}, le commit de la passation (le dernier : {sha} {sujet}) : la "
+                              "session d'avant a continué après sa passation sans la réécrire, et celle-ci n'est plus "
+                              "à jour", branche=branche, n=len(commits), heure=quand, memoire=projet.chemins.memoire,
+                              tete=tete[:10], sha=commits[0][0][:10], sujet=commits[0][1]))
+        elif commits:
             refus.append(trad("{branche} porte {n} commit(s) daté(s) d'après {heure} qui touche(nt) {memoire}/ sans "
                               "être dans {tete} (le dernier : {sha} {sujet}) : une autre session travaille sur le "
                               "projet", branche=branche, n=len(commits), heure=quand, memoire=projet.chemins.memoire,

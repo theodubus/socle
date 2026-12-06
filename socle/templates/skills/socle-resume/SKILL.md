@@ -7,17 +7,20 @@ description: Faire reprendre seul l'agent qu'une limite d'usage coupe, par deux 
 
 Deux réveils, que l'agent programme pour sa propre session, le font
 reprendre à la levée d'une limite d'usage. Ils restent d'un tour à
-l'autre : un réveil qui tire sans objet, après un tour fini autrement que
-sur une limite, se vérifie et se dit en une ligne ; il
-ne relance jamais l'agent.
+l'autre tant qu'il reste du travail à reprendre : un réveil qui tire sans
+objet, après un tour fini autrement que sur une limite, se vérifie et se
+dit en une ligne ; il ne relance jamais l'agent.
 
 ## Quand
 
 Dans une session cloud de Claude Code seulement, où existent `send_later`,
 `update_trigger`, `delete_trigger`, `list_triggers` et `get_session` ;
 ailleurs, ce skill ne s'applique pas. Une réponse en texte seul ne touche
-à aucun réveil ; un tour qui lance une commande, écrit un fichier ou lance
-un sous-agent arme celui qui manque.
+à aucun réveil ; un tour qui agit n'arme celui qui manque que s'il laisse
+du travail à reprendre : il mène un lot (l'état en dit un en cours), lance
+un sous-agent ou une commande en arrière-plan, ou attend une CI. Un tour
+qui répond à l'humain sans rien de cela n'en arme aucun, même s'il lance
+des commandes.
 Un sous-agent ne touche à aucun réveil : ni armer, ni déplacer, ni retirer.
 
 ## Les deux réveils
@@ -66,10 +69,12 @@ Une fois, avant ou avec sa première action :
    avec leur `trigger_id`. Au premier tour de la session, ou perdus par
    un compactage : `list_triggers` avec `enabled: true` et `limit: 100` ;
    ceux de ces deux noms dont `persistent_session_id` est cette session
-   sont les siens. Ceux d'une session archivée (`get_session` :
-   `SESSION_STATUS_ARCHIVED`) se disent à l'humain avec leurs heures, et
-   ne se désactivent (`update_trigger`, `enabled: false`) qu'à sa
-   demande. Une passation qui attend (« Passation — <dépôt> ») de même.
+   sont les siens. Ceux de ces deux noms, pour ce dépôt, dont la session
+   est archivée (`get_session` : `SESSION_STATUS_ARCHIVED`) se désactivent
+   (`update_trigger`, `enabled: false`) sans demander : leur session ne
+   reprendra rien ; le récap le dit, avec leurs heures. Une passation qui
+   attend (« Passation — <dépôt> ») se dit à l'humain avec son heure, et
+   ne s'annule qu'à sa demande.
    Le tour qui s'ouvre, sur un message de l'humain comme sur un réveil,
    fait siens les réveils laissés ; celui qui a tiré, éteint,
    manque. Un réveil laissé à la bonne heure, pour le même lot, ne se
@@ -79,8 +84,9 @@ Une fois, avant ou avec sa première action :
    celui dont l'heure est bonne ne reçoit le texte que si le lot a
    changé.
 2. Le réveil qui manque s'arme : `send_later`, avec `at` (la remise à
-   zéro plus cinq minutes, jamais dans le passé), `name` et `message`.
-   Jamais deux réveils de la même fenêtre.
+   zéro plus cinq minutes, jamais dans le passé), `name` et `message`,
+   quand le tour en arme (« Quand »). Jamais deux réveils de la même
+   fenêtre.
 
 ## Au lancement d'un sous-agent
 
@@ -90,12 +96,16 @@ connus.
 
 ## À la fin de chaque tour
 
-Les réveils restent : la fin d'un tour n'en retire aucun. Pendant une
-attente à heure bornée (un rappel, une commande en arrière-plan, une
-CI), jusqu'au tour de l'événement, chacun est repoussé après cette
-heure s'il tombait avant. Un tour coupé ou refusé ne retire rien. Ils ne
-se retirent (`delete_trigger`) qu'au rangement d'une session qui passe la
-main, ou quand l'humain dit d'arrêter.
+Les réveils restent tant qu'il reste du travail à reprendre : un lot en
+cours dans l'état, un sous-agent ou une commande en arrière-plan, une CI
+attendue. Pendant une attente à heure bornée (un rappel, une commande en
+arrière-plan, une CI), jusqu'au tour de l'événement, chacun est repoussé
+après cette heure s'il tombait avant. Un tour coupé ou refusé ne retire
+rien. Un tour qui finit en attendant l'humain, sans lot en cours ni
+attente bornée, retire les siens (`delete_trigger`) : rien n'y est à
+reprendre, et le prochain tour qui en laisse les réarme. Ils se retirent aussi
+au rangement d'une session qui passe la main, et quand l'humain dit
+d'arrêter.
 
 ## Au réveil : vérifier d'abord
 
@@ -131,8 +141,9 @@ Un message qui commence par « Reprise après limite » :
    - si la pull request de la branche a été fusionnée ou fermée depuis.
 
    Répondre alors pourquoi en une ligne, puis les lignes de fin du
-   projet, sans reprendre le travail : le réveil restant reste, et cette
-   réponse n'arme rien.
+   projet, sans reprendre le travail : le réveil restant ne reste que s'il
+   reste du travail à reprendre (« À la fin de chaque tour »), sinon il se
+   retire, et cette réponse n'arme rien.
    Si l'humain avait interrompu le travail et que le contrôle de fin de
    tour refuse sur des contrôles en échec, le dire en une ligne, sans y
    toucher ni réarmer.
@@ -148,6 +159,7 @@ Un message qui commence par « Reprise après limite » :
 ## Ce que l'agent ne fait jamais
 
 Armer un réveil récurrent ; récrire un réveil à chaque étape ; toucher au
-réveil d'une autre session sans que l'humain le demande ; l'humain
+réveil d'une autre session sans que l'humain le demande, hors ceux d'une
+session archivée du même dépôt ; l'humain
 retrouve les réveils dans la liste des tâches programmées de son compte
 (claude.ai/code/routines).

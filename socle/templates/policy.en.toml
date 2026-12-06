@@ -92,6 +92,14 @@ keep_branches = []
 # brief): none beyond the ordinary rules.
 allowed = []
 
+# The scheduled handoff (the `socle-handoff` skill): its departure moves back
+# to the week's reset when the week's usage plus the batch's estimated cost
+# passes this ceiling, in %; 75 without this setting. At 100, the week sets no
+# bound: for a human who switches accounts themselves when the quota runs out.
+# The handoff notes the ceiling set.
+# [handoff]
+# week_ceiling = 75
+
 # Private memory, optional (`memory/private/`, same format as the rest):
 # - "compagnon": a private repository cloned into `memory/private/`, ignored
 #   here; the lock `.socle/private.lock` says which private commit matches each

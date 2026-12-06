@@ -85,7 +85,8 @@ part qu'après la correction de ses bloquants.
    en attente sur son contenu ; par l'outil GitHub de sa session, sinon
    par `gh api` (le guide, « La fusion par l'agent »). Il attend de même
    les workflows que la fusion lance sur la branche par défaut ; le
-   récap dit s'ils ont réussi.
+   récap dit s'ils ont réussi. Le tour qui finit en attendant la fusion
+   par l'humain, le lot clos, retire ses réveils (skill `socle-resume`).
 5. Le chantier actif et le journal s'écrivent avant la fusion, dans le
    dernier commit de la pull request, avec la clôture du lot : ses tâches
    closes puis lui, chacun par `python3 .socle/socle close <ID>`, lui avec

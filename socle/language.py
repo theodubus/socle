@@ -58,6 +58,8 @@ CHAMPS = {
     "depart": {"fr": "départ", "en": "departure"},
     "utilisation": {"fr": "utilisation", "en": "usage"},
     "cout": {"fr": "coût", "en": "cost"},
+    # Le plafond de la semaine que la politique règle (B-0419).
+    "plafond-semaine": {"fr": "plafond-semaine", "en": "week-ceiling"},
     # L'utilisation de chaque fenêtre au début et à la fin d'une entrée du
     # backlog, que `socle start` et `socle close` écrivent (ADR-0120).
     "utilisation-debut": {"fr": "utilisation-début", "en": "usage-start"},

@@ -217,14 +217,19 @@ calcule (ADR-0120) :
 
 Le `départ`, en UTC : la minute qui suit l'heure `écrite` si
 l'utilisation plus le coût tient sous 90 % de la fenêtre de cinq heures
-(la marge du rangement) et sous 75 % de la semaine ; sinon la remise à
-zéro de la fenêtre qui bloque, plus cinq minutes. L'`utilisation` de
-chaque fenêtre, les cinq heures puis la semaine, avec sa remise à zéro,
-telle que l'agent la passe (`--usage`) ; le `coût` estimé du lot, avec le
-lot clos qui le donne (un lot privé ne s'y nomme pas), ou `(--cost)`
-quand l'agent le donne. Un `départ` illisible est refusé. `socle handoff
-check` l'imprime, ou la minute qui suit s'il est passé : l'heure de la
-tâche programmée.
+(la marge du rangement) et sous le plafond de la semaine ; sinon la remise
+à zéro de la fenêtre qui bloque, plus cinq minutes. Le plafond de la
+semaine se règle dans la politique, `[handoff] week_ceiling` (un
+pourcentage, de plus de 0 à 100 ; 75 sans ce réglage) ; à 100, la semaine
+ne borne pas. Une autre valeur refuse la passation programmée.
+L'`utilisation` de chaque fenêtre, les cinq heures puis la semaine, avec
+sa remise à zéro, telle que l'agent la passe (`--usage`) ; le `coût`
+estimé du lot, avec le lot clos qui le donne (un lot privé ne s'y nomme
+pas), ou `(--cost)` quand l'agent le donne ; quand la politique règle le
+plafond de la semaine, et seulement alors, `plafond-semaine` le note en
+dernier (`· plafond-semaine : 100 %`). Un `départ` illisible est refusé.
+`socle handoff check` l'imprime, ou la minute qui suit s'il est passé :
+l'heure de la tâche programmée.
 
 ### Décisions — `ADR-`
 
@@ -811,6 +816,7 @@ interne, que `socle show` dit dans la langue du projet.
 | champ `depart` | départ | departure |
 | champ `utilisation` | utilisation | usage |
 | champ `cout` | coût | cost |
+| champ `plafond-semaine` | plafond-semaine | week-ceiling |
 | champ `utilisation-debut` | utilisation-début | usage-start |
 | champ `utilisation-fin` | utilisation-fin | usage-end |
 | valeur `seance` | séance | session |
