@@ -14,6 +14,19 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-j — `verify --fast` also judges the range the push will send
+
+The pre-push hook judges, besides the work against the default branch,
+the outgoing range from the remote branch's commit. The fast check did
+not: a check that compares with a base (a journal entry pushed then
+retouched, a directive cited without its fingerprint in a commit already
+pushed) passed `verify --fast` and was refused at push time, after the
+commit. `verify --fast` now also judges that range, from the same-named
+branch on `origin` to the working tree: the refusal shows before the
+commit that would carry it.
+
+To do: nothing.
+
 ## 2026-12-07-i — On another session's branch with no open pull request, the resumption opens its own
 
 When the handoff is carried by another session's branch, the accepted

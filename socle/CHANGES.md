@@ -15,6 +15,19 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-j — `verify --fast` juge aussi la plage que le push enverra
+
+Le hook avant push juge, en plus du travail contre la branche par
+défaut, la plage qui part depuis le commit de la branche distante. La
+vérification rapide ne la jugeait pas : un contrôle qui compare à une
+base (une entrée du journal poussée puis retouchée, une consigne citée
+sans empreinte dans un commit déjà poussé) passait `verify --fast` et se
+voyait refuser au push, après le commit. `verify --fast` juge désormais
+aussi cette plage, depuis la branche homonyme d'`origin` jusqu'à l'arbre
+de travail : le refus se voit avant le commit qui le porterait.
+
+À faire : rien.
+
 ## 2026-12-07-i — Sur la branche d'une autre session sans pull request ouverte, la reprise ouvre la sienne
 
 Quand la passation est portée par la branche d'une autre session, la

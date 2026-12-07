@@ -102,6 +102,16 @@ def cmd_verify(args) -> int:
         verification.executer_etapes(projet, False, rapport, flux=sys.stderr)
     etage = "git" if args.fast else "ci"
     rapport.fusionner(contexte.executer(contexte.Contexte(projet, etage=etage, base=base, rapide=args.fast)))
+    if args.fast:
+        # La plage que le hook avant push jugera, depuis la branche distante,
+        # sur l'arbre, sans redire ce qui est déjà dit (B-0407) ; même
+        # partie de la base de travail, l'étage de la CI y juge ce que
+        # l'étage git ne lance pas (ADR-0135).
+        from socle import hooks
+
+        for constat in hooks.plage_poussee(projet, hooks.push_de_la_branche(projet, None), arbre=True).constats:
+            if constat not in rapport.constats:
+                rapport.constats.append(constat)
     titre = (trad("socle {version} — vérification rapide", version=VERSION) if args.fast
              else trad("socle {version} — vérification complète", version=VERSION))
     rapport.afficher(titre + (f", base {base[:10]}" if base else ""))

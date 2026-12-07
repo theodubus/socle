@@ -3716,7 +3716,7 @@ def _plages_qui_partent(projet: config.Projet, lignes: list[str]) -> list[tuple[
     return res
 
 
-def plage_poussee(projet: config.Projet, lignes: list[str]):
+def plage_poussee(projet: config.Projet, lignes: list[str], arbre: bool = False):
     """Les contrôles qui comparent à une base, sur la plage qui part : du
     commit distant au commit local de chaque référence déjà présente en
     face. C'est la plage que la CI d'un push jugera ; contre la branche par
@@ -3724,7 +3724,9 @@ def plage_poussee(projet: config.Projet, lignes: list[str]):
     couvraient ce qu'elle refusera. Une branche distante disparue sans
     fusion se juge depuis le dernier commit que ce clone y a poussé, comme
     si elle y était encore (ADR-0104). Une branche jetable n'a pas de CI aux
-    envois : rien à juger comme elle (D-0087)."""
+    envois : rien à juger comme elle (D-0087). `arbre` : la plage va
+    jusqu'à l'arbre de travail, et non jusqu'au commit local ; `verify
+    --fast` y voit, avant le commit, ce que le push refusera (B-0407)."""
     from socle import context as contexte
     from socle.report import Rapport
 
@@ -3732,9 +3734,28 @@ def plage_poussee(projet: config.Projet, lignes: list[str]):
     contexte.charger_controles()
     ids = [c.id for c in contexte.selectionner("ci", rapide=True) if c.base]
     for _, base, local, _ in _plages_qui_partent(projet, lignes):
-        ctx = contexte.Contexte(projet, etage="ci", base=base, tete=local, rapide=True, avant_push=True)
+        ctx = contexte.Contexte(projet, etage="ci", base=base, tete=None if arbre else local, rapide=True,
+                                avant_push=True)
         rapport.fusionner(contexte.executer(ctx, ids))
     return rapport
+
+
+def push_de_la_branche(projet: config.Projet, base: str | None) -> list[str]:
+    """La ligne que git donnerait au hook avant push pour la branche extraite
+    poussée vers son homonyme d'`origin` : son commit distant, des zéros
+    s'il n'y est pas. Aucune hors de toute branche, ni quand le commit
+    distant est `base`, si elle est donnée ; `verify --fast` ne la donne
+    pas, l'étage de la CI jugeant sur la plage ce que l'étage git ne lance
+    pas (ADR-0135)."""
+    branche = outils.branche_courante(projet.racine)
+    tete = outils.git(projet.racine, "rev-parse", "--verify", "-q", "HEAD", check=False).strip()
+    if not branche or not tete:
+        return []
+    distant = outils.git(projet.racine, "rev-parse", "--verify", "-q",
+                         f"refs/remotes/origin/{branche}^{{commit}}", check=False).strip()
+    if distant and distant == base:
+        return []
+    return [f"refs/heads/{branche} {tete} refs/heads/{branche} {distant or '0' * 40}"]
 
 
 def branches_envoyees(lignes: list[str]) -> list[str]:
