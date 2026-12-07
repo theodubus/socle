@@ -15,6 +15,34 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-n — `socle consumption` imprime ses refus et ses fenêtres closes à zéro
+
+La commande taisait les lignes « refus PreToolUse » et « refus Stop »
+d'un jour sans refus, et la table des fenêtres de cinq heures closes par
+un refus quand aucune ne l'avait été : une mesure qui les lisait ne
+savait pas si leur absence valait zéro. Chaque mesure se lit désormais,
+zéro compris : chaque jour lu porte une ligne par nature connue de ce
+que le socle injecte, ses deux refus compris, et son nombre de
+sous-agents à la fois ; la table des fenêtres closes s'imprime toujours,
+« Aucune sur la période lue. » sous son titre quand elle est vide ; la
+sortie entière du hook de démarrage, le dossier de revue et les messages
+tapés pendant une limite disent aussi leur absence.
+
+À faire : rien.
+
+## 2026-12-07-m — `tests.attendus` ne compte plus la documentation d'un test parmi ses valeurs changées
+
+Le contrôle avertissait qu'une valeur avait changé hors des assertions,
+et que la changer exigeait une validation humaine, quand seule la
+documentation qui ouvre le corps d'un test changeait : la chaîne seule
+sur la première ligne de son corps, quand l'adaptateur ne l'ôtait pas
+déjà comme un commentaire de bloc (une chaîne entre `"`, par exemple,
+ou entre triples guillemets avec un adaptateur Python sans
+`block_comment`). Cette documentation n'affirme rien : elle ne compte
+plus. Tout autre littéral du test compte comme avant.
+
+À faire : rien.
+
 ## 2026-12-07-l — La section du socle d'`AGENTS.md` renvoie la passation reprise aux étapes de sa garde
 
 La section disait qu'une session partie d'une passation que sa garde

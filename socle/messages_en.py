@@ -4397,6 +4397,14 @@ MESSAGES: dict[str, str] = {
         "{sans} / {avec} of the cost",
     "## Fenêtres de cinq heures closes par un refus":
         "## Five-hour windows closed by a refusal",
+    "Aucune sur la période lue.":
+        "None over the period read.",
+    "Sortie entière du hook de démarrage, sur toute la période lue : aucune transcription ne la donne.":
+        "Whole output of the start hook, over the whole period read: no transcript gives it.",
+    "Dossier de revue reçu par un sous-agent : aucun.":
+        "Review file received by a subagent: none.",
+    "Pendant ces limites, l'humain n'a tapé aucun message.":
+        "During these limits, the human typed no message.",
     "| ouverture | refus | appels | coût pondéré | dont sous-agents | par modèle | points de {modele} | un point des "
     "autres |":
         "| opening | refusal | calls | weighted cost | of which subagents | by model | points of {modele} | a point "

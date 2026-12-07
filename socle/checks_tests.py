@@ -413,7 +413,8 @@ def attendus(ctx, r):
     hors: dict[str, list[tuple[str, str]]] = {}
 
     def lits(f) -> Counter:
-        return tests_lecture.litteraux("\n".join([*f.attributs, f.entete, f.corps]), cfg)
+        # La documentation qui ouvre le corps n'affirme rien (B-0430).
+        return tests_lecture.litteraux("\n".join([*f.attributs, f.entete, sans_documentation(f.corps)]), cfg)
 
     for a, b in paires:
         if b is None:
