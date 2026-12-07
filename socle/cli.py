@@ -1008,9 +1008,13 @@ def cmd_handoff(args) -> int:
                        heure=p.depart.strftime(passation.FORMAT_HEURE)))
     if p.attente:
         print(p.attente)
-    print(trad("Premier commit : retirer {chemin}, puis le pousser aussitôt. Chaîne : {suite} si la session est "
-               "réveillée par la tâche programmée, 0 si l'humain a demandé la reprise.",
-               chemin=projet.chemins.passation, suite=p.chaine + 1))
+    # Chaque étape de la reprise, numérotée : la session neuve les suit sans
+    # charger le skill `socle-handoff` (T-0267, D-0269).
+    from socle import hooks
+
+    print(trad("Étapes de la reprise :"))
+    for i, etape in enumerate(passation.etapes(projet, p, trouvee.verdict, hooks.fusion_permise(projet)), 1):
+        print(f"{i}. {etape}")
     return 0
 
 

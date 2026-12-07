@@ -1,6 +1,6 @@
 ---
 name: socle-handoff
-description: Hand over to a new session, at the end of a batch, near a usage limit or before a long wait — write the handoff in the memory, then schedule the next session or tell the human to ask for the resumption, depending on the mode, with the guard against duplicated work. Use it after the tidying up of socle-batch, when the human changes the mode, and when the first message of a new session asks to resume.
+description: Hand over to a new session, at the end of a batch, near a usage limit or before a long wait — write the handoff in the memory, then schedule the next session or tell the human to ask for the resumption, depending on the mode, with the guard against duplicated work. Use it after the tidying up of socle-batch, when the human changes the mode, and when the guard of a resumption refuses the handoff; accepted, the resumption follows its steps without this skill.
 ---
 
 # Handing over to a new session
@@ -84,7 +84,7 @@ request: when the agent merges it itself, the handoff is its last commit,
 `--waiting` stating the merge to come. The merge carries it to the
 default branch, and the branch, which the host deletes, is not pushed
 again. Then the guard, without arguments, must find it waiting (its
-"First commit" line is for the new session); otherwise, nothing is
+steps are for the new session); otherwise, nothing is
 scheduled, and the recap says why:
 
 ```sh
@@ -128,18 +128,15 @@ On a first message that asks to resume or continue the work, whatever
 its form ("resume", "continue", "pick the work back up"), or on the
 scheduled task's, the agent runs `git fetch --prune origin`, then the
 guard without arguments. Refused, the session does nothing else but say
-so, with its reason, in its last message. Accepted, it places itself on
-the reference the guard names, and its first commit removes the
-handoff, pushed at once, then `python3 .socle/socle prune-branches`
-deletes the previous session's branch, which its own now contains, if
-it had another one; its chain is the handoff's plus one, woken by
-the scheduled task, 0 if the human asked. Without a handoff, it does
-what a new session does, and says so in its first message.
-
-When the state says at its top that the local head is behind the
-handoff, the session loaded the earlier instructions, skills and hooks:
-once placed, it reads what changes in them, by the command the state
-gives, before any other work, and keeps to it.
+so, with its reason, in its last message. Accepted, it follows the steps
+the guard prints, without loading this skill: it places itself on the
+reference the guard names, first reads what changes if its local head
+was behind, and its first commit removes the handoff, pushed at once,
+then `python3 .socle/socle prune-branches` deletes the previous
+session's branch, which its own now contains, if it had another one;
+its chain is the handoff's plus one, woken by the scheduled task, 0 if
+the human asked. Without a handoff, it does what a new session does,
+and says so in its first message.
 
 ## The open pull request
 

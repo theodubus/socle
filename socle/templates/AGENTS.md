@@ -16,7 +16,10 @@ Ce que l'humain a écrit lui-même depuis le dernier commit de l'agent, l'état
 le liste : le lui citer dans la réponse suivante, par son identifiant et son
 lien. Un premier message qui demande de
 reprendre ou de continuer, quelle qu'en soit la forme (« reprends »),
-cherche d'abord la passation : le skill `socle-handoff`.
+cherche d'abord la passation : `git fetch --prune origin`, puis
+`python3 .socle/socle handoff check`, dont il suit les étapes ; le skill
+`socle-handoff` se charge sur un refus de la garde, ou pour écrire une
+passation.
 
 Si l'état n'a pas été injecté au démarrage d'une session de Claude Code, ses
 hooks ne sont pas chargés : le dire à l'humain avant tout travail, ne rien
@@ -123,8 +126,7 @@ se cite dans le texte.
 
 Tant que rien ne revient à l'humain, l'agent enchaîne les tâches prêtes
 sans attendre de message. Il annonce d'abord le lot, pas forcément tout ce
-qui est prêt (les tâches, leur taille, le jalon qu'elles servent ; une
-tâche de priorité basse si elle est commode), puis s'y met ; à la fin du
+qui est prêt (une tâche de priorité basse si elle est commode), puis s'y met ; à la fin du
 lot, il enchaîne le suivant si la session le permet, et s'arrête dès
 qu'une décision revient à l'humain. Il ne change pas
 une priorité que l'humain a donnée. Un besoin sans tâche ouverte se
@@ -140,9 +142,7 @@ spécification s'il n'est pas tranché, son modèle de menace s'il pose ou
 change un garde-fou (sa section `## Modèle de menace`, ou la décision
 qu'il cite). Seuls les constats bloquants se corrigent dans le lot ; un
 autre va au backlog s'il est important et vu en usage réel, ou d'effet
-irréversible ; sinon il s'écarte, et revient s'il est vu. Au backlog, il devient une tâche si sa
-correction est claire, un besoin sinon. Le récap dit les constats, et
-pourquoi chaque écarté l'est.
+irréversible ; sinon il s'écarte, et revient s'il est vu.
 
 Par défaut, tout se fait sur une branche de développement, avec une seule
 pull request ouverte à la fois : chaque lot fini s'y ajoute, l'humain la

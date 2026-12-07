@@ -1,6 +1,6 @@
 ---
 name: socle-handoff
-description: Passer la main à une session neuve, à la fin d'un lot, près d'une limite d'usage ou avant une longue attente — écrire la passation dans la mémoire, puis programmer la session suivante ou dire à l'humain de demander la reprise, selon le mode, avec la garde contre le travail en double. À utiliser après le rangement de socle-batch, quand l'humain change de mode, et quand le premier message d'une session neuve demande de reprendre.
+description: Passer la main à une session neuve, à la fin d'un lot, près d'une limite d'usage ou avant une longue attente — écrire la passation dans la mémoire, puis programmer la session suivante ou dire à l'humain de demander la reprise, selon le mode, avec la garde contre le travail en double. À utiliser après le rangement de socle-batch, quand l'humain change de mode, et quand la garde d'une reprise refuse la passation ; acceptée, la reprise suit ses étapes sans ce skill.
 ---
 
 # Passer la main à une session neuve
@@ -85,7 +85,7 @@ la pull request : quand l'agent la fusionne lui-même, elle en est le
 dernier commit, `--waiting` disant la fusion à venir. La fusion la porte
 sur la branche par défaut, et la branche, que l'hébergeur supprime, ne se
 repousse plus. Puis la garde, sans argument, doit la trouver en attente
-(sa ligne « Premier commit » vaut pour la session neuve) ; sinon, rien ne
+(ses étapes valent pour la session neuve) ; sinon, rien ne
 se programme, et le récap dit pourquoi :
 
 ```sh
@@ -131,18 +131,15 @@ travail, quelle qu'en soit la forme (« reprends », « continue »,
 « reprends les travaux »), ou sur celui de la tâche programmée, l'agent
 lance `git fetch --prune origin`, puis la garde sans argument. Refusée,
 la session ne fait rien d'autre que le dire, avec sa raison, dans son
-dernier message. Acceptée, elle se place sur la référence que la garde
-nomme, et son premier commit retire la passation, poussé aussitôt, puis
+dernier message. Acceptée, elle suit les étapes que la garde imprime,
+sans charger ce skill : elle se place sur la référence que la garde
+nomme, lit d'abord ce qui change si sa tête locale était en retard, et
+son premier commit retire la passation, poussé aussitôt, puis
 `python3 .socle/socle prune-branches` supprime la branche de la session
 d'avant, que la sienne contient désormais, si elle en a une autre ; sa
 chaîne est celle de la passation plus un, réveillée par la tâche
 programmée, 0 si l'humain a demandé. Sans passation, elle fait ce que
 fait une session neuve, et le dit dans son premier message.
-
-Quand l'état dit en tête que la tête locale est en retard sur la
-passation, la session a chargé les instructions, les skills et les hooks
-d'avant : sitôt placée, elle lit ce qui en change, par la commande que
-l'état donne, avant tout autre travail, et s'y tient.
 
 ## La pull request ouverte
 

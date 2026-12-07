@@ -35,7 +35,10 @@ L'heure de la remise à zéro : `list_events` avec
 sans argument), en remontant par `before_id` tant que rien n'est
 trouvé ; dans le plus récent, `rate_limit_info.unifiedWindows.five_hour.resetsAt` et
 `….seven_day.resetsAt`, en secondes depuis 1970, UTC. Une heure lue plus
-tôt, encore à venir, vaut : on ne la relit pas.
+tôt, encore à venir, vaut : on ne la relit pas. Une session réveillée par
+sa passation programmée prend les heures des réveils que sa garde a
+imprimées (« Réveils de reprise »), sans relire `list_events` ; seule une
+fenêtre que la garde ne nomme pas se lit ainsi.
 
 **Jamais dans le passé.** L'heure courante :
 `date -u`, dans la première commande du tour, ou le `now` que rend
@@ -66,7 +69,9 @@ Sous-agents en cours : <chacun : son identifiant, sa tâche, ce qu'il doit rendr
 Une fois, avant ou avec sa première action :
 
 1. Les réveils laissés par un tour d'avant, sa conversation les montre,
-   avec leur `trigger_id`. Au premier tour de la session, ou perdus par
+   avec leur `trigger_id`. Une session réveillée par sa passation
+   programmée n'en a aucun à son premier tour, et ne les y liste pas : la
+   session d'avant a retiré les siens. Au premier tour de la session, ou perdus par
    un compactage : `list_triggers` avec `enabled: true` et `limit: 100` ;
    ceux de ces deux noms dont `persistent_session_id` est cette session
    sont les siens. Ceux de ces deux noms, pour ce dépôt, dont la session

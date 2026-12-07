@@ -14,7 +14,10 @@ of the memory. Under Claude Code, the `SessionStart` hook does it on its own; un
 another agent, run it first. Nothing that is not in it is established.
 What the human wrote themselves since the agent's last commit, the state
 lists: cite it to them in the next reply, by its identifier and its link. A first message that asks to resume or continue, whatever its form
-("resume"), first looks for the handoff: the `socle-handoff` skill.
+("resume"), first looks for the handoff: `git fetch --prune origin`,
+then `python3 .socle/socle handoff check`, whose steps it follows; the
+`socle-handoff` skill is loaded on a refusal of the guard, or to write a
+handoff.
 
 If the state was not injected when a Claude Code session started, its
 hooks are not loaded: tell the human before any work, push nothing, and
@@ -120,8 +123,8 @@ the text.
 
 As long as nothing is up to the human, the agent chains the ready tasks
 without waiting for a message. It first announces the batch, not
-necessarily everything that is ready (the tasks, their size, the
-milestone they serve; a low-priority task if convenient), then gets
+necessarily everything that is ready (a low-priority task if
+convenient), then gets
 going; at the end of the batch, it chains the next one if the session
 allows it, and stops as soon as a decision is up to the human. It does not change a priority the human gave. A need
 without an open task is first split into tasks. The batch is formed by
@@ -137,9 +140,7 @@ or changes a guardrail (its `## Threat model` section, or the decision it
 cites). Only blocking findings are fixed in the batch;
 another goes to the backlog if it matters and was seen in real use, or
 if its effect would be irreversible; otherwise it is dismissed, and comes
-back if seen. In the backlog, it becomes a task
-if its fix is clear, a need otherwise. The recap gives the findings, and
-why each dismissed one is.
+back if seen.
 
 By default, everything happens on one development branch, with only one
 pull request open at a time: each finished batch is added to it, the

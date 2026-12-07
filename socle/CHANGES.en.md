@@ -14,6 +14,50 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-c — The end of turn warns of a handoff made stale
+
+A commit pushed after a handoff, without rewriting it, made it stale
+without a word, and the next session's guard refused it: a lost
+resumption. The end of turn now warns the human, without refusing
+anything, when the remote branch of a waiting handoff carries commits
+pushed after it, and states the way: rewrite the handoff (`python3
+.socle/socle handoff write`) in a pushed commit, then run the guard
+again (`python3 .socle/socle handoff check`).
+
+To do: nothing.
+
+## 2026-12-07-b — The resumption follows the guard without loading the socle-handoff skill
+
+On a request to resume, the agent loaded the whole `socle-handoff`
+skill, then read its session's events again and listed its wake-ups.
+The socle section of `AGENTS.md` now has it run `git fetch --prune
+origin` then `python3 .socle/socle handoff check`, and follow the steps
+the guard prints; the skill is loaded only on a refusal of the guard, or
+to write a handoff. A session woken by its scheduled handoff arms its
+resumption wake-ups on the times the guard prints, without reading the
+events again, and does not list the wake-ups at its first turn (skill
+`socle-resume`). Two sentences of “Delivering the work”, which the
+`socle-batch` and `socle-review` skills already state, leave the
+section.
+
+To do: nothing; the installer puts back the `AGENTS.md` section and the
+two skills.
+
+## 2026-12-07-a — The accepted guard prints each step of the resumption
+
+Accepted, `socle handoff check` printed only the first commit and the
+chain: the new session loaded the `socle-handoff` skill to learn the
+rest. It now prints, under “Resumption steps:”, each step, numbered:
+first read what changes in the instructions, skills and hooks when the
+local head is behind the handoff; what becomes of the pull request,
+depending on the branch the session is on (its own, the default branch,
+or another session's, where it does not push); the first commit;
+`python3 .socle/socle prune-branches`; the chain; and, for a scheduled
+handoff, the times of the resumption wake-ups, on the resets it
+carries that are still to come.
+
+To do: nothing; the resumption follows these steps.
+
 ## 2026-12-06-e — The cost of a batch straddling two windows is said to be unknown
 
 `socle start` and `socle close --usage` took only the usage of each

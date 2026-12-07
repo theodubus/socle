@@ -33,7 +33,10 @@ and `limit: 100` (the session's id: `get_session` without
 argument), going back with `before_id` while nothing is found; in the most recent,
 `rate_limit_info.unifiedWindows.five_hour.resetsAt` and
 `….seven_day.resetsAt`, in seconds since 1970, UTC. A time read earlier,
-still to come, holds: it is not read again.
+still to come, holds: it is not read again. A session woken by its
+scheduled handoff takes the wake-up times its guard printed
+("Resumption wake-ups"), without reading `list_events` again; only a
+window the guard does not name is read that way.
 
 **Never in the past.** The current time: `date -u`, in the turn's first command, or the `now` that
 `send_later` returns. A reset read that is not more than a minute ahead:
@@ -63,7 +66,10 @@ Subagents under way: <each: its id, its task, what it must return> | none.
 Once, before or with its first action:
 
 1. The wake-ups left by an earlier turn, its conversation shows them,
-   with their `trigger_id`. At the session's first turn, or lost to a
+   with their `trigger_id`. A session woken by its scheduled handoff has
+   none at its first turn, and does not list them then: the previous
+   session removed its own.
+   At the session's first turn, or lost to a
    compaction: `list_triggers` with `enabled: true` and `limit: 100`;
    those with these two names whose `persistent_session_id` is this
    session are its own. Those with these two names, for this repository,

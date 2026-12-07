@@ -15,6 +15,51 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-c — La fin de tour avertit d'une passation rendue caduque
+
+Un commit poussé après une passation, sans la réécrire, la rendait
+caduque sans rien dire, et la garde de la session suivante la refusait :
+une reprise perdue. La fin de tour en avertit désormais l'humain, sans
+rien refuser, quand la branche distante d'une passation en attente porte
+des commits poussés après elle, et dit la voie : réécrire la passation
+(`python3 .socle/socle handoff write`) dans un commit poussé, puis
+relancer la garde (`python3 .socle/socle handoff check`).
+
+À faire : rien.
+
+## 2026-12-07-b — La reprise suit la garde sans charger le skill socle-handoff
+
+Sur une demande de reprendre, l'agent chargeait le skill `socle-handoff`
+entier, puis relisait les événements de sa session et listait ses
+réveils. La section du socle d'`AGENTS.md` lui fait désormais lancer `git
+fetch --prune origin` puis `python3 .socle/socle handoff check`, et
+suivre les étapes que la garde imprime ; le skill ne se charge que sur un
+refus de la garde, ou pour écrire une passation. Une session réveillée
+par sa passation programmée arme ses réveils de reprise sur les heures
+que la garde imprime, sans relire les événements, et ne liste pas les
+réveils à son premier tour (skill `socle-resume`). Deux phrases de
+« Livrer le travail », que les skills `socle-batch` et `socle-review`
+disent déjà, sortent de la section.
+
+À faire : rien ; l'installeur remet la section d'`AGENTS.md` et les deux
+skills.
+
+## 2026-12-07-a — La garde acceptée imprime chaque étape de la reprise
+
+Acceptée, `socle handoff check` n'imprimait que le premier commit et la
+chaîne : la session neuve chargeait le skill `socle-handoff` pour
+apprendre le reste. Elle imprime désormais, sous « Étapes de la
+reprise : », chaque étape numérotée : lire d'abord ce qui change des
+instructions, des skills et des hooks quand la tête locale est en retard
+sur la passation ; ce que devient la pull request, selon la branche où
+se trouve la session (la sienne, la branche par défaut, ou celle d'une
+autre session, où elle ne pousse pas) ; le premier commit ; `python3
+.socle/socle prune-branches` ; la chaîne ; et, pour une passation
+programmée, les heures des réveils de reprise, sur les remises à zéro
+qu'elle porte, encore à venir.
+
+À faire : rien ; la reprise suit ces étapes.
+
 ## 2026-12-06-e — Le coût d'un lot à cheval sur deux fenêtres se dit inconnu
 
 `socle start` et `socle close --usage` ne prenaient que l'utilisation de

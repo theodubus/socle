@@ -432,6 +432,15 @@ def etage_stop(a: Atelier, c: Path, dernier_message: str | None = None) -> str:
     return sortie.get("reason", "") if sortie.get("decision") == "block" else ""
 
 
+def etage_stop_avertit(a: Atelier, c: Path) -> str:
+    """Le hook de fin de tour, son message à l'humain (`systemMessage`) : un
+    avertissement, qui ne refuse rien."""
+    r = a.socle(c, "hook", "stop", entree=json.dumps({"session_id": "autotest", "stop_hook_active": False}))
+    if not r.stdout.strip():
+        return r.stderr
+    return json.loads(r.stdout).get("systemMessage", "")
+
+
 def _etage_stop_apres_refus(a: Atelier, c: Path, refuse: str, corrige: str) -> str:
     """Deux fins de tour du même tour, au format de Claude Code : `refuse`,
     que le hook doit refuser, puis, après la pièce jointe de ce refus,
@@ -2002,6 +2011,18 @@ def _cas() -> list[Cas]:
         a.git(c, "push", "-q", "--no-verify", "origin", "suite")
         r = _session_neuve(a, neuve)
         return r.stdout + r.stderr
+
+    # La session qui part pousse un commit après sa passation, sans la
+    # réécrire : sa fin de tour en avertit, sans rien refuser (B-0412,
+    # D-0268).
+    @defaut("passation-caduque-fin-de-tour", "fin de tour après un commit poussé sur la branche d'une passation en "
+            "attente, sans la réécrire", "agent", "passation caduque")
+    def _(a, c):
+        _passation(a, c)
+        remplacer(c, "memory/active.md", "La passation de l'essai.", "Un commit poussé après la passation.")
+        a.commit(c, "après la passation")
+        a.git(c, "push", "-q", "--no-verify", "origin", "travail")
+        return etage_stop_avertit(a, c)
 
     # Reprise par une session dont le retrait n'est pas encore dans la
     # branche par défaut : une seconde demande de reprendre est refusée.
@@ -3785,6 +3806,19 @@ def _temoins() -> list[tuple[str, Callable]]:
         r = a.socle(c, "handoff", "check")
         return "" if r.returncode == 0 and "se placer sur origin/travail" in r.stdout else r.stdout + r.stderr
 
+    @temoin("une passation réécrite dans le commit poussé après elle : la fin de tour n'avertit pas qu'elle est "
+            "caduque")
+    def _(a, c):
+        _passation(a, c)
+        remplacer(c, "memory/active.md", "La passation de l'essai.", "Un commit poussé après la passation.")
+        r = a.socle(c, "handoff", "write")
+        if r.returncode != 0:
+            return r.stdout + r.stderr
+        a.commit(c, "après la passation, qu'il réécrit")
+        a.git(c, "push", "-q", "--no-verify", "origin", "travail")
+        message = etage_stop_avertit(a, c)
+        return message if "caduque" in message else ""
+
     @temoin("une session programmée, une tâche prête et un lot mené sans message de l'humain, écrit sa passation")
     def _(a, c):
         ajouter_sujet(c, tache_essai(a, c))
@@ -4782,6 +4816,9 @@ RAISONS_AGENT = {
     "passation poussée depuis": "quelqu'un a poussé sur origin/travail depuis la passation",
     "passation d'une autre session": "une autre session travaille sur le projet",
     "passation continuée sans réécriture": "la session d'avant a continué après sa passation sans la réécrire",
+    # La fin de tour avertit, sans rien refuser, d'une passation en attente
+    # qu'un commit poussé après elle rend caduque (B-0412).
+    "passation caduque": "est caduque : 1 commit(s) poussé(s) après elle",
     "passation déjà reprise": "est déjà reprise : origin/travail porte son retrait",
     "passation squash d'une autre session": "porte parmi ses ancêtres 1 commit(s) écrit(s) après",
     "passation non poussée": "n'est pas poussée : aucune branche de origin ne la porte",

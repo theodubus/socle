@@ -691,9 +691,14 @@ def retard(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue] | N
     cible = outils.resoudre(racine, ref)
     if tete == cible or not _ancetre(racine, tete, cible):
         return None
-    changes = [f for f in outils.fichiers_changes(racine, tete, cible)
-               if f in LUS_AU_DEMARRAGE or f.startswith(tuple(p for p in LUS_AU_DEMARRAGE if p.endswith("/")))]
-    return ref, tete, changes
+    return ref, tete, _lus_qui_changent(racine, tete, cible)
+
+
+def _lus_qui_changent(racine: Path, tete: str, cible: str) -> list[str]:
+    """Les fichiers d'instructions, de skills et de hooks chargés au
+    démarrage qui changent de `tete` à `cible`."""
+    dossiers = tuple(p for p in LUS_AU_DEMARRAGE if p.endswith("/"))
+    return [f for f in outils.fichiers_changes(racine, tete, cible) if f in LUS_AU_DEMARRAGE or f.startswith(dossiers)]
 
 
 def alerte_retard(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue] | None = None) -> str | None:
@@ -714,6 +719,41 @@ def alerte_retard(projet: config.Projet, toutes: dict[tuple[datetime, str], Conn
     return trad("!! LA TÊTE LOCALE ({tete}) EST EN RETARD SUR {ref}, qui porte la passation en attente : la "
                 "mémoire lue ici est celle d'avant ; {lus}. La reprise se place sur la référence que la garde nomme "
                 "(`socle handoff check`, après `git fetch`).", tete=tete[:10], ref=ref, lus=lus)
+
+
+def caduque(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue] | None = None
+            ) -> tuple[str, str, str] | None:
+    """La passation en attente que des commits poussés après elle, sans la
+    réécrire, rendent caduque, d'après le clone tel qu'il est (B-0412,
+    T-0269) : sa branche distante la porte encore, mais sa tête n'est plus le
+    commit qui l'a écrite, et la garde de la session suivante la refusera.
+    Rend cette branche, ce commit et la tête ; `None` quand aucune n'attend,
+    ou qu'elle est à jour."""
+    c = _derniere(connues(projet) if toutes is None else toutes)
+    if c is None or c.retraits:
+        return None
+    racine, ref = projet.racine, f"{DISTANT}/{c.passation.branche}"
+    if ref not in c.tetes:
+        return None
+    ecrite = _ecrite_par(racine, ref, c.passation, projet.chemins.passation)
+    actuelle = outils.resoudre(racine, ref)
+    if ecrite is None or ecrite == actuelle:
+        return None
+    return ref, ecrite, actuelle
+
+
+def alerte_caduque(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue] | None = None) -> str | None:
+    """L'avertissement de la fin de tour quand la passation en attente est
+    caduque (`caduque`) : il dit la voie, sans rien refuser (D-0268)."""
+    r = caduque(projet, toutes)
+    if r is None:
+        return None
+    ref, ecrite, actuelle = r
+    n = outils.git(projet.racine, "rev-list", "--count", f"{ecrite}..{actuelle}", check=False).strip() or "?"
+    return trad("La passation en attente sur {ref} est caduque : {n} commit(s) poussé(s) après elle (la tête : "
+                "{actuelle}) ne la réécrivent pas, et la garde de la session suivante la refusera. Réécrire la "
+                "passation (`python3 .socle/socle handoff write`) dans un commit poussé, puis relancer la garde "
+                "(`python3 .socle/socle handoff check`).", ref=ref, n=n, actuelle=actuelle[:10])
 
 
 def ligne_etat(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue] | None = None) -> str | None:
@@ -800,3 +840,89 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
         return Verdict(refus)
     place = defaut if fusionnee else ref
     return Verdict([], place, outils.resoudre(racine, place))
+
+
+def reveils_de_reprise(p: memoire.Passation, maintenant: datetime | None = None) -> list[tuple[str, datetime]]:
+    """Les réveils de reprise d'une session réveillée par sa passation
+    programmée (skill `socle-resume`, T-0267) : pour chaque fenêtre dont la
+    passation porte une remise à zéro encore à venir, son nom et l'heure du
+    réveil, cinq minutes après elle. Une remise passée se tait : la session
+    la relit sur la plateforme."""
+    try:
+        mesure = lire_mesure(p.utilisation) if p.utilisation else None
+    except ValueError:
+        return []
+    if mesure is None:
+        return []
+    maintenant = maintenant or datetime.now(timezone.utc)
+    return [(nom, remise + APRES_LA_REMISE) for nom, (_, remise) in zip(FENETRES, mesure)
+            if remise is not None and remise > maintenant]
+
+
+def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion: bool = False,
+           maintenant: datetime | None = None) -> list[str]:
+    """Les étapes de la reprise, dans l'ordre, que la garde acceptée imprime
+    numérotées, pour que la session neuve les suive sans charger le skill
+    `socle-handoff` (T-0267, D-0269) : lire ce qui change des instructions
+    chargées au démarrage, quand la tête locale est en retard sur la
+    référence ; ce que devient la pull request ; le premier commit ;
+    `prune-branches` ; la chaîne ; les réveils de reprise d'une passation
+    programmée. La pull request suit la branche courante : celle de la
+    passation, la branche par défaut ou une tête détachée peuvent se placer
+    sur la référence, et la pull request ouverte devient celle de la
+    session ; une autre branche est celle de la session, qui ne pousse pas
+    sur la branche d'une autre (ADR-0129). `fusion` : la politique permet à
+    l'agent de fusionner sa pull request (ADR-0103)."""
+    racine = projet.racine
+    defaut = outils.branche_par_defaut(racine)
+    ref = f"{DISTANT}/{p.branche}"
+    res = []
+    tete = outils.git(racine, "rev-parse", "--verify", "-q", "HEAD^{commit}", check=False).strip()
+    if tete and verdict.sha and tete != verdict.sha and _ancetre(racine, tete, verdict.sha):
+        changes = _lus_qui_changent(racine, tete, verdict.sha)
+        if changes:
+            liste = ", ".join(f"`{f}`" for f in changes[:NOMMES_AU_PLUS]) + (
+                " …" if len(changes) > NOMMES_AU_PLUS else "")
+            res.append(trad("Sitôt placée, avant tout autre travail : les instructions, les skills et les hooks "
+                            "chargés au démarrage sont ceux d'avant, et changent dans {liste} ; lire ce qui change "
+                            "(`git diff {tete} {place} -- {chemins}`), et s'y tenir.", liste=liste, tete=tete[:10],
+                            place=verdict.place, chemins=" ".join(LUS_AU_DEMARRAGE)))
+    autre = False
+    if defaut and verdict.place == defaut:
+        res.append(trad("La passation est dans {defaut} : la branche de la session en repart.", defaut=defaut))
+    else:
+        courante = outils.branche_courante(racine)
+        suivie = outils.git(racine, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}",
+                            check=False).strip() if courante else ""
+        autre = bool(courante) and courante != p.branche and suivie != ref and f"{DISTANT}/{courante}" != defaut
+        if not autre:
+            res.append(trad("La pull request ouverte de {branche} devient celle de la session, qui y travaille.",
+                            branche=p.branche))
+        elif fusion:
+            res.append(trad("{branche} est la branche d'une autre session, où celle-ci ne pousse pas : si l'outil "
+                            "GitHub de la session le peut, fusionner d'abord sa pull request, CI verte sur sa tête, "
+                            "revue de son dernier lot faite, aucune demande en attente sur son contenu ; puis `git "
+                            "fetch --prune {distant}` et relancer la garde, qui trouve la passation dans {defaut}, et "
+                            "suivre ses étapes. Sinon, l'étape suivante.", branche=p.branche, distant=DISTANT,
+                            defaut=defaut or trad("la branche par défaut")))
+            res.append(trad("Partir la branche de la session de {ref}, sans ouvrir de pull request avant la fusion de "
+                            "celle de {branche}, que « Pour toi » demande à l'humain, avec son lien.", ref=ref,
+                            branche=p.branche))
+        else:
+            res.append(trad("{branche} est la branche d'une autre session, où celle-ci ne pousse pas : partir la "
+                            "branche de la session de {ref}, sans ouvrir de pull request avant la fusion de celle de "
+                            "{branche}, que « Pour toi » demande à l'humain, avec son lien.", ref=ref,
+                            branche=p.branche))
+    res.append(trad("Premier commit : retirer {chemin}, puis le pousser aussitôt.", chemin=projet.chemins.passation))
+    res.append(trad("Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request de {branche}.",
+                    branche=p.branche) if autre else trad("Puis `python3 .socle/socle prune-branches`."))
+    res.append(trad("Chaîne : {suite} si la session est réveillée par la tâche programmée, 0 si l'humain a demandé "
+                    "la reprise.", suite=p.chaine + 1))
+    reveils = reveils_de_reprise(p, maintenant)
+    if reveils:
+        res.append(trad("Réveils de reprise (skill `socle-resume`), sans relire les événements de la session : "
+                        "{reveils}, chacun cinq minutes après la remise à zéro que porte la passation.",
+                        reveils=(" ; " if messages.langue() == "fr" else "; ").join(
+                            trad("{fenetre} à {heure}", fenetre=trad(nom),
+                                                heure=h.strftime(FORMAT_HEURE)) for nom, h in reveils)))
+    return res

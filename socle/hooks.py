@@ -2793,7 +2793,7 @@ def essentiel_des_echecs(rapport) -> str:
 
 
 def stop(projet: config.Projet, entree: dict) -> int:
-    from socle import context as contexte, verification
+    from socle import context as contexte, handoff as passation, verification
 
     racine = projet.racine
     tracer(racine, "Stop", entree.get("session_id", ""))
@@ -2812,8 +2812,11 @@ def stop(projet: config.Projet, entree: dict) -> int:
 
     # Le seuil des étapes rapides avertit et n'échoue jamais : il ne bloque
     # pas la fin de tour, qui le dit à l'humain, qu'elle passe ou qu'elle
-    # bloque pour un autre contrôle (B-0258).
-    duree = "\n".join(_avertissements(rapport, (verification.CONTROLE_DUREE,))) or None
+    # bloque pour un autre contrôle (B-0258). De même, une passation en
+    # attente que des commits poussés après elle rendent caduque (B-0412,
+    # D-0268).
+    duree = "\n\n".join(x for x in ("\n".join(_avertissements(rapport, (verification.CONTROLE_DUREE,))),
+                                    passation.alerte_caduque(projet)) if x) or None
     if rapport.reussi:
         compteur.unlink(missing_ok=True)
         return exiger_recap(projet, entree, avertissement=duree)
