@@ -15,6 +15,42 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-f — Un jalon porte un rang ; deux jalons rangés par leur numéro se disent
+
+Deux jalons qu'aucun `après` n'ordonnait se rangeaient par leur numéro,
+sans le dire : la feuille de route montrait cet ordre comme décidé, et il
+choisissait le prochain jalon. Un jalon porte désormais un rang, `rang :
+1`, que l'humain pose : entre deux jalons qu'aucun `après` n'ordonne, le
+plus petit rang passe d'abord, puis un jalon qui en a un, sans que l'un
+bloque l'autre ; le prochain jalon et la feuille de route le suivent.
+Deux jalons qui se suivent sans `après` ni rang entre eux, l'état et la
+feuille de route disent qu'ils sont rangés par leur numéro.
+
+À faire : rien ; quand l'état dit des jalons rangés par leur numéro,
+l'agent en demande l'ordre à l'humain.
+
+## 2026-12-07-e — La tâche prête dit son besoin
+
+Une tâche prête s'affichait par son seul titre : on ne savait pas à quoi
+elle servait. L'état ajoute à chaque ligne « tâche prête » son besoin
+ouvert (« (besoin B-NNNN) », avant une priorité haute). Sans lot en
+cours, la feuille de route la montre sous « Maintenant » comme une tâche
+d'un lot : une ligne « besoin : » puis, en retrait, « prête : », suivie du
+nombre des autres tâches prêtes de ce besoin.
+
+À faire : rien.
+
+## 2026-12-07-d — La fin de tour laisse passer les jalons nommés en prose
+
+Sans la ligne de titre de la feuille de route, la fin de tour refusait
+tout dernier message qui nommait trois de ses étapes, une réponse qui
+recommandait un ordre de jalons comprise. Seules comptent désormais les
+étapes nommées sur des lignes de rang numérotées (`1. …`, `2) …`), la
+forme de la sortie ; un message qui les nomme en prose passe. Un compte
+`[1/4]` à côté d'un identifiant reste refusé.
+
+À faire : rien.
+
 ## 2026-12-07-c — La fin de tour avertit d'une passation rendue caduque
 
 Un commit poussé après une passation, sans la réécrire, la rendait

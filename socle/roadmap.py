@@ -118,6 +118,9 @@ class Suite:
     # La première tâche prête, dans l'ordre de l'état ; de priorité basse
     # s'il n'en est pas d'autre.
     prete: memoire.Entree | None = None
+    # Les autres tâches prêtes du besoin de celle-là, s'il est ouvert
+    # (B-0423).
+    prete_autres: int = 0
     # La réserve, les besoins ouverts d'aucun jalon ouvert, qu'il y ait des
     # jalons ou non, et ceux d'entre eux à placer (ADR-0118).
     reserve: list[memoire.Entree] = field(default_factory=list)
@@ -125,6 +128,8 @@ class Suite:
     # Le prochain jalon, quand il n'a rien de prêt ni rien d'attendu de
     # l'humain (B-0425).
     jalon_sans_rien: memoire.Entree | None = None
+    # Les jalons qui se suivent rangés par leur seul numéro (D-0270).
+    jalons_par_numero: list[tuple[str, str]] = field(default_factory=list)
 
 
 def calculer(mem: memoire.Memoire) -> Suite:
@@ -165,9 +170,22 @@ def calculer(mem: memoire.Memoire) -> Suite:
         sans_jalon=reserve if jalons else [],
         alertes=alertes(g, [lot.entree.id for lot in lots]),
         prete=next(iter([*o.prets, *o.basses]), None),
+        prete_autres=_autres_pretes([*o.prets, *o.basses], g),
         reserve=reserve, a_placer=memoire.a_placer(g),
         jalon_sans_rien=o.jalon if o.jalon_sans_rien else None,
+        jalons_par_numero=o.jalons_par_numero,
     )
+
+
+def _autres_pretes(pretes: list[memoire.Entree], g: memoire.Graphe) -> int:
+    """Les tâches prêtes qui servent le besoin ouvert de la première,
+    elle exceptée ; aucune si son besoin est clos ou inconnu."""
+    if not pretes:
+        return 0
+    b = memoire.besoin_de(pretes[0])
+    if b not in g.entrees or not g.ouvert(b):
+        return 0
+    return sum(memoire.besoin_de(e) == b for e in pretes[1:])
 
 
 def alertes(g: memoire.Graphe, lots: list[str]) -> list[tuple[str, str, str]]:
@@ -266,6 +284,12 @@ class Forme:
     a_placer: int = 0
     # Le prochain jalon sans rien de prêt ni d'attendu (B-0425).
     sans_rien: memoire.Entree | None = None
+    # Les jalons qui se suivent rangés par leur seul numéro (D-0270).
+    par_numero: list[tuple[str, str]] = field(default_factory=list)
+    # Le besoin ouvert de la tâche prête, et ses autres tâches prêtes
+    # (B-0423).
+    prete_besoin: memoire.Entree | None = None
+    prete_autres: int = 0
 
 
 def forme(s: Suite, tout: bool = False) -> Forme:
@@ -286,6 +310,7 @@ def forme(s: Suite, tout: bool = False) -> Forme:
                 menes.append(Mene(s.besoins.get(b), ouvertes[:RESTE], max(len(ouvertes) - RESTE, 0)))
             en_cours.append(EnCours(lot.entree, menes))
     servis = {t.besoin for lot in s.lots if lot.en_cours for t in lot.taches}
+    prete = None if en_cours else s.prete
     etapes = []
     for k, j in enumerate(s.jalons):
         etape = Etape(k + 1, j)
@@ -303,13 +328,21 @@ def forme(s: Suite, tout: bool = False) -> Forme:
     # pas compté.
     reserve = [e for e in s.reserve if e.id not in servis and e.id not in humain]
     places = {e.id for e in s.a_placer}
-    return Forme(en_cours=en_cours, prete=None if en_cours else s.prete, etapes=etapes,
+    return Forme(en_cours=en_cours, prete=prete, etapes=etapes,
                  pour_toi=list(s.pour_l_humain), demandes=list(s.demandes), reserve=len(reserve),
                  prioritaires=sum(memoire.priorite(e) == "haute" for e in reserve), bloques=list(s.bloques),
                  alertes=list(s.alertes), a_placer=sum(e.id in places for e in reserve),
                  # Sans lot en cours, là où la tâche prête s'affiche : le
                  # choix du prochain lot (B-0425).
-                 sans_rien=None if en_cours else s.jalon_sans_rien)
+                 sans_rien=None if en_cours else s.jalon_sans_rien, par_numero=list(s.jalons_par_numero),
+                 prete_besoin=_besoin_ouvert(s, s.prete) if prete else None,
+                 prete_autres=s.prete_autres if prete else 0)
+
+
+def _besoin_ouvert(s: Suite, e: memoire.Entree) -> memoire.Entree | None:
+    """Le besoin ouvert d'une tâche, s'il est connu."""
+    b = s.besoins.get(memoire.besoin_de(e) or "")
+    return b if b is not None and b.statut not in memoire.BACKLOG_CLOS else None
 
 
 def _nombre(n: int, formes: tuple[str, str]) -> str:
@@ -348,6 +381,11 @@ def _attention(mot: str, alerte: str) -> str:
 def _alerte(a: str, b: str, p: str) -> str:
     return trad("ordre ambigu : {a} et {b} attendent tous deux {p}, sans ordre entre eux — que l'un attende "
                 "l'autre", a=a, b=b, p=p)
+
+
+def _par_numero(a: str, b: str) -> str:
+    return trad("{a} et {b} sont rangés par leur numéro, sans `après` ni rang entre eux — leur ordre reste à "
+                "choisir, par un rang", a=a, b=b)
 
 
 def _crochets(etapes: list[Etape]) -> tuple[int, int]:
@@ -404,7 +442,16 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
             maintenant += _plier(trad("{jalon} : rien de prêt, rien d'attendu — découper ses besoins, ou demander "
                                       "ce qui manque", jalon=_nomme(f.sans_rien)), "   ! ")
         if f.prete:
-            maintenant += _plier(_nomme(f.prete), "   " + trad("prête :") + " ")
+            # Comme sous un lot en cours : le besoin, puis la tâche, puis
+            # les autres prêtes de ce besoin (B-0423).
+            retrait = 3
+            if f.prete_besoin is not None:
+                maintenant += _plier(_nomme(f.prete_besoin), "   " + trad("besoin :") + " ")
+                retrait = 5
+            tete = " " * retrait + trad("prête :") + " "
+            maintenant += _plier(_nomme(f.prete), tete)
+            if f.prete_autres:
+                maintenant += _plier(_nombre(f.prete_autres, AUTRES), " " * len(tete))
         blocs.append(maintenant)
     else:
         blocs.append([trad("{maintenant} : rien en cours", maintenant=trad("Maintenant"))])
@@ -430,6 +477,7 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
     attention = _attention(trad("Attention"), "")
     fin += [l for e in f.bloques for l in _plier(trad("bloqué : {entree}", entree=_nomme(e)), attention)]
     fin += [l for a in f.alertes for l in _plier(_alerte(*a), attention)]
+    fin += [l for a, b in f.par_numero for l in _plier(_par_numero(a, b), attention)]
     if fin:
         blocs.append(fin)
     return "\n\n".join("\n".join(b) for b in blocs)
@@ -464,9 +512,13 @@ TITRES = (a_traduire("La suite de {nom} — {date}"), a_traduire("La suite d'{no
           a_traduire("La suite — {date}"))
 # Un compte d'avancement, `[1/4]` ou `[ 0/2 ]`, comme ceux des étapes.
 COMPTE = re.compile(r"\[\s*\d+\s*/\s*\d+\s*\]")
-# Les étapes numérotées sous « Ensuite » qu'un message nomme, au moins, pour
-# les recopier.
+# Les étapes numérotées sous « Ensuite » qu'un message nomme, au moins, sur
+# des lignes de rang numérotées, pour les recopier.
 NOMMEES = 3
+# Une ligne de rang numérotée, la forme des étapes sous « Ensuite » : `1. …`
+# ou `2) …` en tête de ligne, derrière une marque de liste ou de citation
+# (D-0266).
+RANG = re.compile(r"^[ \t>*+-]*\d+[.)]\s")
 
 
 @dataclass
@@ -521,13 +573,29 @@ def porte_la_sortie(message: str, charger) -> bool:
     return False
 
 
+def _rangs(message: str) -> str:
+    """Les lignes de rang numérotées du message, chacune suivie des lignes
+    en retrait qui la prolongent, là où la sortie plie un titre long."""
+    garde, dans = [], False
+    for ligne in message.splitlines():
+        if RANG.match(ligne):
+            dans = True
+        elif not (dans and ligne[:1].isspace() and ligne.strip()):
+            dans = False
+        if dans:
+            garde.append(ligne)
+    return "\n".join(garde)
+
+
 def recopie(message: str, charger) -> Recopie | None:
     """La feuille de route que le message donne sous une autre forme que sa
     sortie (B-0392), faute d'en porter la ligne de titre : une de ses lignes
-    porte un compte d'avancement avec un identifiant du backlog, ou il nomme
-    par leur identifiant au moins `NOMMEES` des étapes que la sortie numérote
-    sous « Ensuite ». `charger` rend la mémoire, lue seulement quand le
-    message cite assez d'identifiants du backlog. `None` sinon."""
+    porte un compte d'avancement avec un identifiant du backlog, ou ses
+    lignes de rang numérotées nomment par leur identifiant au moins
+    `NOMMEES` des étapes que la sortie numérote sous « Ensuite ». Un message
+    qui les nomme en prose, pour en discuter l'ordre, ne la recopie pas
+    (D-0266). `charger` rend la mémoire, lue seulement quand le message cite
+    assez d'identifiants du backlog sur ces lignes. `None` sinon."""
     if porte_le_titre(message):
         return None
 
@@ -537,7 +605,7 @@ def recopie(message: str, charger) -> Recopie | None:
     for ligne in message.splitlines():
         if COMPTE.search(ligne) and du_backlog(ligne):
             return Recopie(ligne=" ".join(ligne.split()))
-    cites = set(du_backlog(message))
+    cites = set(du_backlog(_rangs(message)))
     if len(cites) < NOMMEES:
         return None
     nommees = [e.jalon.entree.id for e in forme(calculer(charger())).etapes if e.jalon.entree.id in cites]

@@ -804,6 +804,15 @@ def priorite(e: Entree) -> str | None:
     return langue.valeur(v) if v else None
 
 
+def rang(e: Entree) -> int | None:
+    """Le rang d'un jalon (`rang : 1`, D-0270), que l'humain pose : entre
+    deux jalons qu'aucun `après` n'ordonne, le plus petit rang passe
+    d'abord, puis un jalon qui en a un avant celui qui n'en a pas, sans que
+    l'un bloque l'autre. `None` sans rang entier, ou hors d'un jalon."""
+    v = nettoyer(e.meta.get("rang", "")) if est_jalon(e) else ""
+    return int(v) if v.isdigit() else None
+
+
 def priorite_effective(e: Entree, entrees: dict[str, Entree]) -> str | None:
     """Celle d'une entrée, et celle de son besoin pour une tâche qui n'en a
     pas (ADR-0083)."""
@@ -998,6 +1007,8 @@ class Ordre:
     # Le prochain jalon n'a rien de prêt ni rien d'attendu de l'humain
     # (B-0425).
     jalon_sans_rien: bool = False
+    # Les jalons qui se suivent rangés par leur seul numéro (D-0270).
+    jalons_par_numero: list[tuple[str, str]] = field(default_factory=list)
 
 
 class Graphe:
@@ -1045,7 +1056,11 @@ class Graphe:
         return {d for d in vus if self.ouvert(d)}
 
     def _rang(self, i: str):
-        return self.entrees[i].statut != "en-cours", i
+        """À choix égal : l'en cours d'abord, puis le rang d'un jalon
+        (D-0270), puis l'identifiant."""
+        e = self.entrees[i]
+        r = rang(e)
+        return e.statut != "en-cours", r is None, r or 0, i
 
     def premier(self, est) -> list[str]:
         """Ceux de cette forme, ouverts, qu'aucun autre de la forme ne précède,
@@ -1070,6 +1085,15 @@ class Graphe:
             res.append(libres[0])
             reste.remove(libres[0])
         return res
+
+    def par_numero(self, est) -> list[tuple[str, str]]:
+        """Ceux de cette forme qui se suivent dans l'ordre d'exécution sans
+        qu'un `après`, l'en cours ni un rang les ordonne : leur ordre vient
+        de leur seul numéro, personne ne l'a choisi (D-0270)."""
+        ordre = self.dans_l_ordre(est)
+        return [(a, b) for a, b in zip(ordre, ordre[1:])
+                if a not in self.attendus(b) and b not in self.attendus(a)
+                and self._rang(a)[:3] == self._rang(b)[:3]]
 
     def ou_en_est(self, i: str) -> str:
         """Où en est une entrée qu'on attend, en mot interne : le statut d'une
@@ -1150,7 +1174,7 @@ def ordre_de(g: Graphe) -> Ordre:
     return Ordre([entrees[i] for i in prets], entrees[jalon] if jalon else None, restants, len(attendus_ouverts),
                  [entrees[i] for i in basses], lot, avancement, attente_entree, attente_demande,
                  [entrees[i] for i in sorted(a_decouper, key=cle)], [entrees[i] for i in a_fermer],
-                 _sans_rien(g, restants, taches, {*prets, *basses}))
+                 _sans_rien(g, restants, taches, {*prets, *basses}), g.par_numero(est_jalon))
 
 
 def _sans_rien(g: "Graphe", restants: list[str], taches: dict[str, list[Entree]], pretes: set[str]) -> bool:
@@ -1327,15 +1351,31 @@ def lignes_ordre(mem: "Memoire", plafond: int | None = 8, titre: int | None = No
                         id=o.lot.id, titre=t(o.lot), clos=len(o.avancement) - len(reste), total=len(o.avancement),
                         restants=", ".join(f"{i} ({trad(AVANCEMENT.get(a, a))})" for i, a in reste)
                         if reste else trad("rien, il se clôt")))
+    res += [trad("jalons rangés par leur numéro : {a} avant {b}, sans `après` ni rang entre eux — en demander "
+                 "l'ordre à l'humain, qui pose un rang", a=a, b=b) for a, b in o.jalons_par_numero]
     if o.jalon and o.jalon_sans_rien:
         # Avant une tâche prête hors du jalon, que l'agent prendrait sans
         # que l'humain sache le jalon arrêté (B-0425).
         res.append(trad("{id} : rien de prêt, rien d'attendu — découper ses besoins, ou demander ce qui manque",
                         id=o.jalon.id))
     besoins = {b.id: b for b in mem.entrees("B")}
-    res += [trad("tâche prête : {id} — {titre} (priorité haute)", id=e.id, titre=t(e))
-            if priorite_effective(e, besoins) == "haute"
-            else trad("tâche prête : {id} — {titre}", id=e.id, titre=t(e)) for e in o.prets[:plafond]]
+
+    def prete(e: Entree) -> str:
+        """La ligne d'une tâche prête, avec son besoin ouvert (B-0423) et sa
+        priorité haute."""
+        b = besoin_de(e)
+        b = b if b in besoins and besoins[b].statut not in BACKLOG_CLOS else None
+        haute = priorite_effective(e, besoins) == "haute"
+        if b and haute:
+            return trad("tâche prête : {id} — {titre} (besoin {besoin}, priorité haute)", id=e.id, titre=t(e),
+                        besoin=b)
+        if b:
+            return trad("tâche prête : {id} — {titre} (besoin {besoin})", id=e.id, titre=t(e), besoin=b)
+        if haute:
+            return trad("tâche prête : {id} — {titre} (priorité haute)", id=e.id, titre=t(e))
+        return trad("tâche prête : {id} — {titre}", id=e.id, titre=t(e))
+
+    res += [prete(e) for e in o.prets[:plafond]]
     if plafond is not None and len(o.prets) > plafond:
         res.append(trad("… et {n} autre(s) tâche(s) prête(s)", n=len(o.prets) - plafond))
     if o.basses:

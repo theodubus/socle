@@ -14,6 +14,41 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-f — A milestone carries a rank; two milestones ranked by their number are said
+
+Two milestones that no `after` ordered were ranked by their number,
+silently: the roadmap showed that order as decided, and it chose the
+next milestone. A milestone now carries a rank, `rank: 1`, that the
+human sets: between two milestones that no `after` orders, the smaller
+rank goes first, then a milestone that has one, without either blocking
+the other; the next milestone and the roadmap follow it. Two milestones
+that follow each other with no `after` or rank between them, the state
+and the roadmap say they are ranked by their number.
+
+To do: nothing; when the state says milestones are ranked by their
+number, the agent asks the human for their order.
+
+## 2026-12-07-e — The ready task says its need
+
+A ready task was shown by its title alone: what it served was not said.
+The state adds its open need to each “ready task” line (“(need B-NNNN)”,
+before a high priority). With no batch in progress, the roadmap shows it
+under “Now” like a task of a batch: a “need:” line then, indented,
+“ready:”, followed by the number of the need's other ready tasks.
+
+To do: nothing.
+
+## 2026-12-07-d — The end of turn lets milestones named in prose pass
+
+Without the roadmap's title line, the end of turn refused any last
+message that named three of its steps, including an answer that
+recommended an order of milestones. Only steps named on numbered rank
+lines (`1. …`, `2) …`), the form of the output, now count; a message
+that names them in prose passes. A `[1/4]` count next to an identifier
+is still refused.
+
+To do: nothing.
+
 ## 2026-12-07-c — The end of turn warns of a handoff made stale
 
 A commit pushed after a handoff, without rewriting it, made it stale

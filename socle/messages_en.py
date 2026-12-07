@@ -4046,6 +4046,10 @@ MESSAGES: dict[str, str] = {
         "open task that carries “Satisfied when”, a need's section",
     'tâche prête : {id} — {titre}':
         'ready task: {id} — {titre}',
+    'tâche prête : {id} — {titre} (besoin {besoin})':
+        'ready task: {id} — {titre} (need {besoin})',
+    'tâche prête : {id} — {titre} (besoin {besoin}, priorité haute)':
+        'ready task: {id} — {titre} (need {besoin}, high priority)',
     'tâche prête : {id} — {titre} (priorité haute)':
         'ready task: {id} — {titre} (high priority)',
     'tâche que deux lots attendent':
@@ -4907,4 +4911,12 @@ MESSAGES: dict[str, str] = {
     "`python3 .socle/socle start L-NNNN --usage <cinq heures>,<semaine>`":
         "batch: none in progress — form one: `python3 .socle/socle new batch \"Batch …\"`, then start it: "
         "`python3 .socle/socle start L-NNNN --usage <five hours>,<week>`",
+    "jalons rangés par leur numéro : {a} avant {b}, sans `après` ni rang entre eux — en demander l'ordre à "
+    "l'humain, qui pose un rang":
+        "milestones ranked by their number: {a} before {b}, with no `after` or rank between them — ask the human "
+        "for their order, who sets a rank",
+    "{a} et {b} sont rangés par leur numéro, sans `après` ni rang entre eux — leur ordre reste à choisir, par un "
+    "rang":
+        "{a} and {b} are ranked by their number, with no `after` or rank between them — their order is yet to be "
+        "chosen, by a rank",
 }

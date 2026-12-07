@@ -165,7 +165,8 @@ dans la conversation : demandez « la suite » à l'agent.
 
 Elle a une seule forme, en quatre parties. **Maintenant** : chaque lot en
 cours, marqué ▶, puis chaque besoin qu'il mène, avec ses premières tâches
-ouvertes ; sans lot en cours, la première tâche prête. **Ensuite** : les jalons ouverts, dans leur
+ouvertes ; sans lot en cours, la première tâche prête, sous son besoin, avec le nombre des autres prêtes
+de ce besoin. **Ensuite** : les jalons ouverts, dans leur
 ordre d'exécution, numérotés, chacun avec ses besoins clos sur leur
 total, entre des crochets de même largeur qui alignent les titres ; seul
 le premier, l'étape suivante, est déplié en ses besoins : les clos
@@ -211,7 +212,8 @@ le donnent, alignés, sur un téléphone comme ailleurs.
 L'agent vous la donne telle quelle, sans que vous ayez à la réclamer :
 la fin de tour refuse un message qui en recopie les étapes sous une
 autre forme, sans sa ligne de titre (un compte `[1/4]` à côté d'un
-identifiant, ou trois étapes nommées), et, après la clôture d'un lot par
+identifiant, ou trois étapes nommées sur des lignes numérotées ; nommées
+en prose, pour en discuter l'ordre, elles passent), et, après la clôture d'un lot par
 `socle close`, une fois, celui qui ne la donne pas.
 
 **Spécifications et cas d'essai.** Le projet déclare où vivent ses
@@ -228,7 +230,10 @@ de son besoin. Le dire à l'agent suffit, et il ne change pas une priorité
 que l'humain a donnée. Les tâches prêtes se rangent par priorité, et
 celles de priorité basse restent à part :
 l'agent ne les prend que s'ils sont commodes, et le dit en annonçant le
-lot.
+lot. Un jalon porte un rang, `rang : 1`, que vous posez : entre deux
+jalons qu'aucun `après` n'ordonne, le plus petit passe d'abord, sans
+bloquer l'autre. Deux jalons rangés par leur seul numéro, la feuille de
+route le dit, et l'agent vous en demande l'ordre.
 
 **Enchaîner.** Tant que rien ne revient à l'humain, l'agent enchaîne les
 tâches prêtes sans attendre de message. Avant de s'y lancer, il annonce le

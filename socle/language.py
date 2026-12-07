@@ -43,6 +43,8 @@ CHAMPS = {
     "sujet": {"fr": "sujet", "en": "about"},
     "apres": {"fr": "après", "en": "after"},
     "priorite": {"fr": "priorité", "en": "priority"},
+    # Le rang d'un jalon, que l'humain pose : il ordonne sans bloquer (D-0270).
+    "rang": {"fr": "rang", "en": "rank"},
     "besoin": {"fr": "besoin", "en": "need"},
     "ancien": {"fr": "ancien", "en": "former"},
     # Un besoin en réserve, d'aucun jalon ouvert (ADR-0118) : pourquoi il
