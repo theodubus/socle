@@ -15,6 +15,44 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-i — Sur la branche d'une autre session sans pull request ouverte, la reprise ouvre la sienne
+
+Quand la passation est portée par la branche d'une autre session, la
+garde acceptée disait de ne pas ouvrir de pull request avant la fusion
+de celle de l'autre branche, que « Pour toi » demandait à l'humain. Sans
+pull request ouverte sur cette branche, la session attendait une fusion
+impossible. Les étapes de la garde, et le skill `socle-handoff`, disent
+désormais les deux voies : l'autre branche a une pull request ouverte,
+la session attend sa fusion ; elle n'en a pas, la session ouvre la
+sienne, qui porte aussi les commits de l'autre branche, et lance
+`prune-branches` après sa fusion.
+
+À faire : rien.
+
+## 2026-12-07-h — Une consigne rangée au journal ne fait plus refuser sa copie
+
+`socle archive` range au journal une consigne levée avec son texte
+exact. Quand ce texte, de plus de 200 caractères, venait d'une entrée
+d'un autre fichier du journal, `docs.copie` refusait le rangement, sans
+issue : le journal est en ajout seul. Au journal, les lignes citées
+(`>`) d'une consigne rangée ne se jugent plus, comme dans le fichier
+des consignes ; le reste de la consigne et du journal se juge comme
+avant.
+
+À faire : rien ; une consigne levée laissée dans les consignes pour ce
+refus se range au prochain `socle archive`, à la clôture d'un lot.
+
+## 2026-12-07-g — `socle new journal` garde la marge d'une entrée remplie
+
+`socle new journal` posait l'entrée dans le fichier du mois tant que son
+squelette et 2 000 octets y tenaient : l'entrée remplie le dépassait, et
+le refus de budget venait au commit, sur une entrée déjà écrite. La marge
+est désormais de 8 000 octets, le budget d'une entrée du backlog : sous
+le budget de 80 000 octets que pose l'installeur, un fichier du journal
+passe au suivant à un dixième de sa fin.
+
+À faire : rien.
+
 ## 2026-12-07-f — Un jalon porte un rang ; deux jalons rangés par leur numéro se disent
 
 Deux jalons qu'aucun `après` n'ordonnait se rangeaient par leur numéro,

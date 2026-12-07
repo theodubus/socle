@@ -4545,20 +4545,24 @@ MESSAGES: dict[str, str] = {
         "first merge its pull request, CI green on its head, review of its last batch done, no request pending on "
         "its content; then `git fetch --prune {distant}` and run the guard again, which finds the handoff in "
         "{defaut}, and follow its steps. Otherwise, the next step.",
-    "Partir la branche de la session de {ref}, sans ouvrir de pull request avant la fusion de celle de {branche}, que "
-    "« Pour toi » demande à l'humain, avec son lien.":
-        "Start the session's branch from {ref}, without opening a pull request before the merge of the one of "
-        "{branche}, which `For you:` asks of the human, with its link.",
+    "Partir la branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en ouvrir aucune avant sa "
+    "fusion, que « Pour toi » demande à l'humain, avec son lien ; sinon, ouvrir celle de la session, qui porte aussi "
+    "les commits de {branche}.":
+        "Start the session's branch from {ref}. If {branche} has an open pull request, open none before its merge, "
+        "which `For you:` asks of the human, with its link; otherwise, open the session's own, which also carries "
+        "the commits of {branche}.",
     "{branche} est la branche d'une autre session, où celle-ci ne pousse pas : partir la branche de la session de "
-    "{ref}, sans ouvrir de pull request avant la fusion de celle de {branche}, que « Pour toi » demande à l'humain, "
-    "avec son lien.":
+    "{ref}. Si {branche} a une pull request ouverte, n'en ouvrir aucune avant sa fusion, que « Pour toi » demande à "
+    "l'humain, avec son lien ; sinon, ouvrir celle de la session, qui porte aussi les commits de {branche}.":
         "{branche} is another session's branch, where this one does not push: start the session's branch from "
-        "{ref}, without opening a pull request before the merge of the one of {branche}, which `For you:` asks of "
-        "the human, with its link.",
+        "{ref}. If {branche} has an open pull request, open none before its merge, which `For you:` asks of the "
+        "human, with its link; otherwise, open the session's own, which also carries the commits of {branche}.",
     "Premier commit : retirer {chemin}, puis le pousser aussitôt.":
         "First commit: remove {chemin}, then push it at once.",
-    "Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request de {branche}.":
-        "Then `python3 .socle/socle prune-branches`, after the merge of the pull request of {branche}.",
+    "Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request qui porte les commits de "
+    "{branche}.":
+        "Then `python3 .socle/socle prune-branches`, after the merge of the pull request that carries the commits "
+        "of {branche}.",
     "Puis `python3 .socle/socle prune-branches`.":
         "Then `python3 .socle/socle prune-branches`.",
     "Chaîne : {suite} si la session est réveillée par la tâche programmée, 0 si l'humain a demandé la reprise.":

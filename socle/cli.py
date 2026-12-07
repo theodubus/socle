@@ -16,6 +16,11 @@ from pathlib import Path
 from socle import VERSION, config, hooks, language as langue, messages, utils as outils
 from socle.messages import a_traduire, trad
 
+# La marge que `socle new journal` garde à l'entrée qu'il pose, pour qu'elle
+# tienne une fois remplie : le budget d'une entrée du backlog (T-0244). Plus
+# petite, le refus de budget tombait après coup, sur l'entrée écrite.
+MARGE_JOURNAL = 8000
+
 
 def _projet(args) -> config.Projet:
     """Le projet ; ses messages, dès lors, dans la langue de sa mémoire."""
@@ -283,7 +288,7 @@ def cmd_new(args) -> int:
         dossier = lieu(ch.journal)
         # Le squelette grandira : de la marge, pour que l'entrée remplie tienne.
         chemin = memoire.fichier_journal(dossier, jour[:7], projet.budget_octets(f"{ch.journal}/{jour[:7]}.md"),
-                                         len(bloc.encode("utf-8")) + 2000)
+                                         len(bloc.encode("utf-8")) + MARGE_JOURNAL)
         if not chemin.is_file():
             chemin.parent.mkdir(parents=True, exist_ok=True)
             chemin.write_text(f"{langue.entete_fichier('journal', zone, lg)}\n"

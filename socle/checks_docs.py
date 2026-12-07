@@ -251,16 +251,21 @@ def copie(ctx, r):
     lignes citées (`>`) : il recopie mot pour mot la parole de l'humain
     consignée à sa source, au journal ou dans une demande, et ni l'un ni
     l'autre ne change plus ; le reste d'une consigne, son contexte, se juge
-    comme tout fichier (ADR-0112)."""
+    comme tout fichier (ADR-0112). De même au journal, les lignes citées
+    d'une consigne levée que `socle archive` y a rangée : sa source, souvent
+    au journal, ne la refuse plus sans issue (T-0251, ADR-0133)."""
     minimum = ctx.projet.gf("nocopy", "min_chars", defaut=200)
     ch = ctx.projet.chemins
     exclus = ctx.projet.exclusions_docs() + list(ctx.projet.gf("nocopy", "exclude", defaut=[])) + [
         f"{ch.demandes}/**", f"{ch.dans_prive(ch.demandes)}/**"]
     consignes = {ch.consignes, ch.dans_prive(ch.consignes)}
+    journaux = (f"{ch.journal}/", f"{ch.dans_prive(ch.journal)}/")
     vus: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for chemin, texte in ctx.textes(["**/*.md"], exclus).items():
         if chemin in consignes:
             texte = "\n".join("" if l.lstrip().startswith(">") else l for l in texte.splitlines())
+        elif chemin.startswith(journaux):
+            texte = sans_citations_des_consignes_rangees(chemin, texte)
         for debut, p in paragraphes(texte):
             if len(p) >= minimum:
                 vus[re.sub(r"\s+", " ", p)].append((chemin, debut))
@@ -272,6 +277,21 @@ def copie(ctx, r):
             r.erreur("docs.copie", trad("paragraphe identique aussi présent en {autres} : garder une source, "
                                         "renvoyer vers elle", autres=autres), premier[0], premier[1],
                      "copie en " + ", ".join(sorted(fichiers - {premier[0]})) + " : " + debut_de(p))
+
+
+def sans_citations_des_consignes_rangees(chemin: str, texte: str) -> str:
+    """Le texte d'un fichier du journal, les lignes citées (`>`) de chaque
+    consigne rangée sous une de ses entrées vidées, leurs numéros de ligne
+    gardés ; le reste, la consigne hors de ses citations comprise, tel quel
+    (T-0251, ADR-0133)."""
+    lignes = texte.splitlines()
+    for e in memoire.analyser(chemin, texte).entrees:
+        if e.type != "C" or not e.archivee:
+            continue
+        for i in range(e.ligne - 1, min(e.ligne - 1 + len(e.texte.splitlines()), len(lignes))):
+            if lignes[i].lstrip().startswith(">"):
+                lignes[i] = ""
+    return "\n".join(lignes)
 
 
 def debut_de(paragraphe: str, mots: int = 8, borne: int = 80) -> str:

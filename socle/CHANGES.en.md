@@ -14,6 +14,42 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-i — On another session's branch with no open pull request, the resumption opens its own
+
+When the handoff is carried by another session's branch, the accepted
+guard said to open no pull request before the merge of the other
+branch's, which “For you” asked of the human. With no open pull request
+on that branch, the session waited for an impossible merge. The guard's
+steps, and the `socle-handoff` skill, now say both paths: the other
+branch has an open pull request, the session waits for its merge; it has
+none, the session opens its own, which also carries the other branch's
+commits, and runs `prune-branches` after its merge.
+
+To do: nothing.
+
+## 2026-12-07-h — A directive filed in the journal no longer gets its copy refused
+
+`socle archive` files a lifted directive in the journal with its exact
+text. When that text, over 200 characters, came from an entry of
+another journal file, `docs.copie` refused the filing, with no way out:
+the journal is append-only. In the journal, the quoted lines (`>`) of a
+filed directive are no longer judged, as in the directives file; the
+rest of the directive and of the journal is judged as before.
+
+To do: nothing; a lifted directive left in the directives for this
+refusal is filed by the next `socle archive`, at a batch's closure.
+
+## 2026-12-07-g — `socle new journal` keeps the margin of a filled entry
+
+`socle new journal` placed the entry in the month's file as long as its
+skeleton and 2,000 bytes fit there: the filled entry went past it, and
+the budget refusal came at the commit, on an entry already written. The
+margin is now 8,000 bytes, the budget of a backlog entry: under the
+80,000-byte budget the installer sets, a journal file moves on to the
+next one a tenth from its end.
+
+To do: nothing.
+
 ## 2026-12-07-f — A milestone carries a rank; two milestones ranked by their number are said
 
 Two milestones that no `after` ordered were ranked by their number,

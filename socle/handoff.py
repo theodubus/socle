@@ -871,8 +871,10 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     passation, la branche par défaut ou une tête détachée peuvent se placer
     sur la référence, et la pull request ouverte devient celle de la
     session ; une autre branche est celle de la session, qui ne pousse pas
-    sur la branche d'une autre (ADR-0129). `fusion` : la politique permet à
-    l'agent de fusionner sa pull request (ADR-0103)."""
+    sur la branche d'une autre (ADR-0129) : elle attend la fusion de la pull
+    request de l'autre, ou, sans pull request ouverte sur elle, ouvre la
+    sienne, qui en porte les commits (T-0271). `fusion` : la politique permet
+    à l'agent de fusionner sa pull request (ADR-0103)."""
     racine = projet.racine
     defaut = outils.branche_par_defaut(racine)
     ref = f"{DISTANT}/{p.branche}"
@@ -905,17 +907,20 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
                             "fetch --prune {distant}` et relancer la garde, qui trouve la passation dans {defaut}, et "
                             "suivre ses étapes. Sinon, l'étape suivante.", branche=p.branche, distant=DISTANT,
                             defaut=defaut or trad("la branche par défaut")))
-            res.append(trad("Partir la branche de la session de {ref}, sans ouvrir de pull request avant la fusion de "
-                            "celle de {branche}, que « Pour toi » demande à l'humain, avec son lien.", ref=ref,
+            res.append(trad("Partir la branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en "
+                            "ouvrir aucune avant sa fusion, que « Pour toi » demande à l'humain, avec son lien ; "
+                            "sinon, ouvrir celle de la session, qui porte aussi les commits de {branche}.", ref=ref,
                             branche=p.branche))
         else:
             res.append(trad("{branche} est la branche d'une autre session, où celle-ci ne pousse pas : partir la "
-                            "branche de la session de {ref}, sans ouvrir de pull request avant la fusion de celle de "
-                            "{branche}, que « Pour toi » demande à l'humain, avec son lien.", ref=ref,
+                            "branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en ouvrir "
+                            "aucune avant sa fusion, que « Pour toi » demande à l'humain, avec son lien ; sinon, "
+                            "ouvrir celle de la session, qui porte aussi les commits de {branche}.", ref=ref,
                             branche=p.branche))
     res.append(trad("Premier commit : retirer {chemin}, puis le pousser aussitôt.", chemin=projet.chemins.passation))
-    res.append(trad("Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request de {branche}.",
-                    branche=p.branche) if autre else trad("Puis `python3 .socle/socle prune-branches`."))
+    res.append(trad("Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request qui porte les "
+                    "commits de {branche}.", branche=p.branche) if autre
+               else trad("Puis `python3 .socle/socle prune-branches`."))
     res.append(trad("Chaîne : {suite} si la session est réveillée par la tâche programmée, 0 si l'humain a demandé "
                     "la reprise.", suite=p.chaine + 1))
     reveils = reveils_de_reprise(p, maintenant)

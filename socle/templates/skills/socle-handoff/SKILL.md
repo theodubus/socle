@@ -162,6 +162,9 @@ passation au premier commit, poussé aussitôt ; elle n'ouvre aucune pull
 request, et ne lance `prune-branches`, qu'après la fusion de l'autre :
 « Pour toi » demande à l'humain de la fusionner, avec son lien. La fusion
 par `gh api` reste refusée sur une tête que ce clone n'a pas poussée.
+Sans pull request ouverte sur l'autre branche, rien n'attend de fusion :
+la session ouvre la sienne, qui porte aussi les commits de l'autre
+branche, et lance `prune-branches` après sa fusion.
 
 ## Voir et arrêter
 

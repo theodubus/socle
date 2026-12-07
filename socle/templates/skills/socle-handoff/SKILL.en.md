@@ -157,7 +157,10 @@ that branch, starts its own from it, and removes the handoff there in its
 first commit, pushed at once; it opens no pull request, and runs no
 `prune-branches`, until the other is merged: "For you" asks the human to
 merge it, with its link. Merging through `gh api` remains refused on a
-head this clone did not push.
+head this clone did not push. With no open pull request on the other
+branch, no merge is awaited: the session opens its own, which also
+carries the other branch's commits, and runs `prune-branches` after its
+merge.
 
 ## Seeing and stopping
 
