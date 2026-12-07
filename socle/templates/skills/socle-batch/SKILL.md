@@ -110,19 +110,27 @@ part qu'après la correction de ses bloquants.
 
 - **La session est l'unité de budget.** À la fin d'un lot, elle enchaîne
   le suivant si son coût estimé tient dans ce qui reste de la fenêtre de
-  cinq heures et de la semaine, la marge du rangement comprise, et si sa
-  conversation reste sous 150 000 jetons de contexte, deux lots au plus
-  sans message de l'humain ; sinon, elle change de session.
+  cinq heures et de la semaine, la marge du rangement comprise, et si
+  changer de session ne paie pas encore : (C − B) × N reste sous
+  5 millions de jetons, deux lots au plus sans message de l'humain ;
+  sinon, elle change de session. C, le contexte : sous Claude Code, la
+  somme des jetons d'entrée, lus et écrits en cache, du dernier appel du
+  modèle dans la transcription de la session, hors des sous-agents ;
+  `get_session` retarde. B, le contexte où la session a commencé son
+  premier lot, lu de même. N, le nombre d'appels du modèle que le lot
+  suivant demandera à la conversation, estimé sur les clôtures passées,
+  sinon 40 par tâche de l'agent, 10 par sous-agent, 40 pour la revue et
+  la livraison.
 - Les coûts se mesurent : l'utilisation de chaque fenêtre, avant chaque
   lancement et à chaque compte rendu (skill `socle-resume`). La clôture note au journal le coût de chaque
-  sous-agent, du relecteur, de chaque demande et du rangement : celui
-  d'un lot s'estime sur ces mesures.
+  sous-agent, du relecteur, de chaque demande et du rangement, et les
+  appels de la conversation : celui d'un lot s'estime sur ces mesures.
 - Un sous-agent se lance si ce qui reste de chaque fenêtre couvre son coût mesuré et celui
   du rangement ; sans mesure, aucun au-delà de 85 % de la semaine ou de
   60 % de la fenêtre de cinq heures. Le rangement commence au plus tard à
   dix points d'une limite : finir le pas en cours, puis changer de session.
 - L'agent ne compacte pas lui-même : si l'humain garde la session
-  au-delà de ce seuil, il écrit la mémoire (chantier actif, journal), puis
+  quand changer paie, il écrit la mémoire (chantier actif, journal), puis
   lui demande `/compact`.
 - Une limite proche change l'ordre des tâches, jamais la profondeur du
   travail (une tâche qui demande plus de réflexion se commence quand même)

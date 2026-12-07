@@ -309,9 +309,13 @@ l'humain.
 
 **L'enchaînement des sessions.** La session est l'unité de budget : à la
 fin d'un lot, l'agent enchaîne le suivant si son coût estimé tient dans
-ce qui reste de la fenêtre de cinq heures et de la semaine, et si la
-conversation reste sous 150 000 jetons de contexte, au-delà desquels
-mener un lot coûte plus que changer de session ; deux lots au plus sans message de
+ce qui reste de la fenêtre de cinq heures et de la semaine, et si
+changer de session ne paie pas encore : une session neuve relit moins de
+contexte à chaque appel, mais sa reprise et la passation coûtent environ
+5 millions de jetons relus. L'agent compare, sur la taille estimée du
+lot suivant, ce que le contexte de sa conversation, lu dans la
+transcription de la session, lui ferait relire de plus (le skill
+`socle-batch`, « La consommation ») ; deux lots au plus sans message de
 votre part. Sinon, comme près d'une limite d'usage ou avant une longue
 attente, il range, puis passe la main à une session neuve, selon l'un de
 deux modes. Par

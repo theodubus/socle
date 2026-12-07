@@ -1,0 +1,71 @@
+# Resumption steps
+
+<!-- The text of each step that the handoff guard prints, numbered,
+under “Resumption steps:” (`socle handoff check`). One section per
+step: its key as the title, which the engine chooses for the case; its
+text below, its lines joined by a space; its parameters in braces,
+which the engine fills. The text changes here without touching the
+engine; the key and the parameters, with it. -->
+
+## retard
+
+Once moved, before any other work: the instructions, skills and hooks
+loaded at startup are the old ones, and change in {liste}; read what
+changes (`git diff {tete} {place} -- {chemins}`), and follow it.
+
+## branche-par-defaut
+
+The handoff is in {defaut}: the session's branch starts again from it.
+
+## sa-pull-request
+
+The open pull request of {branche} becomes the session's own, which
+works on it.
+
+## autre-branche-fusion
+
+{branche} is another session's branch, where this one does not push: if
+the session's GitHub tool can, first merge its pull request, CI green on
+its head, review of its last batch done, no request pending on its
+content; then `git fetch --prune {distant}` and run the guard again,
+which finds the handoff in {defaut}, and follow its steps. Otherwise,
+the next step.
+
+## partir-de-la-reference
+
+Start the session's branch from {ref}. If {branche} has an open pull
+request, open none before its merge, which `For you:` asks of the human,
+with its link; otherwise, open the session's own, which also carries the
+commits of {branche}.
+
+## autre-branche
+
+{branche} is another session's branch, where this one does not push:
+start the session's branch from {ref}. If {branche} has an open pull
+request, open none before its merge, which `For you:` asks of the human,
+with its link; otherwise, open the session's own, which also carries the
+commits of {branche}.
+
+## premier-commit
+
+First commit: remove {chemin}, then push it at once.
+
+## prune-apres-fusion
+
+Then `python3 .socle/socle prune-branches`, after the merge of the pull
+request that carries the commits of {branche}.
+
+## prune
+
+Then `python3 .socle/socle prune-branches`.
+
+## chaine
+
+Chain: {suite} if the session is woken by the scheduled task, 0 if the
+human asked for the resumption.
+
+## reveils
+
+Resumption wake-ups (skill `socle-resume`), without reading the
+session's events again: {reveils}, each five minutes after the reset
+that the handoff carries.

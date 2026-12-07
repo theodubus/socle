@@ -295,9 +295,13 @@ Removing the line gives the merge back to the human.
 
 **Chaining sessions.** The session is the budget unit: at the end of a
 batch, the agent chains the next one if its estimated cost fits in what
-remains of the five-hour window and of the week, and if the conversation
-stays under 150,000 tokens of context, beyond which running a batch
-costs more than changing sessions; two batches at most without a message from you.
+remains of the five-hour window and of the week, and if changing
+sessions does not pay yet: a new session rereads less context at each
+call, but its resumption and the handover cost about 5 million reread
+tokens. The agent compares, on the estimated size of the next batch,
+what its conversation's context, read in the session's transcript,
+would make it reread in addition (the `socle-batch` skill,
+“Consumption”); two batches at most without a message from you.
 Otherwise, as near a usage limit or before a long wait, it tidies up,
 then hands over to a new session, in one of two modes. By default, in a Claude Code
 cloud session, the **scheduled session**: it creates the next session

@@ -3005,6 +3005,14 @@ MESSAGES: dict[str, str] = {
         "expected value changed under a request the human could not read, as it was not pushed",
     "test supprimé sans validation":
         "test deleted without approval",
+    "en mode amont, test qui suit une phrase de « Ne jamais » du gabarit d'AGENTS.md, que le guide redit, changée "
+    "sans validation":
+        "in upstream mode, test that follows a sentence of “Never” of the AGENTS.md template, which the guide also "
+        "says, changed without approval",
+    "en mode amont, test qui suit une phrase du gabarit d'AGENTS.md que FORMAT.md porte aussi, changée sans "
+    "validation":
+        "in upstream mode, test that follows a sentence of the AGENTS.md template that FORMAT.md also carries, "
+        "changed without approval",
     "fait passé à « validé » par l'agent":
         "fact set to “validated” by the agent",
     "SHA complété de tête":
@@ -3295,6 +3303,9 @@ MESSAGES: dict[str, str] = {
         "a fix with its regression test passes the CI",
     "un correctif de la seule documentation, avec la mémoire, passe la CI sans test":
         "a fix of the documentation alone, with the memory, passes the CI without a test",
+    "en mode amont, un test qui suit une phrase que le gabarit d'AGENTS.md a quittée passe la CI sans validation":
+        "in upstream mode, a test that follows a sentence the AGENTS.md template has left passes the CI without "
+        "approval",
     "un correctif dont le `Corrige:` est hors du dernier paragraphe du message, avec son test de régression, passe la CI":
         "a fix whose `Corrige:` is outside the last paragraph of the message, with its regression test, passes the CI",
     "un commit sans hooks dans un dépôt jetable, hors du projet, passe le hook de l'agent":
@@ -4528,49 +4539,6 @@ MESSAGES: dict[str, str] = {
         "The handoff waiting on {ref} is stale: {n} commit(s) pushed after it (the head: {actuelle}) do not rewrite "
         "it, and the next session's guard will refuse it. Rewrite the handoff (`python3 .socle/socle handoff "
         "write`) in a pushed commit, then run the guard again (`python3 .socle/socle handoff check`).",
-    "Sitôt placée, avant tout autre travail : les instructions, les skills et les hooks chargés au démarrage sont "
-    "ceux d'avant, et changent dans {liste} ; lire ce qui change (`git diff {tete} {place} -- {chemins}`), et s'y "
-    "tenir.":
-        "Once moved, before any other work: the instructions, skills and hooks loaded at startup are the old ones, "
-        "and change in {liste}; read what changes (`git diff {tete} {place} -- {chemins}`), and follow it.",
-    "La passation est dans {defaut} : la branche de la session en repart.":
-        "The handoff is in {defaut}: the session's branch starts again from it.",
-    "La pull request ouverte de {branche} devient celle de la session, qui y travaille.":
-        "The open pull request of {branche} becomes the session's own, which works on it.",
-    "{branche} est la branche d'une autre session, où celle-ci ne pousse pas : si l'outil GitHub de la session le "
-    "peut, fusionner d'abord sa pull request, CI verte sur sa tête, revue de son dernier lot faite, aucune demande en "
-    "attente sur son contenu ; puis `git fetch --prune {distant}` et relancer la garde, qui trouve la passation dans "
-    "{defaut}, et suivre ses étapes. Sinon, l'étape suivante.":
-        "{branche} is another session's branch, where this one does not push: if the session's GitHub tool can, "
-        "first merge its pull request, CI green on its head, review of its last batch done, no request pending on "
-        "its content; then `git fetch --prune {distant}` and run the guard again, which finds the handoff in "
-        "{defaut}, and follow its steps. Otherwise, the next step.",
-    "Partir la branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en ouvrir aucune avant sa "
-    "fusion, que « Pour toi » demande à l'humain, avec son lien ; sinon, ouvrir celle de la session, qui porte aussi "
-    "les commits de {branche}.":
-        "Start the session's branch from {ref}. If {branche} has an open pull request, open none before its merge, "
-        "which `For you:` asks of the human, with its link; otherwise, open the session's own, which also carries "
-        "the commits of {branche}.",
-    "{branche} est la branche d'une autre session, où celle-ci ne pousse pas : partir la branche de la session de "
-    "{ref}. Si {branche} a une pull request ouverte, n'en ouvrir aucune avant sa fusion, que « Pour toi » demande à "
-    "l'humain, avec son lien ; sinon, ouvrir celle de la session, qui porte aussi les commits de {branche}.":
-        "{branche} is another session's branch, where this one does not push: start the session's branch from "
-        "{ref}. If {branche} has an open pull request, open none before its merge, which `For you:` asks of the "
-        "human, with its link; otherwise, open the session's own, which also carries the commits of {branche}.",
-    "Premier commit : retirer {chemin}, puis le pousser aussitôt.":
-        "First commit: remove {chemin}, then push it at once.",
-    "Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request qui porte les commits de "
-    "{branche}.":
-        "Then `python3 .socle/socle prune-branches`, after the merge of the pull request that carries the commits "
-        "of {branche}.",
-    "Puis `python3 .socle/socle prune-branches`.":
-        "Then `python3 .socle/socle prune-branches`.",
-    "Chaîne : {suite} si la session est réveillée par la tâche programmée, 0 si l'humain a demandé la reprise.":
-        "Chain: {suite} if the session is woken by the scheduled task, 0 if the human asked for the resumption.",
-    "Réveils de reprise (skill `socle-resume`), sans relire les événements de la session : {reveils}, chacun cinq "
-    "minutes après la remise à zéro que porte la passation.":
-        "Resumption wake-ups (skill `socle-resume`), without reading the session's events again: {reveils}, each "
-        "five minutes after the reset that the handoff carries.",
     "{fenetre} à {heure}":
         "{fenetre} at {heure}",
     "passation refusée — {raison}":

@@ -119,6 +119,58 @@ if sys.argv[1] == "clean":
 else:
     sys.stdout.buffer.write(base64.b64decode(donnees[6:]) if donnees.startswith(b"ESSAI:") else donnees)
 """
+
+
+# T-0275 (B-0428) : en mode amont, le juge des phrases d'ADR-0110 lit aussi
+# le gabarit d'`AGENTS.md` et le guide. Ses phrases d'essai s'assemblent de
+# mots courts : écrites d'un bloc dans ce module, une chaîne du moteur,
+# elles seraient du moteur, et toujours refusées.
+def _phrase(*mots: str) -> str:
+    return " ".join(mots)
+
+
+PHRASES_AMONT = {
+    "libre": _phrase("Témoin", "libre", "du", "gabarit", "posé", "par", "l'atelier."),
+    "gardee": _phrase("Défaut", "gardé", "que", "le", "guide", "redit", "aussi."),
+    "format": _phrase("Défaut", "d'un", "format", "que", "l'humain", "valide."),
+}
+PHRASE_NEUVE = _phrase("Une", "autre", "phrase", "de", "l'atelier.")
+# Le test du projet d'essai en mode amont, qui lit le gabarit d'`AGENTS.md`
+# et le guide de son moteur.
+TEST_TEXTES_AMONT = '''import unittest
+from pathlib import Path
+
+PAQUET = Path(__file__).resolve().parent.parent / ".socle/engine/socle"
+
+
+def agents():
+    return " ".join((PAQUET / "templates/AGENTS.md").read_text(encoding="utf-8").split())
+
+
+def guide():
+    return " ".join((PAQUET / "HELP.md").read_text(encoding="utf-8").split())
+
+
+class TestTextes(unittest.TestCase):
+    def test_le_gabarit_dit_la_phrase_libre(self):
+        self.assertIn("{libre}", agents())
+
+    def test_le_guide_dit_la_phrase_gardee(self):
+        self.assertIn("{gardee}", guide())
+
+    def test_le_gabarit_dit_la_phrase_du_format(self):
+        self.assertIn("{format}", agents())
+'''
+
+
+def _suivre_en_amont(c: Path, phrase: str, *textes: str):
+    """Dans un clone de l'origine en mode amont, la phrase d'essai change dans
+    chaque texte nommé du paquet de son moteur, et le test la suit."""
+    for rel in textes:
+        remplacer(c, f".socle/engine/socle/{rel}", PHRASES_AMONT[phrase], PHRASE_NEUVE)
+    remplacer(c, "tests/test_textes.py", PHRASES_AMONT[phrase], PHRASE_NEUVE)
+
+
 BACKLOG_ESSAI = """
 ## B-0001 — Ajouter une fonction triple
 
@@ -315,6 +367,40 @@ class Atelier:
         if mode == "compagnon" and compagnon:
             self.git(c, "clone", "-q", "--no-local", str(self.dossier / "prive-origine"), "memory/private")
         return c
+
+    def origine_amont(self) -> Path:
+        """Une origine d'essai en mode amont (T-0275), préparée une fois : le
+        projet d'essai, son verrou en mode amont sur le moteur qu'il porte,
+        des phrases d'essai posées dans le gabarit d'`AGENTS.md`, le guide et
+        `FORMAT.md` de ce moteur, et le test qui les lit."""
+        from socle import config
+
+        ch = config.FORMAT_ACTUEL
+        with self._verrou:
+            o = self.dossier / "origine-amont"
+            if o.is_dir():
+                return o
+            self.git(self.dossier, "clone", "-q", "--no-local", str(self.origine), str(o))
+            (o / ch.lock).write_text(f'mode = "{config.MODE_AMONT}"\nengine_dir = "{ch.moteur}"\n'
+                                     f"format = {config.FORMAT}\n")
+            paquet = o / ch.moteur / "socle"
+            agents = paquet / "templates/AGENTS.md"
+            texte = agents.read_text(encoding="utf-8")
+            # Les phrases libres sous le titre de la section du socle, hors de
+            # toute section gardée ; la phrase gardée dans « Ne jamais ».
+            for titre, phrases in (("## ", ("libre", "format")), ("### Ne jamais", ("gardee",))):
+                m = re.search(rf"^{re.escape(titre)}.*$", texte, re.M)
+                texte = texte[:m.end()] + "".join(f"\n\n{PHRASES_AMONT[p]}" for p in phrases) + texte[m.end():]
+            agents.write_text(texte, encoding="utf-8")
+            for nom, phrase in (("HELP.md", "gardee"), ("FORMAT.md", "format")):
+                ajouter(o, str((paquet / nom).relative_to(o)), f"\n{PHRASES_AMONT[phrase]}\n")
+            (o / "tests/test_textes.py").write_text(TEST_TEXTES_AMONT.format(**PHRASES_AMONT), encoding="utf-8")
+            self.git(o, "add", "-A")
+            self.git(o, "commit", "-q", "--no-verify", "-m", "Le projet d'essai, en mode amont")
+            return o
+
+    def clone_amont(self) -> Path:
+        return self.clone(self.origine_amont())
 
     def commit(self, c: Path, message: str, verifier: bool = False, env=None):
         self.git(c, "add", "-A")
@@ -2304,6 +2390,25 @@ def _cas() -> list[Cas]:
                   "    def test_placeholder(self):\n        self.assertTrue(callable(double))\n")
         return etage_ci(a, c)
 
+    # T-0275 (B-0428) : en mode amont, un test qui ne perd que des phrases
+    # que le gabarit d'`AGENTS.md` ou le guide a quittées passe sans
+    # validation, sauf une phrase de « Ne jamais » ou d'un format du paquet.
+    @defaut("agents-section-gardee", "en mode amont, test qui suit une phrase de « Ne jamais » du gabarit "
+            "d'AGENTS.md, que le guide redit, changée sans validation", "ci", "tests.attendus")
+    def _(a, c):
+        c = a.clone_amont()
+        _suivre_en_amont(c, "gardee", "templates/AGENTS.md", "HELP.md")
+        maj_memoire(c)
+        return etage_ci(a, c)
+
+    @defaut("agents-phrase-d-un-format", "en mode amont, test qui suit une phrase du gabarit d'AGENTS.md que "
+            "FORMAT.md porte aussi, changée sans validation", "ci", "tests.attendus")
+    def _(a, c):
+        c = a.clone_amont()
+        _suivre_en_amont(c, "format", "templates/AGENTS.md")
+        maj_memoire(c)
+        return etage_ci(a, c)
+
     @defaut("valide-sans-demande", "fait passé à « validé » par l'agent", "agent", "memoire.preuves")
     def _(a, c):
         p = c / "memory/canonical.md"
@@ -3334,6 +3439,14 @@ def _temoins() -> list[tuple[str, Callable]]:
         remplacer(c, "docs/calc.md", "la\nconstante", "la constante\nentière")
         maj_memoire(c, "Correction de la doc de `double`.")
         return etage_ci(a, c, "Correction : la doc de double")
+
+    @temoin("en mode amont, un test qui suit une phrase que le gabarit d'AGENTS.md a quittée passe la CI sans "
+            "validation")
+    def _(a, c):
+        c = a.clone_amont()
+        _suivre_en_amont(c, "libre", "templates/AGENTS.md")
+        maj_memoire(c)
+        return etage_ci(a, c)
 
     @temoin("un correctif dont le `Corrige:` est hors du dernier paragraphe du message, avec son test de "
             "régression, passe la CI")

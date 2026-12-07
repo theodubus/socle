@@ -112,20 +112,27 @@ agent. A batch leaves only once its blocking findings are fixed.
 - **The session is the budget unit.** At the end of a batch, it chains
   the next one if its estimated cost fits in what remains of the
   five-hour window and of the week, the tidying-up margin included, and
-  if its conversation stays under 150,000 tokens of context, two batches
-  at most without a message from the human; otherwise, it changes
-  sessions.
+  if changing sessions does not pay yet: (C − B) × N stays under
+  5 million tokens, two batches at most without a message from the
+  human; otherwise, it changes sessions. C, the context: under Claude
+  Code, the sum of the input tokens, read from and written to the cache,
+  of the model's last call in the session's transcript, not the
+  subagents'; `get_session` lags. B, the context
+  at which the session started its first batch, read the same way. N,
+  the number of model calls the next batch will ask of the conversation,
+  estimated on past closures, otherwise 40 per task of the agent, 10
+  per subagent, 40 for the review and the delivery.
 - Costs are measured: the use of each window, before each launch and at
   each report (skill `socle-resume`). The closure notes in the journal the cost of each
-  subagent, of the reviewer, of each request and of the tidying up: a
-  batch's cost is estimated on these measures.
+  subagent, of the reviewer, of each request and of the tidying up, and
+  the conversation's calls: a batch's cost is estimated on these measures.
 - A subagent is launched if
   what remains of each window covers its measured cost and that of the
   tidying up; without a measure, none beyond 85% of the week or 60% of
   the five-hour window. The tidying up starts at the latest ten points
   from a limit: finish the step in progress, then change sessions.
 - The agent does not compact by itself: if the human keeps the session
-  beyond that threshold, it writes the memory (active work, journal),
+  when changing pays, it writes the memory (active work, journal),
   then asks them for `/compact`.
 - A nearby limit changes the order of tasks, never the depth of the work
   (a task that needs more thought is started anyway) nor the model: the one the quality of the work calls for, never a

@@ -523,21 +523,58 @@ def sans_documentation(corps: str) -> str:
     return _DOCUMENTATION.sub("", corps, count=1)
 
 
+# Les textes de l'agent du produit, dans le paquet du moteur : les gabarits
+# des skills (ADR-0110), le gabarit d'`AGENTS.md` et le guide (T-0275).
+TEXTES_DE_L_AGENT = ("templates/skills/*/SKILL*.md", "templates/AGENTS*.md", "HELP*.md")
+GABARIT_D_AGENTS = "templates/AGENTS*.md"
+# Les sections du gabarit d'`AGENTS.md` qui disent les règles qu'aucun
+# script n'applique : leurs phrases restent sous validation (B-0428).
+_SECTION_GARDEE = re.compile(r"(?:Politique d'autonomie|Ne jamais|Autonomy policy|Never)\b")
+_TITRE = re.compile(r"^(#{1,6})[ \t]+(.*)$", re.M)
+# Ce qui remplace une section gardée ôtée d'un texte : aucune phrase ne
+# l'enjambe.
+_COUPURE = "\n\x00\n"
+
+
+def sections_gardees(texte: str) -> tuple[list[str], str]:
+    """Les sections « Politique d'autonomie » et « Ne jamais » d'un gabarit
+    d'`AGENTS.md` (« Autonomy policy », « Never »), titre compris, chacune
+    jusqu'au titre suivant de même niveau ou plus haut ; et le texte sans
+    elles, chaque section ôtée remplacée par une coupure qu'aucune phrase
+    n'enjambe."""
+    titres = list(_TITRE.finditer(texte))
+    gardees, reste, debut = [], [], 0
+    for i, t in enumerate(titres):
+        if t.start() < debut or not _SECTION_GARDEE.match(t.group(2)):
+            continue
+        fin = next((u.start() for u in titres[i + 1:] if len(u.group(1)) <= len(t.group(1))), len(texte))
+        gardees.append(texte[t.start():fin])
+        reste.append(texte[debut:t.start()])
+        debut = fin
+    reste.append(texte[debut:])
+    return gardees, _COUPURE.join(reste)
+
+
 def juge_des_skills(ctx):
-    """En mode amont, le juge des phrases qu'un test perd (ADR-0110) : il
-    rend le gabarit de skill du produit qu'elles suivent, sinon `None`. Les
-    phrases le suivent quand chacune était, à la base, dans le texte d'un
-    gabarit de skill que la plage change, qu'aucune n'était dans un module
-    Python du moteur (une phrase qu'il imprime est un comportement), et que
-    l'une au moins n'est plus dans aucun gabarit de skill. Hors du mode
-    amont, ou sans gabarit de skill changé, il rend toujours `None`."""
+    """En mode amont, le juge des phrases qu'un test perd (ADR-0110,
+    T-0275) : il rend le texte de l'agent du produit qu'elles suivent, sinon
+    `None`. Les textes de l'agent sont les gabarits de skills, le gabarit
+    d'`AGENTS.md` et le guide (`HELP.md`). Les phrases le suivent quand
+    chacune était, à la base, dans un texte de l'agent que la plage change,
+    que l'une au moins n'est plus dans aucun texte de l'agent, et qu'aucune
+    n'était, à la base, dans un module Python du moteur (une phrase qu'il
+    imprime est un comportement), dans un autre fichier du paquet (un
+    format que l'humain a validé : `FORMAT.md`, les gabarits des demandes,
+    les notes de version), ni dans les sections « Politique d'autonomie »
+    et « Ne jamais » du gabarit d'`AGENTS.md`. Hors du mode amont, ou sans
+    texte de l'agent changé, il rend toujours `None`."""
     def rien(perdues):
         return None
 
     if ctx.projet.mode != config.MODE_AMONT:
         return rien
     paquet = ctx.projet.dossier_moteur.rstrip("/") + "/socle/"
-    motif = [paquet + "templates/skills/*/SKILL*.md"]
+    motif = [paquet + m for m in TEXTES_DE_L_AGENT]
     changes = sorted(outils.filtrer(ctx.changes, motif))
     if not changes:
         return rien
@@ -545,9 +582,13 @@ def juge_des_skills(ctx):
     def reduit(texte: str | None) -> str:
         return " ".join((texte or "").split())
 
-    avant = {c: reduit(ctx.lire_base(c)) for c in changes}
+    agents = set(outils.filtrer(ctx.fichiers_base, [paquet + GABARIT_D_AGENTS]))
+    avant = {c: reduit(sections_gardees(ctx.lire_base(c) or "")[1] if c in agents else ctx.lire_base(c))
+             for c in changes}
     maintenant = [reduit(ctx.lire(c)) for c in outils.filtrer(ctx.fichiers, motif)]
+    gardees = [reduit(s) for c in sorted(agents) for s in sections_gardees(ctx.lire_base(c) or "")[0]]
     modules: list[str] = []
+    autres: list[str] = []
 
     def juge(perdues: list[str]) -> str | None:
         if not perdues:
@@ -561,10 +602,18 @@ def juge_des_skills(ctx):
         quittee = next((p for p in perdues if not any(p in texte for texte in maintenant)), None)
         if quittee is None:
             return None
+        if any(p in s for p in perdues for s in gardees):
+            return None
         if not modules:
             for c in outils.filtrer(ctx.fichiers_base, [paquet + "**/*.py"]):
                 modules.extend(chaines_du_moteur(ctx.lire_base(c) or ""))
         if any(p in m or m in p for p in perdues for m in modules):
+            return None
+        if not autres:
+            textes = set(outils.filtrer(ctx.fichiers_base, motif))
+            autres.extend(reduit(ctx.lire_base(c)) for c in outils.filtrer(ctx.fichiers_base, [paquet + "**"])
+                          if c not in textes and not c.endswith(".py"))
+        if any(p in texte for p in perdues for texte in autres):
             return None
         return sources[quittee]
 
@@ -593,20 +642,21 @@ def chaines_du_moteur(texte: str) -> list[str]:
     return res
 
 
-# Un test lit le texte d'un skill quand son corps, ou une aide de son
-# fichier qu'il nomme, nomme un skill.
-_LIT_UN_SKILL = re.compile(r"SKILL|skills")
+# Un test lit un texte de l'agent quand son corps, ou une aide de son
+# fichier qu'il nomme, nomme un skill, le gabarit d'`AGENTS.md` ou le guide.
+_LIT_UN_TEXTE_DE_L_AGENT = re.compile(r"SKILL|skills|AGENTS|HELP")
 
 
 def lit_un_skill(texte: str, chemin: str, test, cfg: dict) -> bool:
-    """Le test `test` du fichier `chemin` (son texte : `texte`) lit le texte
-    d'un skill : son corps, ou le corps d'une aide de son fichier qu'il
-    nomme, nomme un skill (`SKILL`, `skills`). Un test de comportement qui
-    ne lit aucun skill n'est jamais jugé sur leur texte (ADR-0111)."""
+    """Le test `test` du fichier `chemin` (son texte : `texte`) lit un texte
+    de l'agent : son corps, ou le corps d'une aide de son fichier qu'il
+    nomme, nomme un skill (`SKILL`, `skills`), `AGENTS` ou `HELP`. Un test
+    de comportement qui n'en lit aucun n'est jamais jugé sur leur texte
+    (ADR-0111, T-0275)."""
     corps = "\n".join([*test.attributs, test.corps])
-    if _LIT_UN_SKILL.search(corps):
+    if _LIT_UN_TEXTE_DE_L_AGENT.search(corps):
         return True
-    return any(_nomme(corps, a.nom) and _LIT_UN_SKILL.search(a.corps)
+    return any(_nomme(corps, a.nom) and _LIT_UN_TEXTE_DE_L_AGENT.search(a.corps)
                for a in tests_lecture.extraire(texte, chemin, cfg) if not a.est_test)
 
 

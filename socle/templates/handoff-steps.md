@@ -1,0 +1,72 @@
+# Étapes de la reprise
+
+<!-- Le texte de chaque étape que la garde de la passation imprime,
+numérotée, sous « Étapes de la reprise : » (`socle handoff check`). Une
+section par étape : sa clé en titre, que le moteur choisit selon le cas ;
+son texte dessous, ses lignes jointes par une espace ; ses paramètres
+entre accolades, que le moteur remplit. Le texte se change ici sans
+toucher au moteur ; la clé et les paramètres, avec lui. -->
+
+## retard
+
+Sitôt placée, avant tout autre travail : les instructions, les skills et
+les hooks chargés au démarrage sont ceux d'avant, et changent dans
+{liste} ; lire ce qui change (`git diff {tete} {place} -- {chemins}`),
+et s'y tenir.
+
+## branche-par-defaut
+
+La passation est dans {defaut} : la branche de la session en repart.
+
+## sa-pull-request
+
+La pull request ouverte de {branche} devient celle de la session, qui y
+travaille.
+
+## autre-branche-fusion
+
+{branche} est la branche d'une autre session, où celle-ci ne pousse
+pas : si l'outil GitHub de la session le peut, fusionner d'abord sa pull
+request, CI verte sur sa tête, revue de son dernier lot faite, aucune
+demande en attente sur son contenu ; puis `git fetch --prune {distant}`
+et relancer la garde, qui trouve la passation dans {defaut}, et suivre
+ses étapes. Sinon, l'étape suivante.
+
+## partir-de-la-reference
+
+Partir la branche de la session de {ref}. Si {branche} a une pull
+request ouverte, n'en ouvrir aucune avant sa fusion, que « Pour toi »
+demande à l'humain, avec son lien ; sinon, ouvrir celle de la session,
+qui porte aussi les commits de {branche}.
+
+## autre-branche
+
+{branche} est la branche d'une autre session, où celle-ci ne pousse
+pas : partir la branche de la session de {ref}. Si {branche} a une pull
+request ouverte, n'en ouvrir aucune avant sa fusion, que « Pour toi »
+demande à l'humain, avec son lien ; sinon, ouvrir celle de la session,
+qui porte aussi les commits de {branche}.
+
+## premier-commit
+
+Premier commit : retirer {chemin}, puis le pousser aussitôt.
+
+## prune-apres-fusion
+
+Puis `python3 .socle/socle prune-branches`, après la fusion de la pull
+request qui porte les commits de {branche}.
+
+## prune
+
+Puis `python3 .socle/socle prune-branches`.
+
+## chaine
+
+Chaîne : {suite} si la session est réveillée par la tâche programmée, 0
+si l'humain a demandé la reprise.
+
+## reveils
+
+Réveils de reprise (skill `socle-resume`), sans relire les événements de
+la session : {reveils}, chacun cinq minutes après la remise à zéro que
+porte la passation.

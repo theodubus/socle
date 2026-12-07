@@ -151,7 +151,8 @@ agent”), the agent merges its own itself, under the conditions of the
 it (a fact of the memory says so). A new session that finds another
 session's pull request open asks the human to merge it first, or to let
 it continue on it; started from a handoff that its guard accepts,
-it continues on it, and that pull request becomes its own. A prototype not meant to be merged is done on a
+it follows the guard's steps, which say which pull request becomes its
+own. A prototype not meant to be merged is done on a
 disposable branch, named with a prefix of `[branches] disposable` in the
 guardrails (`proto/` by default).
 

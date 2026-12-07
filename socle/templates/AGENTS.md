@@ -153,7 +153,8 @@ l'agent fusionne lui-même la sienne, aux conditions du skill
 fait de la mémoire le dit). Une session neuve qui trouve ouverte la pull
 request d'une autre demande à l'humain de la fusionner d'abord, ou de
 l'autoriser à y continuer ; partie d'une passation que sa garde
-accepte, elle y continue, et cette pull request devient la sienne. Un prototype qu'on ne compte pas fusionner se
+accepte, elle suit les étapes de la garde, qui disent quelle pull
+request devient la sienne. Un prototype qu'on ne compte pas fusionner se
 fait sur une branche jetable, nommée d'un préfixe de `[branches] disposable`
 des garde-fous (`proto/` par défaut).
 

@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from socle import config, language as langue, memory as memoire, messages, utils as outils
+from socle import config, language as langue, memory as memoire, messages, templates, utils as outils
 from socle.messages import a_traduire, trad
 
 DISTANT = "origin"
@@ -859,6 +859,25 @@ def reveils_de_reprise(p: memoire.Passation, maintenant: datetime | None = None)
             if remise is not None and remise > maintenant]
 
 
+# Le gabarit du texte des étapes de la reprise (T-0275, B-0428) : une
+# section `## <clé>` par étape, que `etapes` choisit ; son texte dessous.
+GABARIT_DES_ETAPES = "handoff-steps.md"
+_SECTION_D_ETAPE = re.compile(r"^## +(\S+) *$", re.M)
+
+
+def textes_des_etapes(langue_: str | None = None) -> dict[str, str]:
+    """Le texte de chaque étape de la reprise, par sa clé, lu dans le gabarit
+    `handoff-steps.md`, dans la langue des messages (celle de la mémoire du
+    projet) sans `langue_` : une section `## <clé>` par étape, ses lignes
+    jointes par une espace, ses paramètres `{nom}` à remplir. Le texte vit
+    hors du code, et se change sans changer aucun test (B-0428) ; la clé
+    que la garde choisit dans un cas reste dans le code."""
+    texte = templates.gabarit(GABARIT_DES_ETAPES, langue_ or messages.langue())
+    morceaux = _SECTION_D_ETAPE.split(texte)
+    return {cle: " ".join(ligne.strip() for ligne in corps.splitlines() if ligne.strip())
+            for cle, corps in zip(morceaux[1::2], morceaux[2::2])}
+
+
 def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion: bool = False,
            maintenant: datetime | None = None) -> list[str]:
     """Les étapes de la reprise, dans l'ordre, que la garde acceptée imprime
@@ -874,60 +893,43 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     sur la branche d'une autre (ADR-0129) : elle attend la fusion de la pull
     request de l'autre, ou, sans pull request ouverte sur elle, ouvre la
     sienne, qui en porte les commits (T-0271). `fusion` : la politique permet
-    à l'agent de fusionner sa pull request (ADR-0103)."""
+    à l'agent de fusionner sa pull request (ADR-0103). Le module choisit
+    chaque étape, par sa clé, et ses paramètres ; leur texte est celui du
+    gabarit (`textes_des_etapes`, T-0275)."""
     racine = projet.racine
     defaut = outils.branche_par_defaut(racine)
     ref = f"{DISTANT}/{p.branche}"
-    res = []
+    choisies: list[tuple[str, dict]] = []
     tete = outils.git(racine, "rev-parse", "--verify", "-q", "HEAD^{commit}", check=False).strip()
     if tete and verdict.sha and tete != verdict.sha and _ancetre(racine, tete, verdict.sha):
         changes = _lus_qui_changent(racine, tete, verdict.sha)
         if changes:
             liste = ", ".join(f"`{f}`" for f in changes[:NOMMES_AU_PLUS]) + (
                 " …" if len(changes) > NOMMES_AU_PLUS else "")
-            res.append(trad("Sitôt placée, avant tout autre travail : les instructions, les skills et les hooks "
-                            "chargés au démarrage sont ceux d'avant, et changent dans {liste} ; lire ce qui change "
-                            "(`git diff {tete} {place} -- {chemins}`), et s'y tenir.", liste=liste, tete=tete[:10],
-                            place=verdict.place, chemins=" ".join(LUS_AU_DEMARRAGE)))
+            choisies.append(("retard", dict(liste=liste, tete=tete[:10], place=verdict.place,
+                                            chemins=" ".join(LUS_AU_DEMARRAGE))))
     autre = False
     if defaut and verdict.place == defaut:
-        res.append(trad("La passation est dans {defaut} : la branche de la session en repart.", defaut=defaut))
+        choisies.append(("branche-par-defaut", dict(defaut=defaut)))
     else:
         courante = outils.branche_courante(racine)
         suivie = outils.git(racine, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}",
                             check=False).strip() if courante else ""
         autre = bool(courante) and courante != p.branche and suivie != ref and f"{DISTANT}/{courante}" != defaut
         if not autre:
-            res.append(trad("La pull request ouverte de {branche} devient celle de la session, qui y travaille.",
-                            branche=p.branche))
+            choisies.append(("sa-pull-request", dict(branche=p.branche)))
         elif fusion:
-            res.append(trad("{branche} est la branche d'une autre session, où celle-ci ne pousse pas : si l'outil "
-                            "GitHub de la session le peut, fusionner d'abord sa pull request, CI verte sur sa tête, "
-                            "revue de son dernier lot faite, aucune demande en attente sur son contenu ; puis `git "
-                            "fetch --prune {distant}` et relancer la garde, qui trouve la passation dans {defaut}, et "
-                            "suivre ses étapes. Sinon, l'étape suivante.", branche=p.branche, distant=DISTANT,
-                            defaut=defaut or trad("la branche par défaut")))
-            res.append(trad("Partir la branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en "
-                            "ouvrir aucune avant sa fusion, que « Pour toi » demande à l'humain, avec son lien ; "
-                            "sinon, ouvrir celle de la session, qui porte aussi les commits de {branche}.", ref=ref,
-                            branche=p.branche))
+            choisies.append(("autre-branche-fusion", dict(branche=p.branche, distant=DISTANT,
+                                                          defaut=defaut or trad("la branche par défaut"))))
+            choisies.append(("partir-de-la-reference", dict(ref=ref, branche=p.branche)))
         else:
-            res.append(trad("{branche} est la branche d'une autre session, où celle-ci ne pousse pas : partir la "
-                            "branche de la session de {ref}. Si {branche} a une pull request ouverte, n'en ouvrir "
-                            "aucune avant sa fusion, que « Pour toi » demande à l'humain, avec son lien ; sinon, "
-                            "ouvrir celle de la session, qui porte aussi les commits de {branche}.", ref=ref,
-                            branche=p.branche))
-    res.append(trad("Premier commit : retirer {chemin}, puis le pousser aussitôt.", chemin=projet.chemins.passation))
-    res.append(trad("Puis `python3 .socle/socle prune-branches`, après la fusion de la pull request qui porte les "
-                    "commits de {branche}.", branche=p.branche) if autre
-               else trad("Puis `python3 .socle/socle prune-branches`."))
-    res.append(trad("Chaîne : {suite} si la session est réveillée par la tâche programmée, 0 si l'humain a demandé "
-                    "la reprise.", suite=p.chaine + 1))
+            choisies.append(("autre-branche", dict(ref=ref, branche=p.branche)))
+    choisies.append(("premier-commit", dict(chemin=projet.chemins.passation)))
+    choisies.append(("prune-apres-fusion", dict(branche=p.branche)) if autre else ("prune", {}))
+    choisies.append(("chaine", dict(suite=p.chaine + 1)))
     reveils = reveils_de_reprise(p, maintenant)
     if reveils:
-        res.append(trad("Réveils de reprise (skill `socle-resume`), sans relire les événements de la session : "
-                        "{reveils}, chacun cinq minutes après la remise à zéro que porte la passation.",
-                        reveils=(" ; " if messages.langue() == "fr" else "; ").join(
-                            trad("{fenetre} à {heure}", fenetre=trad(nom),
-                                                heure=h.strftime(FORMAT_HEURE)) for nom, h in reveils)))
-    return res
+        choisies.append(("reveils", dict(reveils=(" ; " if messages.langue() == "fr" else "; ").join(
+            trad("{fenetre} à {heure}", fenetre=trad(nom), heure=h.strftime(FORMAT_HEURE)) for nom, h in reveils))))
+    textes = textes_des_etapes()
+    return [messages.remplir(textes[cle], valeurs) for cle, valeurs in choisies]

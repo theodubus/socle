@@ -14,6 +14,32 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-l — The socle's section of `AGENTS.md` refers a resumed handoff to its guard's steps
+
+The section said that a session started from a handoff its guard
+accepts continues on the previous session's open pull request, which
+becomes its own. On another session's branch, where it does not push,
+the guard says otherwise: merge that pull request first, or wait for its
+merge, or, with no open pull request, open its own. The section now
+refers to the guard's steps, which say which pull request becomes its
+own.
+
+To do: nothing; the installer updates the socle's section of `AGENTS.md`.
+
+## 2026-12-07-k — The session chains the next batch or tidies up according to its size, no longer under 150,000 tokens of context
+
+The `socle-batch` skill and the guide had the next batch chained as
+long as the conversation stayed under 150,000 tokens of context. The
+threshold ignored the batch's size: a small batch costs less to run in
+a long context than a new session's resumption, and a large batch,
+more. The session now chains as long as (C − B) × N stays under
+5 million tokens: C, its conversation's context, read under Claude Code
+in the session's transcript; B, the one at which it started its first
+batch; N, the estimated number of model calls of the next batch. A
+batch's closure notes that number, on which the next one is estimated.
+
+To do: nothing; the skill's protected copy is updated with the installer.
+
 ## 2026-12-07-j — `verify --fast` also judges the range the push will send
 
 The pre-push hook judges, besides the work against the default branch,
