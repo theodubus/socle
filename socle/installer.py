@@ -1854,13 +1854,16 @@ def _qui_nomme(cible: Path, nom: str) -> list[str]:
 def _settings(cible: Path) -> list[str]:
     p = cible / ".claude/settings.json"
     modele = json.loads(gabarit("settings.json"))
+    avant = None
     if p.is_file():
         try:
             conf = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             return [trad("!! .claude/settings.json illisible : hooks NON déclarés")]
+        avant = json.loads(p.read_text(encoding="utf-8"))
     else:
         conf = {"$schema": modele["$schema"]}
+    gardees = fenetres_de_compactage(conf, modele["modelSettings"])
     hooks = conf.setdefault("hooks", {})
     for evt, blocs in modele["hooks"].items():
         existants = hooks.setdefault(evt, [])
@@ -1869,8 +1872,16 @@ def _settings(cible: Path) -> list[str]:
         # ne tombe que s'il ne lui reste rien (B-0328).
         existants[:] = [b for b in map(_sans_le_socle, existants) if b is not None]
         existants.extend(blocs)
-    outils.ecrire(p, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
+    # À contenu égal, le fichier reste tel que l'humain l'a écrit : réécrit
+    # dans une autre forme, ce fichier protégé demanderait son approbation
+    # pour rien (T-0265).
+    if conf != avant:
+        outils.ecrire(p, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
     res = [trad("hooks de Claude Code déclarés dans .claude/settings.json")]
+    if gardees:
+        res.append(trad("!! le projet règle lui-même la fenêtre de compactage automatique de Claude Code ({fenetres}) : "
+                        "l'installeur la garde, et une session y compacte avant la fenêtre entière de son modèle",
+                        fenetres=", ".join(gardees)))
     propres = etats_du_projet(conf)
     if propres:
         # Chaque session recevrait alors deux états, qui se recoupent.
@@ -1888,6 +1899,26 @@ def _settings(cible: Path) -> list[str]:
                         "deux fois. Pour n'en garder qu'un, l'humain retire le sien de .claude/settings.json, ou "
                         "n'y laisse que ce qui est propre au projet", commandes=", ".join(fins)))
     return res
+
+
+def fenetres_de_compactage(conf: dict, modeles: dict) -> list[str]:
+    """Pose dans les réglages de Claude Code `conf`, pour chaque modèle de
+    `modeles` (ceux du gabarit), sa fenêtre de compactage automatique
+    entière, sans toucher aux autres réglages du modèle (T-0265). Une
+    fenêtre que le projet a choisie lui-même se garde : rend chacune,
+    « <modèle> : <fenêtre> »."""
+    reglages = conf.setdefault("modelSettings", {})
+    if not isinstance(reglages, dict):
+        return []
+    gardees = []
+    for nom, voulu in modeles.items():
+        reglage = reglages.setdefault(nom, {})
+        if not isinstance(reglage, dict):
+            continue
+        fenetre = reglage.setdefault("autoCompactWindow", voulu["autoCompactWindow"])
+        if fenetre != voulu["autoCompactWindow"]:
+            gardees.append(f"{nom} : {fenetre}")
+    return gardees
 
 
 def _sans_le_socle(bloc: dict) -> dict | None:

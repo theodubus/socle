@@ -14,6 +14,37 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-07-p — The installer sets the whole automatic compaction window of each 1M model
+
+Claude Code bounds a session's context to 400,000 tokens by default and
+compacts it before: in an equipped project, in the middle of a batch,
+where a summary loses what the memory has not received yet. The
+installer now sets in `.claude/settings.json`, for each 1M model that
+sessions use, fallback models included (Claude Fable 5.2, Opus 5.5 and
+5, Sonnet 5.5 and 5, Haiku 5.5),
+`modelSettings.<model>.autoCompactWindow = 1000000`, without touching
+the other settings. A window that the project chose itself is kept, and
+the installer names it. The file is no longer rewritten when its content
+does not change: its form stays the human's. The list of models follows
+each version of the socle.
+
+To do: `.claude/settings.json`, a protected file, changes at this
+update: count it among the protected files the human approves. If the
+installer says the project sets the compaction window itself, tell the
+human: a session compacts there before its model's whole window, and
+only they change this setting.
+
+## 2026-12-07-o — A subagent that an interruption by the human stopped is relaunched without asking them
+
+When the human interrupts a turn to answer, the subagents started in
+the background stop with it, and the agent asked whether to relaunch
+them. The `socle-batch` skill now says so: a subagent stopped this way
+is continued by a message, or relaunched, without asking, since
+interrupting to answer does not stop the work, which is still due;
+only a “stop” from the human abandons it.
+
+To do: nothing; the `socle-batch` skill the installer puts back says so.
+
 ## 2026-12-07-n — `socle consumption` prints its refusals and closed windows at zero
 
 The command left out the “PreToolUse refusal” and “Stop refusal” lines

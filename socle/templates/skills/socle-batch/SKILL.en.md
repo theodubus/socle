@@ -27,9 +27,8 @@ the same files, the same guardrail or the same tests.
    batch to the human (the tasks, their size, the milestone served, the
    estimated cost), and set it `in progress`: `python3 .socle/socle start
    <ID> --usage <five hours>,<week>`, the usage of each window in % (its
-   `utilization`, a fraction, times 100; skill `socle-resume`), each
-   followed by `@<reset>` when known, as at closing: a batch straddling
-   two windows then has an unknown cost, not a wrong one; or `unknown`.
+   `utilization` times 100, skill `socle-resume`), each followed by
+   `@<reset>` when known, as at closing; or `unknown`.
 3. In a cloud session, arm the wake-ups (skill `socle-resume`).
 4. Start from a clean, pushed work branch.
 
@@ -68,7 +67,9 @@ Skill `socle-review`, on the committed batch, and its sorting of the
 findings. A blocking finding goes back to whoever implemented, if it
 still answers. A stopped subagent (a background check whose thread it
 did not pick up) is resumed from its isolated copy, by the orchestrating
-agent. A batch leaves only once its blocking findings are fixed.
+agent; likewise, without asking them, one that an interruption by the
+human stops, unless they say to stop. A batch leaves only once its
+blocking findings are fixed.
 
 ## Integrating, pushing, delivering
 
@@ -95,7 +96,7 @@ agent. A batch leaves only once its blocking findings are fixed.
    last commit of the pull request, with the batch's closure: its tasks
    closed, then it, each by `python3 .socle/socle close <ID>`, it with
    `--usage`, each window with its reset as at the start, whose output gives
-   the batch's cost, which the journal notes, then
+   the batch's cost, noted in the journal, then
    `python3 .socle/socle archive` files the lifted directives; the reserve
    is sorted when the state says so; a task its review opens joins the
    next batch whose rule applies, otherwise a new batch in its need's

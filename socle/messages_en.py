@@ -3673,6 +3673,10 @@ MESSAGES: dict[str, str] = {
         "!! the project already has its own end-of-turn hook ({commandes}): it fires at every end of turn next to "
         "the socle's, and may duplicate it, the same checks run twice. To keep only one, the human removes theirs "
         "from .claude/settings.json, or leaves in it only what is the project's own",
+    "!! le projet règle lui-même la fenêtre de compactage automatique de Claude Code ({fenetres}) : l'installeur la "
+    "garde, et une session y compacte avant la fenêtre entière de son modèle":
+        "!! the project sets Claude Code's automatic compaction window itself ({fenetres}): the installer keeps it, "
+        "and a session compacts there before its model's whole window",
     "un chemin qui n'existe que dans une rustine suivie du dépôt passe la CI":
         "a path that only exists in a patch tracked by the repository passes the CI",
     "adaptateur : audit impossible ({erreur})":

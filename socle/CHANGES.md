@@ -15,6 +15,37 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-07-p — L'installeur pose la fenêtre de compactage automatique entière de chaque modèle à 1M
+
+Claude Code borne par défaut le contexte d'une session à 400 000 jetons
+et la compacte avant : dans un projet équipé, au milieu d'un lot, où un
+résumé perd ce que la mémoire n'a pas encore reçu. L'installeur pose
+désormais dans `.claude/settings.json`, pour chaque modèle à 1M que les
+sessions emploient, modèles de repli compris (Claude Fable 5.2, Opus
+5.5 et 5, Sonnet 5.5 et 5, Haiku 5.5),
+`modelSettings.<modèle>.autoCompactWindow = 1000000`, sans toucher aux
+autres réglages. Une fenêtre que le projet a choisie lui-même se garde,
+et l'installeur la nomme. Le fichier ne se réécrit plus quand son
+contenu ne change pas : sa forme reste celle de l'humain. La liste des
+modèles suit chaque version du socle.
+
+À faire : `.claude/settings.json`, fichier protégé, change à cette mise
+à jour : le compter parmi les fichiers protégés que l'humain approuve.
+Si l'installeur dit que le projet règle lui-même la fenêtre de
+compactage, le dire à l'humain : une session y compacte avant la
+fenêtre entière de son modèle, et lui seul change ce réglage.
+
+## 2026-12-07-o — Un sous-agent qu'une interruption de l'humain a arrêté se relance sans le lui demander
+
+Quand l'humain interrompt un tour pour répondre, les sous-agents lancés
+en arrière-plan s'arrêtent avec lui, et l'agent demandait s'il devait
+les relancer. Le skill `socle-batch` le dit désormais : un sous-agent
+ainsi arrêté se poursuit par un message, ou se relance, sans le
+demander, car interrompre pour répondre n'arrête pas le travail, qui
+reste dû ; seul un « arrête » de l'humain l'abandonne.
+
+À faire : rien ; le skill `socle-batch` remis par l'installeur le dit.
+
 ## 2026-12-07-n — `socle consumption` imprime ses refus et ses fenêtres closes à zéro
 
 La commande taisait les lignes « refus PreToolUse » et « refus Stop »

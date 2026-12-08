@@ -27,10 +27,8 @@ les mêmes fichiers, garde-fous ou tests.
    Annoncer le lot à l'humain (les tâches, leur taille, le jalon servi, le
    coût estimé), et le passer `en cours` : `python3 .socle/socle start
    <ID> --usage <cinq heures>,<semaine>`, l'utilisation de chaque fenêtre
-   en % (son `utilization`, une fraction, fois 100 ; skill
-   `socle-resume`), chacune suivie de `@<remise à zéro>` quand elle est
-   connue, comme à la clôture : un lot à cheval sur deux fenêtres a
-   alors un coût inconnu, pas faux ; ou `unknown`.
+   en % (son `utilization` fois 100, skill `socle-resume`), chacune suivie de `@<remise à zéro>` quand elle est
+   connue, comme à la clôture ; ou `unknown`.
 3. En session cloud, armer les réveils (skill `socle-resume`).
 4. Partir d'une branche de travail propre et poussée.
 
@@ -67,8 +65,9 @@ Compte rendu : ton modèle, le commit, ce que les tests prouvent, les choix, ce 
 Skill `socle-review`, sur le lot commité, et son tri des constats. Un
 bloquant retourne à qui a implémenté, s'il répond encore. Un sous-agent
 arrêté (une vérification en arrière-plan dont il n'a pas repris le fil)
-se reprend depuis sa copie isolée, par l'agent qui orchestre. Un lot ne
-part qu'après la correction de ses bloquants.
+se reprend depuis sa copie isolée, par l'agent qui orchestre ; de même,
+sans le lui demander, celui qu'arrête une interruption de l'humain, sauf
+s'il dit d'arrêter. Un lot ne part qu'après la correction de ses bloquants.
 
 ## Intégrer, pousser, livrer
 
@@ -94,7 +93,7 @@ part qu'après la correction de ses bloquants.
    dernier commit de la pull request, avec la clôture du lot : ses tâches
    closes puis lui, chacun par `python3 .socle/socle close <ID>`, lui avec
    `--usage`, chaque fenêtre avec sa remise à zéro comme au départ, dont la
-   sortie donne le coût du lot, que le journal note, puis
+   sortie donne le coût du lot, noté au journal, puis
    `python3 .socle/socle archive` range les consignes levées ; la réserve
    se trie quand l'état le dit ; une tâche que sa revue ouvre rejoint le
    prochain lot dont la règle s'applique, sinon un lot neuf dans le jalon
