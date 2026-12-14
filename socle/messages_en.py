@@ -698,6 +698,16 @@ MESSAGES: dict[str, str] = {
         " (detected)",
     "mise à jour : moteur {avant} → {version}":
         "update: engine {avant} → {version}",
+    "mise à jour : moteur {avant} ({note_avant}) → {version} ({note})":
+        "update: engine {avant} ({note_avant}) → {version} ({note})",
+    "dernière note {note}":
+        "last note {note}",
+    "sans notes de version":
+        "no release notes",
+    "moteur   : {version}, {note}":
+        "engine   : {version}, {note}",
+    "moteur   : illisible ({erreur})":
+        "engine   : unreadable ({erreur})",
     "socle {version} installé dans {cible}":
         "socle {version} installed in {cible}",
     "\nAudit :":
@@ -2729,39 +2739,40 @@ MESSAGES: dict[str, str] = {
         "in progress, which can no longer be committed, it shows in the conversation (`git diff`, `git stash show -p "
         "--include-untracked`, or the text of the new files), for the human to give to the new session: the "
         "container may disappear with it.",
+    "la branche par défaut exige la CI du socle : poussée, la demande laisse commiter et pousser ces fichiers ; la "
+    "CI les refuse jusqu'à la réponse, et l'humain les lit dans la pull request (D-0071) ;":
+        "the default branch requires the socle CI: once pushed, the request lets these files be committed and "
+        "pushed; the CI refuses them until the answer, and the human reads them in the pull request (D-0071);",
+    "elle ne l'exige pas : ils restent dans l'arbre jusqu'à la réponse, puis se commitent avec elle ;":
+        "it does not require it: they stay in the tree until the answer, then are committed with it;",
+    "Une session qui a dû ajouter le dépôt du socle ne se reprend pas, et n'y commite les fichiers protégés qu'après "
+    "la demande, que le hook avant commit exige : si la branche par défaut exige la CI du socle, y poser la demande, "
+    "puis commiter en deux temps comme à l'étape du commit, pousser la branche et ouvrir la pull request, d'une "
+    "traite et sans rien attendre, l'humain répondant dans une session neuve sur le seul dépôt du projet, sur cette "
+    "branche ; sinon, n'y rien commiter, et refaire la mise à jour dans une session neuve sur le seul dépôt du "
+    "projet, le dépôt du socle cloné sans y être ajouté":
+        "A session that had to add the socle's repository is not resumed, and commits the protected files there "
+        "only after the request, which the pre-commit hook requires: if the default branch requires the socle CI, "
+        "put the request there, then commit in two steps as in the commit step, push the branch and open the pull "
+        "request, in one go and without waiting for anything, the human answering in a new session on the "
+        "project's repository alone, on that branch; otherwise, commit nothing there, and redo the update in a new "
+        "session on the project's repository alone, the socle's repository cloned without being added to it",
     "approuver les fichiers protégés que la mise à jour a changés : en session cloud, l'humain n'a pas de terminal "
-    "pour `socle approve` ; poser une demande qui cite chaque fichier protégé changé et son empreinte (`python3 "
-    ".socle/socle check` les donne), que l'humain valide dans la conversation. La poser par `python3 .socle/socle "
-    'new request "<décision>"`, qui en dit le contrat, celui du moteur nouveau ; chaque fichier s\'y écrit sur sa '
-    "ligne, son chemin et son empreinte sans rien d'autre : ces lignes ne comptent pas dans le budget de la demande. "
-    "Poussée seule d'abord, la demande est jugée par la CI avec le moteur d'avant, qui peut encore compter ces "
-    "lignes dans son budget et la refuser : ce refus cesse une fois les fichiers protégés commités, avec le moteur "
-    "nouveau. Poussée, elle laisse commiter et "
-    "pousser ces fichiers si la branche par défaut exige la CI du socle, qui les refuse jusqu'à la réponse et où "
-    "l'humain les lit dans la pull request (D-0071) ; sinon, ils restent dans l'arbre jusqu'à sa réponse, puis se "
-    "commitent avec elle. Une session qui a dû ajouter le dépôt du socle ne se reprend pas, et n'y commite les "
-    "fichiers protégés qu'après la demande, que le hook avant commit exige : si la branche par défaut exige la CI du "
-    "socle, y poser la demande, puis commiter en deux temps comme à l'étape du commit, pousser la branche et ouvrir "
-    "la pull request, d'une traite et sans rien attendre, l'humain répondant dans une session neuve sur le seul "
-    "dépôt du projet, sur cette branche ; sinon, n'y rien commiter, et refaire la mise à jour dans une session neuve "
-    "sur le seul dépôt du projet, le dépôt du socle cloné sans y être ajouté":
+    "pour `socle approve` ; poser une demande qui cite chaque fichier protégé changé et son empreinte, que l'humain "
+    'valide dans la conversation. La poser par `python3 .socle/socle new request "<décision>"`, qui en dit le '
+    "contrat, celui du moteur nouveau, en ajoutant `--protected`, qui y écrit chaque fichier sur sa ligne, son "
+    "chemin et son empreinte sans rien d'autre : ces lignes ne comptent pas dans le budget de la demande. Poussée "
+    "seule d'abord, la demande est jugée par la CI avec le moteur d'avant, qui peut encore compter ces lignes dans "
+    "son budget et la refuser : ce refus cesse une fois les fichiers protégés commités, avec le moteur nouveau. "
+    "Puis, selon le cas :":
         "approve the protected files the update changed: in a cloud session, the human has no terminal for `socle "
-        "approve`; put a request that cites each changed protected file and its fingerprint (`python3 .socle/socle "
-        "check` gives them), which the human approves in the conversation. Put it with `python3 .socle/socle new "
-        'request "<decision>"`, which states its contract, the new engine\'s; each file is written there on its own '
-        "line, its path and its fingerprint with nothing else: these lines do not count in the request's budget. "
-        "Pushed alone first, the request is judged by the CI with the previous engine, which may still count these "
-        "lines in its budget and refuse it: that refusal stops once the protected files are committed, with the new "
-        "engine. Once pushed, it lets these files be "
-        "committed and pushed if the default branch requires the socle CI, which refuses them until the answer and "
-        "where the human reads them in the pull request (D-0071); otherwise they stay in the tree until the answer, "
-        "then are committed with it. A session that had to add the socle's repository is not resumed, and commits "
-        "the protected files there only after the request, which the pre-commit hook requires: if the default "
-        "branch requires the socle CI, put the request there, then commit in two steps as in the commit step, push "
-        "the branch and open the pull request, in one go and without waiting for anything, the human answering in a "
-        "new session on the project's repository alone, on that branch; otherwise, commit nothing there, and redo "
-        "the update in a new session on the project's repository alone, the socle's repository cloned without being "
-        "added to it",
+        "approve`; put a request that cites each changed protected file and its fingerprint, which the human "
+        'approves in the conversation. Put it with `python3 .socle/socle new request "<decision>"`, which states its '
+        "contract, the new engine's, adding `--protected`, which writes there each file on its own line, its path "
+        "and its fingerprint with nothing else: these lines do not count in the request's budget. Pushed alone "
+        "first, the request is judged by the CI with the previous engine, which may still count these lines in its "
+        "budget and refuse it: that refusal stops once the protected files are committed, with the new engine. "
+        "Then, depending on the case:",
     "{sha} « {sujet} » : aucun PreToolUse n'a tiré pendant la session — les hooks de l'agent n'étaient pas chargés. "
     "{remede}":
         "{sha} “{sujet}”: no PreToolUse fired during the session — the agent's hooks were not loaded. {remede}",
@@ -3529,6 +3540,16 @@ MESSAGES: dict[str, str] = {
         "a case added to a case file passes the commit and the CI",
     "`--questions` ne vaut que pour une demande (`request`)":
         "`--questions` applies only to a request (`request`)",
+    "`--protected` ne vaut que pour une demande (`request`)":
+        "`--protected` applies only to a request (`request`)",
+    "refus : `--protected` sans fichier protégé à approuver : aucun n'a changé depuis le dernier commit sans "
+    "validation ni demande en attente":
+        "refused: `--protected` with no protected file to approve: none has changed since the last commit without a "
+        "validation or a pending request",
+    "avec `request` : écrit dans « Éléments cités » chaque fichier protégé à approuver, son chemin et son "
+    "empreinte nouvelle, sur sa ligne":
+        "with `request`: writes into “Cited elements” each protected file to approve, its path and its new "
+        "fingerprint, on its own line",
     "besoin d'une priorité ni haute ni basse":
         "need with a priority neither high nor low",
     "besoin fait alors que la demande qu'il attend est sans réponse":

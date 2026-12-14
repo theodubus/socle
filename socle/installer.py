@@ -806,6 +806,34 @@ def notes_deja_lues(cible: Path, dossier_moteur: str) -> set[str]:
             for ident, _ in entrees_des_notes(outils.git(cible, "show", f"{commit}:{c}", check=False))}
 
 
+def derniere_note(identifiants) -> str | None:
+    """La plus récente des notes de version `identifiants` : la date, puis
+    la lettre, comme leur ordre dans les notes ; `None` sans note."""
+    return max(identifiants, default=None)
+
+
+def note_dite(identifiant: str | None) -> str:
+    """La dernière note d'une copie du moteur, telle que l'installeur et
+    l'état la disent (B-0435)."""
+    return (trad("dernière note {note}", note=identifiant) if identifiant
+            else trad("sans notes de version"))
+
+
+def ligne_de_mise_a_jour(avant: str, lues: set[str] | None, paquet: Path) -> str:
+    """La ligne qui dit la mise à jour du moteur : sa version d'avant et
+    la nouvelle, puis, quand le projet a une copie du moteur (`lues`, ses
+    notes d'avant, n'est pas `None`), la dernière note de version de chaque
+    copie, celle d'avant et celle de `paquet`, le dossier `socle` de la
+    nouvelle : la version ne bouge pas d'une distribution à l'autre tant que
+    le socle est en chantier, et « 0.2.0 → 0.2.0 » ne disait pas ce que
+    la mise à jour apportait (B-0435)."""
+    if lues is None:
+        return trad("mise à jour : moteur {avant} → {version}", avant=avant, version=VERSION)
+    nouvelle = derniere_note(identifiants_des_notes(paquet))
+    return trad("mise à jour : moteur {avant} ({note_avant}) → {version} ({note})", avant=avant, version=VERSION,
+                note_avant=note_dite(derniere_note(lues)), note=note_dite(nouvelle))
+
+
 def notes_nouvelles(deja: set[str], paquet: Path, lg: str = "fr") -> list[tuple[str, str]]:
     """Les entrées des notes de version du moteur `paquet`, dans la langue
     `lg`, que `deja` ne nomme pas : ce que la copie nouvelle du moteur a en
@@ -1553,9 +1581,15 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     journal += sous_dossiers_sans_adaptateur(cible, langages | {c[2] for c in charges}
                                              | langages_en_place(cible, ch),
                                              sorted(set(poses_sans_cle) | set(adaptateurs_sans_langage(cible, ch))))
+    # Les notes de version de la copie du moteur que le projet a, lues dans
+    # le dernier commit avant qu'elle ne soit remplacée : la mise à jour
+    # donne celles que la copie nouvelle a en plus (ADR-0078), relancée
+    # avant son commit comme au premier passage (B-0225), et la ligne de la
+    # mise à jour nomme la dernière de chaque copie (B-0435).
+    lues = (notes_deja_lues(cible, str(ancien.get("engine_dir") or ch.moteur))
+            if ancien and mode != config.MODE_AMONT else None)
     if ancien:
-        journal.append(trad("mise à jour : moteur {avant} → {version}", avant=ancien.get("version", "amont"),
-                            version=VERSION))
+        journal.append(ligne_de_mise_a_jour(ancien.get("version", "amont"), lues, source / "socle"))
         # Le backlog en quatre formes (ADR-0083), puis les entrées closes
         # hors des ouvertes : à la mise à jour, puis par `socle archive`.
         # L'index n'est pas touché : la demande seule se commite avant les
@@ -1595,12 +1629,6 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     # consignera que ceux qu'il change (ADR-0077).
     avant = _etat_des_proteges(cible) if ancien and mode != config.MODE_AMONT else None
 
-    # Les notes de version de la copie du moteur que le projet a, lues dans
-    # le dernier commit avant qu'elle ne soit remplacée : la mise à jour
-    # donne celles que la copie nouvelle a en plus (ADR-0078), relancée
-    # avant son commit comme au premier passage (B-0225).
-    lues = (notes_deja_lues(cible, str(ancien.get("engine_dir") or ch.moteur))
-            if ancien and mode != config.MODE_AMONT else None)
     # Une copie sans notes : le jour de son dernier commit date ce qu'elle a
     # déjà (B-0361).
     depuis = date_de_la_copie(cible, str(ancien.get("engine_dir") or ch.moteur)) if lues == set() else None
@@ -2240,27 +2268,31 @@ def et_maintenant(cible: Path, mise_a_jour: bool, echecs: list[str], notes: list
         # En session cloud, l'humain n'a pas de terminal, et la session qui a
         # ajouté le dépôt du socle ne se reprend pas (B-0107). Aucune session
         # ne commite les fichiers protégés avant la demande : le hook avant
-        # commit les refuse (B-0152).
+        # commit les refuse (B-0152). Ses trois cas, chacun sur son
+        # sous-point : celui qui s'applique se lit sans relire les autres
+        # (B-0434).
+        cas = [trad("la branche par défaut exige la CI du socle : poussée, la demande laisse commiter et pousser ces "
+                    "fichiers ; la CI les refuse jusqu'à la réponse, et l'humain les lit dans la pull request "
+                    "(D-0071) ;"),
+               trad("elle ne l'exige pas : ils restent dans l'arbre jusqu'à la réponse, puis se commitent avec "
+                    "elle ;"),
+               trad("Une session qui a dû ajouter le dépôt du socle ne se reprend pas, et n'y commite les fichiers "
+                    "protégés qu'après la demande, que le hook avant commit exige : si la branche par défaut exige "
+                    "la CI du socle, y poser la demande, puis commiter en deux temps comme à l'étape du commit, "
+                    "pousser la branche et ouvrir la pull request, d'une traite et sans rien attendre, l'humain "
+                    "répondant dans une session neuve sur le seul dépôt du projet, sur cette branche ; sinon, n'y "
+                    "rien commiter, et refaire la mise à jour dans une session neuve sur le seul dépôt du projet, "
+                    "le dépôt du socle cloné sans y être ajouté")]
         etapes.append(trad("approuver les fichiers protégés que la mise à jour a changés : en session cloud, "
                            "l'humain n'a pas de terminal pour `socle approve` ; poser une demande qui cite chaque "
-                           "fichier protégé changé et son empreinte (`python3 .socle/socle check` les donne), que "
-                           "l'humain valide dans la conversation. La poser par `python3 .socle/socle new request "
-                           '"<décision>"`, qui en dit le contrat, celui du moteur nouveau ; chaque fichier s\'y '
-                           "écrit sur sa ligne, son chemin et son empreinte sans rien d'autre : ces lignes ne "
-                           "comptent pas dans le budget de la demande. Poussée seule d'abord, la demande est jugée par la CI "
-                           "avec le moteur d'avant, qui peut encore compter ces lignes dans son budget et la refuser "
-                           ": ce refus cesse une fois les fichiers protégés commités, avec le moteur nouveau. "
-                           "Poussée, elle laisse commiter et pousser ces "
-                           "fichiers si la branche par défaut exige la CI du socle, qui les refuse jusqu'à la réponse "
-                           "et où l'humain les lit dans la pull request (D-0071) ; sinon, ils restent dans l'arbre "
-                           "jusqu'à sa réponse, puis se commitent avec elle. Une session qui a dû ajouter le dépôt du "
-                           "socle ne se reprend pas, et n'y commite les fichiers protégés qu'après la demande, que le "
-                           "hook avant commit exige : si la branche par défaut exige la CI du socle, y poser la "
-                           "demande, puis commiter en deux temps comme à l'étape du commit, pousser la branche et "
-                           "ouvrir la pull request, d'une traite et sans rien attendre, l'humain répondant dans une "
-                           "session neuve sur le seul dépôt du projet, sur cette branche ; sinon, n'y rien commiter, "
-                           "et refaire la mise à jour dans une session neuve sur le seul dépôt du projet, le dépôt du "
-                           "socle cloné sans y être ajouté"))
+                           "fichier protégé changé et son empreinte, que l'humain valide dans la conversation. La "
+                           'poser par `python3 .socle/socle new request "<décision>"`, qui en dit le contrat, celui '
+                           "du moteur nouveau, en ajoutant `--protected`, qui y écrit chaque fichier sur sa ligne, "
+                           "son chemin et son empreinte sans rien d'autre : ces lignes ne comptent pas dans le budget "
+                           "de la demande. Poussée seule d'abord, la demande est jugée par la CI avec le moteur "
+                           "d'avant, qui peut encore compter ces lignes dans son budget et la refuser : ce refus cesse "
+                           "une fois les fichiers protégés commités, avec le moteur nouveau. Puis, selon le cas :")
+                      + "".join(f"\n     - {c}" for c in cas))
     elif "protege.fichiers" in echecs:
         etapes.append(trad("approuver les fichiers protégés que la mise à jour a changés (la liste s'affiche, "
                            'à confirmer) : `python3 .socle/socle approve --text "Mise à jour du socle '

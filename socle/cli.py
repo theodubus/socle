@@ -193,6 +193,19 @@ def cmd_new(args) -> int:
     if questions and type_ != "D":
         print(trad("`--questions` ne vaut que pour une demande (`request`)"), file=sys.stderr)
         return 2
+    empreintes = None
+    if getattr(args, "protected", False):
+        if type_ != "D":
+            print(trad("`--protected` ne vaut que pour une demande (`request`)"), file=sys.stderr)
+            return 2
+        # B-0434 : la demande qui approuve une mise à jour reçoit ses lignes
+        # d'empreinte, sans recopie à la main ; sans fichier à approuver,
+        # rien ne s'écrit.
+        empreintes = lignes_d_empreinte(projet)
+        if not empreintes:
+            print(trad("refus : `--protected` sans fichier protégé à approuver : aucun n'a changé depuis le dernier "
+                       "commit sans validation ni demande en attente"), file=sys.stderr)
+            return 2
     besoin, tache = getattr(args, "need", None), getattr(args, "task", None)
     if (besoin is not None) != (type_ == "T"):
         print(trad("une tâche nomme son besoin : `socle new task \"…\" --need B-NNNN`, et `--need` ne vaut "
@@ -322,6 +335,9 @@ def cmd_new(args) -> int:
         # Des questions de cadrage (D-0067) : ouvertes, sur le modèle des
         # questions de départ, quand l'intention de l'humain manque.
         texte = gabarit("questions.md" if questions else "request.md", lg).format(id=ident, titre=titre, date=jour)
+        if empreintes:
+            titre_section = f"## {langue.mot(langue.SECTIONS, 'elements-cites', lg)}\n\n"
+            texte = texte.replace(titre_section, titre_section + "\n".join(empreintes) + "\n\n", 1)
         entete = texte.split("\n", 1)[0]
         chemin.write_text(texte.replace(entete, langue.entete_fichier("demandes", zone, lg), 1), encoding="utf-8")
     if index:
@@ -734,6 +750,23 @@ def fichiers_a_approuver(projet) -> list[str]:
     r = Rapport()
     proteges(contexte.Contexte(projet, etage="agent", base="HEAD"), r)
     return sorted({c.chemin for c in r.erreurs("protege.fichiers") if c.chemin})
+
+
+def lignes_d_empreinte(projet) -> list[str]:
+    """Les lignes d'empreinte (ADR-0058) des fichiers que `socle approve`
+    approuverait (`fichiers_a_approuver`), une par fichier : son chemin et
+    son empreinte nouvelle, celle que `protege.fichiers` attend, ou le mot
+    du projet pour un fichier supprimé. Ce que `socle new request
+    --protected` écrit dans « Éléments cités » (B-0434)."""
+    from socle import fingerprint as empreinte
+
+    lg = langue.du_projet(projet)
+    lignes = []
+    for f in fichiers_a_approuver(projet):
+        p = projet.racine / f
+        nouvelle = empreinte.courte(empreinte.fichier(p)) if p.is_file() else empreinte.supprime(lg)
+        lignes.append(f"- `{f}` {nouvelle}")
+    return lignes
 
 
 def _auteur(projet) -> str:
@@ -1256,6 +1289,9 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--questions", action="store_true",
                    help=trad("avec `request` : des questions de cadrage d'un besoin, ouvertes, auxquelles "
                              "l'humain répond librement"))
+    s.add_argument("--protected", action="store_true",
+                   help=trad("avec `request` : écrit dans « Éléments cités » chaque fichier protégé à approuver, "
+                             "son chemin et son empreinte nouvelle, sur sa ligne"))
     s.add_argument("--need", metavar="B-NNNN", help=trad("avec `task` : le besoin ouvert que la tâche sert"))
     s.add_argument("--task", metavar=trad("TITRE"), help=trad("avec `need` : crée aussi sa tâche, quand la "
                                                              "correction est évidente"))

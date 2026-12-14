@@ -492,6 +492,10 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
                              erreur=erreur_(e))]])
     ajouter(INFO, _blocs(_hooks(racine)))
     try:
+        ajouter(INFO, _blocs(moteur_en_place(projet)))
+    except Exception as e:
+        ajouter(INFO, [[trad("moteur   : illisible ({erreur})", erreur=erreur_(e))]])
+    try:
         from socle import context as contexte
 
         ajouter(INFO, _blocs(contexte.bilan_adoption(projet)))
@@ -800,6 +804,19 @@ def copies_en_retard(projet: config.Projet) -> list[str]:
     return [trad("copies   : !! mode amont : {n} copie(s) protégée(s) diffèrent de ce que l'installeur poserait : "
                  "{liste} — le projet ne tourne pas sur ce que le moteur installe ; les remettre, l'installeur "
                  "relancé en mode amont, passe par une demande", n=len(retard), liste=", ".join(retard))]
+
+
+def moteur_en_place(projet: config.Projet) -> list[str]:
+    """La copie du moteur que le projet a : sa version, et sa dernière note
+    de version, que la version ne dit pas tant que le socle est en chantier
+    (B-0435). Rien en mode amont, où le moteur est la source."""
+    if projet.mode == config.MODE_AMONT:
+        return []
+    from socle import installer as installeur
+
+    note = installeur.derniere_note(installeur.identifiants_des_notes(projet.racine / projet.dossier_moteur / "socle"))
+    return [trad("moteur   : {version}, {note}", version=projet.lock.get("version") or "?",
+                 note=installeur.note_dite(note))]
 
 
 def _git(racine, projet, borne: bool = False) -> list[tuple[int, list[str]]]:

@@ -28,8 +28,9 @@ never choosing it.
      the fingerprint of the version read (`- B-NNNN@xxxxxxxx — what it is,
      in one sentence`); never an identifier alone. A protected file to
      have approved, those of an update, is written there on its own line,
-     its path and its new fingerprint, nothing else (`python3 .socle/socle
-     check` gives them): these lines need no description.
+     its path and its new fingerprint, nothing else: these lines need no
+     description, and `python3 .socle/socle new request "<decision>"
+     --protected` writes them.
    - **Where to look**: a link to each document to read
      (`python3 .socle/socle url <path>`), and what to check there.
    - **Options**: for each, the effort, the risk, the reversibility.

@@ -14,6 +14,36 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-14-g — The update and the state give the last release note of the engine copy
+
+The engine's version does not move from one distribution to the next
+while the socle is under construction: an update that brought
+twenty-eight notes announced itself with the same version on both sides of its arrow. The
+update line now names, next to each version, the last release note of
+the previous copy and that of the new one (“no release notes” for a copy
+that had none), and `socle state` gives, on its “engine” line, the
+version and the last note of the copy in place.
+
+To do: nothing.
+
+## 2026-12-14-f — The request that approves an update gets its fingerprint lines from an option
+
+The request that approves an update's protected files, in a cloud
+session where the human has no terminal for `socle approve`, was filled
+in by hand: one line per file, its path and its fingerprint, extracted
+from `socle check`. `python3 .socle/socle new request "<decision>"
+--protected` now writes them into “Cited elements”, one per protected
+file changed since the last commit that nothing validates, with the
+fingerprint the check expects, or the word “deleted”. With no file to
+approve, the command refuses and writes nothing. The `socle-request`
+skill and the guide say so, and the “What now” step that tells the
+approval in a cloud session names the option, then gives its three cases
+each on its own sub-point: the default branch that requires the socle CI,
+the one that does not, the session that had to add the socle's
+repository.
+
+To do: nothing.
+
 ## 2026-12-14-e — The pre-push hook no longer runs the adapter steps for a range that changes only the memory
 
 The pre-push hook ran the adapter's fast steps on every push, even when

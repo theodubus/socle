@@ -24,8 +24,9 @@ réponse mot pour mot, sans jamais la choisir.
    - **Éléments cités** : chaque identifiant décrit en clair, avec
      l'empreinte de la version lue (`- B-NNNN@xxxxxxxx — ce que c'est, en
      une phrase`), jamais seul. Un fichier protégé à approuver (ceux d'une
-     mise à jour) s'y écrit seul sur sa ligne, chemin et empreinte nouvelle
-     (`python3 .socle/socle check` les donne), sans description.
+     mise à jour) s'y écrit seul sur sa ligne, chemin et empreinte nouvelle,
+     sans description : `python3 .socle/socle new request "<décision>"
+     --protected` les y écrit.
    - **Où regarder** : un lien vers chaque document à lire
      (`python3 .socle/socle url <chemin>`), et ce qu'il faut y vérifier.
    - **Options** : pour chacune, l'effort, le risque, la réversibilité.
