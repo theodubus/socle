@@ -105,15 +105,15 @@ La passation écrite avec `--scheduled` (plus haut, `socle-batch` rangé) :
    quand la fusion l'a supprimée ; `outcome_branch` la branche de travail ;
    `model` celui de
    cette session ; `effort` le sien, qui ne s'hérite pas (refusé, l'appel
-   se refait sans lui) ; `title` « Passation — <lot> — part le <jour> à
-   <heure de l'humain> » ; `tags` `["passation"]`.
+   se refait sans lui) ; `title` et `append_system_prompt`, le `titre` et
+   la `consigne` que la garde imprime ; `tags` `["passation"]`.
 2. `create_trigger` : `name` « Passation — <dépôt> » ;
    `persistent_session_id` la session créée ; `run_once_at` l'heure de
    départ que la garde imprime (`départ`), sinon celle du moment ;
    `prompt` « reprends — session programmée » ; `initiation`
    `own_followup`.
-3. Le récap donne le lien de la session créée, son heure et comment
-   l'arrêter ; `Ensuite :` le dit.
+3. `Ensuite :`, jamais `Pour toi :`, donne le lien de la session créée,
+   son heure et comment l'arrêter.
 
 Si un appel échoue, la session créée s'archive, et le prompt à copier
 remplace la passation programmée, le récap disant pourquoi.

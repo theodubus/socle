@@ -103,15 +103,15 @@ The handoff written with `--scheduled` (above, `socle-batch` tidied up):
    address; `source_revision` the work branch, or the default branch
    when the merge deleted it; `outcome_branch` the work branch; `model` this
    session's; `effort` its own, which is not inherited (refused, the call
-   is made again without it); `title` "Handoff — <batch> — leaves on
-   <day> at <human's time>"; `tags` `["passation"]`.
+   is made again without it); `title` and `append_system_prompt`, the
+   `title` and the `instruction` the guard prints; `tags` `["passation"]`.
 2. `create_trigger`: `name` "Handoff — <repository>";
    `persistent_session_id` the created session; `run_once_at` the
    departure time the guard prints (`departure`), otherwise that of the
    moment; `prompt` "resume — scheduled session"; `initiation`
    `own_followup`.
-3. The recap gives the link of the created session, its time and how to
-   stop it; `Next:` says so.
+3. `Next:`, never `For you:`, gives the link of the created session, its
+   time and how to stop it.
 
 If a call fails, the created session is archived, and the prompt to copy
 replaces the scheduled handoff, the recap saying why.

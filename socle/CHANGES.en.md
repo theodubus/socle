@@ -14,6 +14,62 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-14-k — The session woken by its scheduled handoff archives the finished sessions of its chain
+
+Each scheduled handoff creates a new session, and nobody archived the
+old ones: the human's list of sessions grew with all of them. The
+"Chain" step of the resumption, which the guard prints, now has the
+session woken by the scheduled task archive the finished sessions of
+its chain, from creator to creator up to the first one already
+archived, skipping those that work, wait for the human, have unpushed
+work or that a scheduled task targets; it keeps itself, and the recap names them.
+
+To do: nothing.
+
+## 2026-12-14-j — How to stop the scheduled session goes under "Next", never under "For you"
+
+`socle-handoff` had the recap give the link of the scheduled session,
+its time and how to stop it, without saying where: recaps put it under
+"For you", as a step to take. Step 3 of "Scheduling" now says that
+`Next:` gives them, never `For you:`.
+
+To do: nothing.
+
+## 2026-12-14-i — The session that a scheduled handoff creates no longer reports back to its creator
+
+The platform has any session created by `create_session` report back to
+its creator, unless told otherwise: after a handoff, the creator is
+done, and that message woke it up for nothing, its whole context read
+again, some 4 dollars at public prices on each handoff in a measured project. The
+guard of a scheduled handoff now prints, after the name of the session
+to create, `instruction:` the text that `socle-handoff` passes to it as
+`append_system_prompt`: not to report back, its work being read in the
+memory and in its recap.
+
+To do: nothing.
+
+## 2026-12-14-h — The name of a cloud session gives its status, its time, its repository, its batch and its subject
+
+Among the human's sessions, which mix several repositories, the name of
+a scheduled session no longer changed after its creation, and the ones
+they open were called "Resume". `python3 .socle/socle session-title
+<status> [subject]` now computes the name
+`<status> <DD/MM HH:MM> · <repository> · <batch> · <subject>`: four
+statuses, what the human has to do (⏳ `scheduled`, ▶️ `running`,
+✋ `yours`, ✅ `done`, with `--next` for `→ <time>` of a scheduled
+follow-up), the session's start time read in its transcript, the batch
+in progress, or the last one closed since that start, and its subject. The guard of a scheduled handoff prints the
+⏳ name of the session to create (`title:`), which `socle-handoff`
+passes to `create_session`; `socle-resume` has the session named at the
+end of each turn that acts. The time is read in the time zone of
+`[sessions] timezone` of the guardrails, a free setting; without it, the
+machine's, UTC in a cloud session.
+
+To do: write in `.socle/guardrails.toml` the `[sessions]` section, with
+`timezone` set to the human's time zone, an IANA name
+(`timezone = "Europe/Paris"`, for example), if it is known; otherwise,
+ask them.
+
 ## 2026-12-14-g — The update and the state give the last release note of the engine copy
 
 The engine's version does not move from one distribution to the next

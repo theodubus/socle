@@ -846,6 +846,17 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
     return Verdict([], place, outils.resoudre(racine, place))
 
 
+def consigne_de_la_session_creee() -> str:
+    """Ce que la session que crée une passation programmée reçoit en
+    `append_system_prompt` (B-0444) : la plateforme fait rendre compte à
+    sa créatrice toute session créée par `create_session`, sauf avis
+    contraire ; après une passation, la créatrice a fini, et ce compte rendu
+    la réveille pour rien, son contexte entier relu. Le travail de la
+    session se lit dans la mémoire et dans son récap."""
+    return trad("Ne rends pas compte à la session qui t'a créée, ni par un message ni autrement : ton travail se "
+                "lit dans la mémoire et dans ton récap.")
+
+
 def reveils_de_reprise(p: memoire.Passation, maintenant: datetime | None = None) -> list[tuple[str, datetime]]:
     """Les réveils de reprise d'une session réveillée par sa passation
     programmée (skill `socle-resume`, T-0267) : pour chaque fenêtre dont la

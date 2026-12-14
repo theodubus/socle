@@ -1054,6 +1054,19 @@ def cmd_handoff(args) -> int:
         if depart != p.depart:
             print(trad("  l'heure de départ écrite, {heure}, est passée : la minute qui suit",
                        heure=p.depart.strftime(passation.FORMAT_HEURE)))
+        # Le nom de la session à créer, à son heure de départ (B-0442) :
+        # `socle-handoff` le passe à `create_session`.
+        from socle import sessions
+
+        try:
+            print(trad("titre : {nom}", nom=sessions.nom_de_la_session(projet, "scheduled", depart=depart)))
+        except sessions.NomRefuse as refus:
+            print(trad("titre : incalculable — {raison}", raison=refus))
+        # La consigne de la session à créer (`append_system_prompt`, B-0444) :
+        # la plateforme lui fait rendre compte à sa créatrice, sauf avis
+        # contraire ; après une passation, personne ne lit ce compte rendu,
+        # qui réveille pourtant la créatrice.
+        print(trad("consigne : {texte}", texte=passation.consigne_de_la_session_creee()))
     if p.attente:
         print(p.attente)
     # Chaque étape de la reprise, numérotée : la session neuve les suit sans
@@ -1063,6 +1076,24 @@ def cmd_handoff(args) -> int:
     print(trad("Étapes de la reprise :"))
     for i, etape in enumerate(passation.etapes(projet, p, trouvee.verdict, hooks.fusion_permise(projet)), 1):
         print(f"{i}. {etape}")
+    return 0
+
+
+def cmd_session_title(args) -> int:
+    """Le nom d'une session cloud (B-0442, module `sessions`) : l'agent le
+    pose par `set_session_title`, à la fin de chaque tour qui agit (skill
+    `socle-resume`)."""
+    from socle import sessions
+
+    projet = _projet(args)
+    try:
+        depart = sessions.instant(args.start) if args.start else None
+        suite = sessions.instant(args.next) if args.next else None
+        print(sessions.nom_de_la_session(projet, args.status, " ".join(args.subject) or None, depart, suite,
+                                         args.batch, args.tz))
+    except sessions.NomRefuse as refus:
+        print(trad("`socle session-title` : {raison}", raison=refus), file=sys.stderr)
+        return 2
     return 0
 
 
@@ -1148,7 +1179,7 @@ GROUPES = {
                                   "approve", "reviewed", "private install"],
     a_traduire("pour l'agent"): ["new", "show", "url", "review", "verify", "check", "next-id", "private",
                                  "mutation-verdict", "mutation-run", "renumber", "archive", "start", "close",
-                                 "handoff", "prune-branches", "checks"],
+                                 "handoff", "session-title", "prune-branches", "checks"],
     a_traduire("internes (hooks, CI, moteur)"): ["hook", "ci", "selftest", "fingerprint"],
 }
 
@@ -1499,6 +1530,25 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--since", metavar="HEURE", help=trad("avec `check`, pour la garde seule : l'heure de la "
                                                          "passation, en UTC (par défaut : la date de --head)"))
     s.set_defaults(f=cmd_handoff)
+
+    s = sp.add_parser("session-title", help=trad("le nom d'une session cloud, que l'agent pose "
+                                                 "(`set_session_title`) : `<statut> <JJ/MM HHhMM> · <dépôt> · <lot> "
+                                                 "· <sujet>`"))
+    s.add_argument("status", choices=("scheduled", "running", "yours", "done"),
+                   help=trad("ce que l'humain doit faire : `scheduled` (⏳) programmée, pas encore partie ; "
+                             "`running` (▶️) le travail continue sans lui ; `yours` (✋) rien ne repart sans lui, une "
+                             "décision, une action ou un blocage que le sujet nomme, jamais un point permanent du "
+                             "récap ; `done` (✅) rien ne l'y attend"))
+    s.add_argument("subject", nargs="*", help=trad("le sujet en quelques mots ; par défaut, celui du titre du lot"))
+    s.add_argument("--start", metavar="HEURE", help=trad("le départ de la session (ISO 8601, UTC sans fuseau, ou "
+                                                         "secondes depuis 1970) ; par défaut, le premier "
+                                                         "enregistrement de sa transcription"))
+    s.add_argument("--next", metavar="HEURE", help=trad("avec `done` : l'heure de la suite programmée, `→ <heure>`"))
+    s.add_argument("--batch", metavar="L-NNNN", help=trad("le lot ; par défaut, le lot en cours, ou le prochain pour "
+                                                          "`scheduled`"))
+    s.add_argument("--tz", metavar="FUSEAU", help=trad("le fuseau de l'humain (IANA) ; par défaut, `[sessions] "
+                                                       "timezone` des garde-fous, sinon celui de la machine"))
+    s.set_defaults(f=cmd_session_title)
 
     s = sp.add_parser("prune-branches", help=trad("supprime sur l'origine les branches de l'agent déjà contenues "
                                                   "dans la branche par défaut ou la branche de travail poussée, "

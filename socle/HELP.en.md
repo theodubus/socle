@@ -342,6 +342,19 @@ handoff, it says so too. Accepted, it continues
 the open pull request of its branch, which becomes its own: it merges it
 if the policy allows the agent to; otherwise, you merge it.
 
+In a cloud session, the name of each session says what you have to do
+there: `<status> <DD/MM HH:MM> · <repository> · <batch> · <subject>`, the
+time of its start in yours (`[sessions] timezone` of the guardrails,
+which the agent sets), and one of four statuses: ⏳ scheduled, not
+started yet; ▶️ the work goes on without you; ✋ nothing starts again
+without you, a decision, an action or a blocker that the subject names;
+✅ finished, followed by "→ <time>" when a follow-up is scheduled. The
+agent sets it at the end of each turn that acts (`python3 .socle/socle
+session-title`). A session woken by its scheduled handoff archives the
+finished sessions that preceded it in the chain: your list keeps the
+finished session just before a scheduled one, or the last one of a
+finished chain.
+
 A prototype not meant to be merged is done on a disposable branch, named
 `proto/…` (or with another prefix declared in `[branches] disposable` of the
 guardrails). The socle's CI does not judge it on push, and the dead

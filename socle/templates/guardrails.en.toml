@@ -60,6 +60,12 @@ fast_max_seconds = 300
 # its batches under it. Lowering the threshold is free.
 max_tasks = 9
 
+[sessions]
+# The human's time zone, an IANA name: the time in the name of cloud sessions
+# is read in it (`socle session-title`). Absent, the machine's, UTC in a
+# cloud session. Setting it is free.
+# timezone = "Europe/Paris"
+
 [references]
 # Files where each cited identifier, link and path must exist.
 scan = ["**/*.md"]

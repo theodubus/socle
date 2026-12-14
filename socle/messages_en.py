@@ -4934,4 +4934,47 @@ MESSAGES: dict[str, str] = {
     "rang":
         "{a} and {b} are ranked by their number, with no `after` or rank between them — their order is yet to be "
         "chosen, by a rank",
+    "fuseau inconnu : {nom} — un nom IANA, `Europe/Paris` par exemple ({erreur})":
+        "unknown time zone: {nom} — an IANA name, `Europe/Paris` for example ({erreur})",
+    "instant illisible : {texte} — une heure ISO 8601 (2026-12-14T21:04:00Z) ou des secondes depuis 1970":
+        "unreadable instant: {texte} — an ISO 8601 time (2026-12-14T21:04:00Z) or seconds since 1970",
+    "statut inconnu : {statut} — {connus}":
+        "unknown status: {statut} — {connus}",
+    "`--next` ne va qu'avec `done` : la suite programmée d'une session terminée":
+        "`--next` only goes with `done`: the scheduled follow-up of a finished session",
+    "titre : {nom}":
+        "title: {nom}",
+    "titre : incalculable — {raison}":
+        "title: cannot be computed — {raison}",
+    "`socle session-title` : {raison}":
+        "`socle session-title`: {raison}",
+    "le nom d'une session cloud, que l'agent pose (`set_session_title`) : `<statut> <JJ/MM HHhMM> · <dépôt> · "
+    "<lot> · <sujet>`":
+        "the name of a cloud session, which the agent sets (`set_session_title`): `<status> <DD/MM HH:MM> · "
+        "<repository> · <batch> · <subject>`",
+    "ce que l'humain doit faire : `scheduled` (⏳) programmée, pas encore partie ; `running` (▶️) le travail "
+    "continue sans lui ; `yours` (✋) rien ne repart sans lui, une décision, une action ou un blocage que le sujet "
+    "nomme, jamais un point permanent du récap ; `done` (✅) rien ne l'y attend":
+        "what the human has to do: `scheduled` (⏳) scheduled, not started yet; `running` (▶️) the work goes on "
+        "without them; `yours` (✋) nothing starts again without them, a decision, an action or a blocker that the "
+        "subject names, never a standing point of the recap; `done` (✅) nothing waits for them there",
+    "le sujet en quelques mots ; par défaut, celui du titre du lot":
+        "the subject in a few words; by default, the one in the batch's title",
+    "le départ de la session (ISO 8601, UTC sans fuseau, ou secondes depuis 1970) ; par défaut, le premier "
+    "enregistrement de sa transcription":
+        "the session's start (ISO 8601, UTC without a time zone, or seconds since 1970); by default, the first "
+        "record of its transcript",
+    "avec `done` : l'heure de la suite programmée, `→ <heure>`":
+        "with `done`: the time of the scheduled follow-up, `→ <time>`",
+    "le lot ; par défaut, le lot en cours, ou le prochain pour `scheduled`":
+        "the batch; by default, the batch in progress, or the next one for `scheduled`",
+    "le fuseau de l'humain (IANA) ; par défaut, `[sessions] timezone` des garde-fous, sinon celui de la machine":
+        "the human's time zone (IANA); by default, `[sessions] timezone` of the guardrails, otherwise the "
+        "machine's",
+    "consigne : {texte}":
+        "instruction: {texte}",
+    "Ne rends pas compte à la session qui t'a créée, ni par un message ni autrement : ton travail se lit dans la "
+    "mémoire et dans ton récap.":
+        "Do not report back to the session that created you, by a message or otherwise: your work is read in the "
+        "memory and in your recap.",
 }

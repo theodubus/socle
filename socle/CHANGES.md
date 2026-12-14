@@ -15,6 +15,65 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-14-k — La session réveillée par sa passation programmée archive les sessions finies de sa chaîne
+
+Chaque passation programmée crée une session neuve, et personne
+n'archivait les anciennes : la liste des sessions de l'humain
+s'allongeait de toutes. L'étape « Chaîne » de la reprise, que la garde
+imprime, fait désormais archiver à la session réveillée par la tâche
+programmée les sessions terminées de sa chaîne, de créatrice en
+créatrice jusqu'à la première déjà archivée, en sautant celles qui
+travaillent, attendent l'humain, ont du travail non poussé ou qu'une
+tâche programmée vise ; elle
+se garde, et le récap les nomme.
+
+À faire : rien.
+
+## 2026-12-14-j — La façon d'arrêter la session programmée va sous « Ensuite », jamais sous « Pour toi »
+
+`socle-handoff` faisait donner, dans le récap, le lien de la session
+programmée, son heure et comment l'arrêter, sans dire où : des récaps
+la rangeaient sous « Pour toi », comme un geste à faire. L'étape 3 de
+« Programmer » dit désormais que `Ensuite :` les donne, jamais
+`Pour toi :`.
+
+À faire : rien.
+
+## 2026-12-14-i — La session que crée une passation programmée ne rend plus compte à sa créatrice
+
+La plateforme fait rendre compte à sa créatrice toute session créée par
+`create_session`, sauf avis contraire : après une passation, la
+créatrice a fini, et ce message la réveillait pour rien, son contexte
+entier relu, quelque 4 dollars au prix public à chaque passation dans
+un projet mesuré. La garde d'une passation programmée imprime désormais, après le
+nom de la session à créer, `consigne :` le texte que `socle-handoff`
+lui passe en `append_system_prompt` : ne pas rendre compte, son travail
+se lisant dans la mémoire et dans son récap.
+
+À faire : rien.
+
+## 2026-12-14-h — Le nom d'une session cloud dit son statut, son heure, son dépôt, son lot et son sujet
+
+Parmi les sessions de l'humain, qui mêlent plusieurs dépôts, le nom
+d'une session programmée ne changeait plus après sa création, et celles
+qu'il ouvre s'appelaient « Reprends ». `python3 .socle/socle
+session-title <statut> [sujet]` calcule désormais le nom
+`<statut> <JJ/MM HHhMM> · <dépôt> · <lot> · <sujet>` : quatre statuts,
+ce que l'humain doit faire (⏳ `scheduled`, ▶️ `running`, ✋ `yours`,
+✅ `done`, avec `--next` pour `→ <heure>` d'une suite programmée), l'heure
+de départ de la session lue dans sa transcription, le lot en cours, ou
+le dernier clos depuis ce départ, et son sujet. La garde d'une passation programmée imprime le nom ⏳ de la
+session à créer (`titre :`), que `socle-handoff` passe à
+`create_session` ; `socle-resume` fait nommer la session à la fin de
+chaque tour qui agit. L'heure se lit dans le fuseau de
+`[sessions] timezone` des garde-fous, un réglage libre ; sans lui, celui
+de la machine, UTC dans une session cloud.
+
+À faire : écrire dans `.socle/guardrails.toml` la section `[sessions]`,
+avec `timezone` réglé au fuseau de l'humain, un nom IANA
+(`timezone = "Europe/Paris"`, par exemple), s'il est connu ; sinon, le
+lui demander.
+
 ## 2026-12-14-g — La mise à jour et l'état disent la dernière note de version de la copie du moteur
 
 La version du moteur ne bouge pas d'une distribution à l'autre tant que

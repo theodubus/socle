@@ -106,6 +106,11 @@ removes its own (`delete_trigger`): nothing in it is to resume, and the
 next turn that leaves some re-arms them. They are also removed when a session
 that hands over tidies up, and when the human says to stop.
 
+A turn that acts ends by naming the session (`set_session_title`): the
+first time, the output of `python3 .socle/socle session-title <status>
+"<subject>"` (`--help`); afterwards, that name, with its status, batch or
+subject changed.
+
 ## On waking: check first
 
 A message that starts with "Resume after limit":

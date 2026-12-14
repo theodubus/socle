@@ -59,6 +59,9 @@ REGLES = [
     (("adoption", "tolerated", "*"), "tolere"),
     (("thirdparty", "paths"), "inclus"),
     (("branches", "disposable"), "inclus"),
+    # Le fuseau de l'humain, où se lit l'heure du nom des sessions (B-0442) :
+    # un affichage, qui ne garde rien.
+    (("sessions", "timezone"), "libre"),
 ]
 
 # Une clé qui a une valeur par défaut : absente, elle la vaut, et l'écrire

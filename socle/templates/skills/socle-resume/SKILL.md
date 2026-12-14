@@ -112,6 +112,11 @@ reprendre, et le prochain tour qui en laisse les réarme. Ils se retirent aussi
 au rangement d'une session qui passe la main, et quand l'humain dit
 d'arrêter.
 
+Un tour qui agit finit par nommer la session (`set_session_title`) : au
+premier, la sortie de `python3 .socle/socle session-title <statut>
+"<sujet>"` (`--help`) ; ensuite, ce nom, son statut, son lot ou son sujet
+changés.
+
 ## Au réveil : vérifier d'abord
 
 Un message qui commence par « Reprise après limite » :
