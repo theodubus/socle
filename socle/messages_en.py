@@ -96,8 +96,10 @@ MESSAGES: dict[str, str] = {
         "to delete: `{branche}` ({sha})",
     "supprimée : `{branche}` ({sha}) — la recréer : `git push origin {tete}:refs/heads/{branche}`":
         "deleted: `{branche}` ({sha}) — to recreate it: `git push origin {tete}:refs/heads/{branche}`",
-    "refusée par l'origine : `{branche}` — {raison} ; elle revient à l'humain":
-        "refused by the origin: `{branche}` — {raison}; it is the human's",
+    "refusée par l'origine : `{branche}` — {raison} ; elle revient à l'humain, que l'état la lui donne : aucun "
+    "besoin `pour : humain` à écrire":
+        "refused by the origin: `{branche}` — {raison}; it is the human's, and the state gives it to them: no "
+        "`for : human` need to write",
     "laissée : `{branche}` — {raison}":
         "left alone: `{branche}` — {raison}",
     "aucune branche de l'agent à supprimer":
@@ -456,6 +458,10 @@ MESSAGES: dict[str, str] = {
         "({sha}) is not in the default branch: the outgoing range is judged from it, as if the branch were still "
         "there. Deleting the remote branch is not a way out. If it was merged, `git fetch` makes the merge known to "
         "this clone.",
+    "socle — étapes de l'adaptateur non lancées : chaque commit qui part ne change que la mémoire (`{memoire}`), "
+    "qu'elles ne lisent pas ; la CI refait tout.":
+        "socle — adapter steps not run: each outgoing commit changes only the memory (`{memoire}`), which they do "
+        "not read; CI redoes everything.",
     "décision":
         "decision",
     "action":
@@ -472,6 +478,10 @@ MESSAGES: dict[str, str] = {
         "them, and CI no longer finds them",
     " (liste du dernier fetch, que l'origine n'a pas confirmée : `git fetch --prune origin` la rafraîchit)":
         " (list from the last fetch, which the origin did not confirm: `git fetch --prune origin` refreshes it)",
+    "supprimer la branche distante `{branche}` : chacun des fichiers qu'elle change est déjà, identique, dans la "
+    "branche par défaut, arrivé par un autre commit ; seuls ses commits propres se perdent avec elle":
+        "delete the remote branch `{branche}`: each file it changes is already, identical, in the default branch, "
+        "brought by another commit; only its own commits are lost with it",
     "supprimer la branche distante `{branche}`, déjà contenue dans la branche par défaut":
         "delete the remote branch `{branche}`, already contained in the default branch",
     "supprimer la branche distante `{branche}`, déjà contenue dans `{travail}`, la branche de travail poussée : son "

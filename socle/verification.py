@@ -47,6 +47,13 @@ LIGNE_D_ECHEC = re.compile(r"(?i)^\W*(?:fail|failed|failure|error|échec)\b|\b(?
 MAXIMUM_LIGNES_D_ECHEC = 10
 
 
+def hors_des_etapes(projet: config.Projet) -> tuple[str, ...]:
+    """Les débuts des chemins que les étapes de l'adaptateur ne lisent pas :
+    la mémoire (B-0086). Leur marque ne les compte pas, et le hook avant
+    push ne les lance pas pour une plage qui ne change qu'eux (B-0433)."""
+    return (projet.chemins.memoire.rstrip("/") + "/",)
+
+
 def etapes_rapides(projet: config.Projet, rapport: Rapport, flux=None, refaire: bool = False) -> bool:
     """Les étapes rapides de l'adaptateur, sauf si elles ont déjà toutes passé
     sur ce contenu exact (fichiers non suivis compris) : la vérification que
@@ -58,8 +65,7 @@ def etapes_rapides(projet: config.Projet, rapport: Rapport, flux=None, refaire: 
     longue ; au-delà du seuil des garde-fous, un avertissement le dit à sa
     fin, puis sur la ligne qui dit les étapes déjà passées (B-0258)."""
     racine = projet.racine
-    hors = (projet.chemins.memoire.rstrip("/") + "/",)
-    marque = outils.empreinte_contenu(racine, hors) if outils.a_des_commits(racine) else ""
+    marque = outils.empreinte_contenu(racine, hors_des_etapes(projet)) if outils.a_des_commits(racine) else ""
     fichier = racine / MARQUE
     if marque and not refaire and fichier.is_file() and fichier.read_text().strip() == marque:
         if flux:

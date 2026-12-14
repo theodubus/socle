@@ -483,8 +483,11 @@ def _verifier_lien(ctx, chemin_doc: str, dossier: str, cible: str, historique: b
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", cible) or cible.startswith("//"):
         return None  # URL : jamais suivie, aucun service externe
     # Un lien s'écrit encodé (`%20` pour une espace, `%C3%A9` pour un « é ») :
-    # il désigne le chemin et l'ancre décodés.
-    chemin, _, ancre = (unquote(x) for x in cible.partition("#"))
+    # il désigne le chemin et l'ancre décodés. Un paramètre (`?v=…`) ne fait
+    # pas partie du nom du fichier : il se retire avant le décodage, comme
+    # l'ancre ; un `?` du nom s'écrit `%3F` (B-0440).
+    brut, _, ancre = cible.partition("#")
+    chemin, ancre = unquote(brut.partition("?")[0]), unquote(ancre)
     if chemin:
         cible_n = _normaliser_chemin(dossier, chemin)
         if not _existe(ctx, cible_n, historique) and not _ignore(ctx.racine, ctx.tete or "", cible_n) \

@@ -610,10 +610,14 @@ def _locale(projet: config.Projet, toutes: dict[tuple[datetime, str], Connue]) -
     p = memoire.lire_passation(texte)[0]
     if p is None:
         return []  # sa forme se juge par `memoire.format`
-    if p.estampille not in toutes:
+    porteur = _ecrite_par(racine, "HEAD", p, chemin)
+    # Poussée : l'origine la connaît (en tête d'une branche, ou retirée), ou
+    # le commit qui l'a écrite est sur une de ses branches, même réécrite
+    # depuis par un commit qui la modifie, dans un clone resté en retard sur
+    # sa branche (B-0437).
+    if p.estampille not in toutes and not (porteur and _branches_distantes(racine, contient=porteur)):
         return [trad("la passation de ce clone, écrite à {heure}, n'est pas poussée : aucune branche de {distant} ne "
                      "la porte ; pousser, puis relancer `socle handoff check`", heure=p.heure, distant=DISTANT)]
-    porteur = _ecrite_par(racine, "HEAD", p, chemin)
     apres = outils.git(racine, "rev-list", "HEAD", f"^{porteur}", "--not", f"--remotes={DISTANT}",
                        check=False).split() if porteur else []
     if apres:

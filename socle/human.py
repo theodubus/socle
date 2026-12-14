@@ -79,6 +79,44 @@ def branches_a_supprimer(projet: config.Projet) -> list[str]:
     return sorted(res)
 
 
+def branches_au_contenu_dans_le_defaut(projet: config.Projet) -> list[str]:
+    """Les branches distantes que la branche par défaut ne contient pas par
+    leurs commits, mais par leur contenu : chaque fichier qu'elles ont changé
+    depuis leur base commune y est, identique, arrivé par un autre commit
+    (une fusion par squash, un commit refait). Les supprimer ne perd que
+    leurs commits propres (B-0445). Mêmes exceptions que
+    `branches_a_supprimer`, et calculé comme elle sur le dernier fetch ; la
+    suppression par l'agent n'en juge pas (ADR-0114)."""
+    racine = projet.racine
+    defaut = outils.branche_par_defaut(racine)
+    if not defaut or not defaut.startswith("origin/"):
+        return []
+    courante = outils.branche_courante(racine) or ""
+    garder = projet.pol("human", "keep_branches", defaut=[]) or []
+    res = []
+    refs = outils.git(racine, "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin", check=False)
+    for ref in refs.split():
+        nom = ref.removeprefix("origin/")
+        if ref in ("origin", "origin/HEAD", defaut) or nom == courante or outils.correspond(nom, garder):
+            continue
+        if outils.git(racine, "rev-list", "--count", f"{defaut}..{ref}", check=False).strip() in ("", "0"):
+            continue
+        base = outils.git(racine, "merge-base", defaut, ref, check=False).strip()
+        if not base:
+            continue
+        # Un diff en échec (un clone partiel sans ses arbres, par exemple) ne
+        # dit rien : la branche n'est pas donnée à supprimer (la revue de
+        # L-0077).
+        try:
+            changes = set(outils.git(racine, "diff", "--no-renames", "--name-only", base, ref).split("\n"))
+            differents = set(outils.git(racine, "diff", "--no-renames", "--name-only", defaut, ref).split("\n"))
+        except outils.ErreurGit:
+            continue
+        if not (changes & differents) - {""}:
+            res.append(nom)
+    return sorted(res)
+
+
 def branches_contenues_dans_le_travail(projet: config.Projet) -> list[tuple[str, str]]:
     """Les branches distantes que la branche de travail poussée contient en
     entier, sans que la branche par défaut les contienne : (nom, branche
@@ -267,11 +305,12 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
     page = f"{depot}/branches" if depot else ""
     a_supprimer = branches_a_supprimer(projet)
     contenues = branches_contenues_dans_le_travail(projet)
+    au_contenu = branches_au_contenu_dans_le_defaut(projet)
     inactives = branches_inactives(projet)
     # Calculées sur le dernier fetch : l'origine dit celles qu'elle a encore,
     # interrogée seulement s'il y en a une à dire (B-0193).
     vivantes = (branches_de_l_origine(projet)
-                if a_supprimer or contenues or inactives else set())
+                if a_supprimer or contenues or au_contenu or inactives else set())
     note = ""
     disparues: list[tuple[str, int, int]] = []
     if vivantes is None:
@@ -283,9 +322,15 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
         # supprimée sans fusion, la branche qu'elle contenait perdrait ses
         # commits (B-0292).
         contenues = [(b, p) for b, p in contenues if b in vivantes and p.removeprefix("origin/") in vivantes]
+        au_contenu = [b for b in au_contenu if b in vivantes]
     # Une branche dite gardée ne se dit pas inactive en plus ; une que la
-    # branche de travail disparue ne garde plus peut l'être.
+    # branche de travail disparue ne garde plus peut l'être. Une branche dont
+    # la mémoire cite un commit qu'elle seule garde reste aux inactives, qui
+    # disent de l'étiqueter d'abord (B-0445).
     dites = {b for b, _ in contenues}
+    cites_du_contenu = commits_cites(projet) if au_contenu else set()
+    au_contenu = [b for b in au_contenu if b not in dites and not commits_cites_seuls(projet, b, cites_du_contenu)]
+    dites |= set(au_contenu)
     inactives = [i for i in inactives if i[0] not in dites]
     # Celles de l'agent, il les supprime lui-même ; un refus de l'origine
     # les redonne à l'humain.
@@ -310,6 +355,11 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
                                           "la branche de travail poussée : son contenu ne se perd pas ; une pull "
                                           "request ouverte qui en part se fermerait avec elle", branche=b,
                                           travail=poussee) + refusee(b) + note, page))
+    for b in au_contenu:
+        res.append(Element("action", trad("supprimer la branche distante `{branche}` : chacun des fichiers qu'elle "
+                                          "change est déjà, identique, dans la branche par défaut, arrivé par un "
+                                          "autre commit ; seuls ses commits propres se perdent avec elle",
+                                          branche=b) + refusee(b) + note, page))
     cites = commits_cites(projet) if inactives or disparues else set()
     # Une branche que l'origine n'a plus ne se propose plus ; mais si sa
     # référence, dans ce clone, garde seule un commit que la mémoire cite, un

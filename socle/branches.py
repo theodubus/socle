@@ -199,13 +199,17 @@ def _supprimer(projet: config.Projet, nom: str, tete: str) -> tuple[bool, str]:
 
 # Les lignes de la sortie de git qui disent pourquoi un push a échoué.
 LIGNE_D_ERREUR = re.compile(r"^(?:error|fatal|remote):|\[(?:remote )?rejected\]")
+# Celles de la négociation du push, qui ne disent rien du refus : git
+# l'écrit `fatal:` en session cloud, puis pousse quand même (B-0436).
+LIGNE_DE_NEGOCIATION = re.compile(r"negotiat")
 
 
 def raison_du_refus(sortie: str) -> str:
     """La raison d'un refus, lisible : les lignes d'erreur de git, sans le
     bruit qui les entoure (une négociation, `Done`) ; toute la sortie, sur
     une ligne, si aucune ne l'est. 300 caractères au plus."""
-    lignes = [" ".join(l.split()) for l in sortie.splitlines() if LIGNE_D_ERREUR.search(l.strip())]
+    lignes = [" ".join(l.split()) for l in sortie.splitlines()
+              if LIGNE_D_ERREUR.search(l.strip()) and not LIGNE_DE_NEGOCIATION.search(l)]
     return (" ; ".join(lignes) or " ".join(sortie.split()))[-300:]
 
 
@@ -286,8 +290,10 @@ def lignes(bilan: Bilan, essai: bool = False) -> list[str]:
         res.append(trad("supprimée : `{branche}` ({sha}) — la recréer : `git push origin {tete}:refs/heads/{branche}`",
                         branche=nom, sha=tete[:10], tete=tete))
     for nom, raison in bilan.refusees:
-        res.append(trad("refusée par l'origine : `{branche}` — {raison} ; elle revient à l'humain", branche=nom,
-                        raison=raison))
+        # L'état la donne à l'humain : un besoin `pour : humain` la
+        # doublerait dans ce qui lui revient (B-0436).
+        res.append(trad("refusée par l'origine : `{branche}` — {raison} ; elle revient à l'humain, que l'état la lui "
+                        "donne : aucun besoin `pour : humain` à écrire", branche=nom, raison=raison))
     for nom, raison in bilan.laissees:
         res.append(trad("laissée : `{branche}` — {raison}", branche=nom, raison=raison))
     if not res:

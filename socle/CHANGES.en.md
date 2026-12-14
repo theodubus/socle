@@ -14,6 +14,74 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-14-e — The pre-push hook no longer runs the adapter steps for a range that changes only the memory
+
+The pre-push hook ran the adapter's fast steps on every push, even when
+what was leaving changed only the memory: minutes of compiling and
+testing for the mere removal of a handoff, or for an update's request.
+When each commit of the outgoing range changes only files of the
+memory, which the steps do not read, it no longer runs them and says so
+in one line: the code that leaves is the one the remote branch already
+holds, or, for a new branch, the base and the origin's other branches:
+a cloud session starts its branch from the previous session's. A commit that also changes another
+file, or a merge that changes one, makes them run as before. The socle's
+checks are judged there as before, and CI redoes everything.
+
+To do: nothing.
+
+## 2026-12-14-d — The guard no longer refuses the resumption of a clone behind its branch whose handoff was rewritten
+
+A clone left on an old commit of its branch, its handoff pushed then
+rewritten since on the origin by `socle handoff write`, saw the guard
+refuse its resumption: “this clone's handoff, written at …, is not
+pushed”, while nothing was left to push. The clone's handoff now also
+counts as pushed when the commit that wrote it is on a branch of the
+origin, and the guard judges the most recent handoff of the origin. A
+handoff that no branch of the origin carries is still refused, as is a
+local commit after it.
+
+To do: nothing.
+
+## 2026-12-14-c — The state gives to delete a branch whose content is already in the default branch
+
+A branch whose commits are missing from the default branch, but whose
+every changed file is already there, identical, brought by another
+commit (a squash merge, a redone commit), only reached the human after
+seven days, as inactive, “to deliver or delete”: up to them to check
+that nothing was lost. The state now gives it to delete at once, saying
+that only its own commits are lost with it; a branch of which the
+memory cites a commit only it keeps stays to examine. `socle
+prune-branches` does not delete it: deletion by the agent is still
+judged on commits.
+
+To do: nothing.
+
+## 2026-12-14-b — A branch the origin refuses to delete reaches the human only once
+
+In a cloud session, the origin refuses `socle prune-branches` the
+deletion of the previous session's branch; the state then gives it to
+the human. The socle section of `AGENTS.md` also asked for a `for :
+human` need for that action: “what is up to the human” counted two for a
+single gesture. The line `socle prune-branches` prints for a refused
+branch now says that no `for : human` need is to be written, the state
+already giving it to the human. The kept reason of the refusal
+loses git's negotiation line (“fatal: --negotiate-only needs one or more
+--negotiation-tip=*”), which said nothing about the refusal.
+
+To do: an open `for : human` need that only asks to delete a branch the
+state already gives to delete is closed (`python3 .socle/socle close
+<ID>`).
+
+## 2026-12-14-a — The link check drops the query of a relative link
+
+A relative link followed by a query (`image.gif?v=de0fc1f5`, so that an
+image changes address with its content) was reported dead by
+`memoire.references` although the file existed: the check looked for a
+file named with the query. It now drops it, like the anchor; a `?` in a
+file name is written `%3F`.
+
+To do: nothing.
+
 ## 2026-12-07-p — The installer sets the whole automatic compaction window of each 1M model
 
 Claude Code bounds a session's context to 400,000 tokens by default and

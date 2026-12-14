@@ -15,6 +15,76 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-14-e — Le hook avant push ne lance plus les étapes de l'adaptateur pour une plage qui ne change que la mémoire
+
+Le hook avant push lançait les étapes rapides de l'adaptateur à chaque
+push, même quand ce qui partait ne changeait que la mémoire : des
+minutes de compilation et de tests pour le seul retrait d'une passation,
+ou pour la demande d'une mise à jour. Quand chaque commit de la plage
+qui part ne change que des fichiers de la mémoire, qu'elles ne lisent
+pas, il ne les lance plus et le dit d'une ligne : le code qui part est
+celui que la branche distante porte déjà, ou, pour une branche neuve,
+la base et les autres branches de l'origine : une session cloud part
+sa branche de celle de la session d'avant. Un commit qui change aussi un autre fichier, ou une fusion qui en
+change un, les fait lancer comme avant. Les contrôles du socle s'y
+jugent comme avant, et la CI refait tout.
+
+À faire : rien.
+
+## 2026-12-14-d — La garde ne refuse plus la reprise d'un clone en retard sur sa branche dont la passation a été réécrite
+
+Un clone resté sur un commit ancien de sa branche, sa passation poussée
+puis réécrite depuis sur l'origine par `socle handoff write`, voyait la
+garde refuser sa reprise : « la passation de ce clone, écrite à …, n'est
+pas poussée », alors que rien n'était à pousser. La passation du clone
+compte désormais pour poussée aussi quand le commit qui l'a écrite est
+sur une branche de l'origine, et la garde juge la passation la plus
+récente de l'origine. Une passation qu'aucune branche de l'origine ne
+porte reste refusée, de même qu'un commit local après elle.
+
+À faire : rien.
+
+## 2026-12-14-c — L'état donne à supprimer une branche dont le contenu est déjà dans la branche par défaut
+
+Une branche dont les commits manquent à la branche par défaut, mais dont
+chaque fichier changé y est déjà, identique, arrivé par un autre commit
+(une fusion par squash, un commit refait), ne revenait à l'humain
+qu'après sept jours, comme inactive, « à livrer ou à supprimer » : à lui
+de vérifier que rien ne s'y perdait. L'état la donne désormais à
+supprimer tout de suite, en disant que seuls ses commits propres se
+perdent avec elle ; une branche dont la mémoire cite un commit qu'elle
+seule garde reste à examiner. `socle prune-branches` ne la supprime pas :
+la suppression par l'agent reste jugée sur les commits.
+
+À faire : rien.
+
+## 2026-12-14-b — Une branche que l'origine refuse de supprimer ne revient qu'une fois à l'humain
+
+En session cloud, l'origine refuse à `socle prune-branches` la
+suppression de la branche de la session d'avant ; l'état la donne alors
+à l'humain. La section du socle d'`AGENTS.md` demandait en plus un
+besoin `pour : humain` pour cette action : « ce qui revient à l'humain »
+en comptait deux pour un seul geste. La ligne que `socle prune-branches`
+imprime pour une branche refusée dit désormais qu'aucun besoin `pour :
+humain` n'est à écrire, l'état la donnant déjà à l'humain. La raison
+gardée du refus perd la ligne de négociation de git (« fatal:
+--negotiate-only needs one or more --negotiation-tip=* »), qui ne disait
+rien du refus.
+
+À faire : un besoin `pour : humain` ouvert qui ne demande que de
+supprimer une branche que l'état donne déjà à supprimer se clôt
+(`python3 .socle/socle close <ID>`).
+
+## 2026-12-14-a — Le contrôle des liens retire le paramètre d'un lien relatif
+
+Un lien relatif suivi d'un paramètre (`image.gif?v=de0fc1f5`, pour
+qu'une image change d'adresse avec son contenu) était tenu pour mort par
+`memoire.references`, le fichier existant : le contrôle cherchait un
+fichier nommé avec le paramètre. Il le retire désormais, comme l'ancre ;
+un `?` du nom d'un fichier s'écrit `%3F`.
+
+À faire : rien.
+
 ## 2026-12-07-p — L'installeur pose la fenêtre de compactage automatique entière de chaque modèle à 1M
 
 Claude Code borne par défaut le contexte d'une session à 400 000 jetons
