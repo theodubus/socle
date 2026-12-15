@@ -15,6 +15,40 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-15-b — La fin de tour dit quand changer de session paie
+
+Une session dont le contexte a beaucoup grandi relit tout à chaque appel,
+et rien ne disait sa taille : chez un projet, une session à plus de
+395 000 jetons a traité sur place un nouveau tour de retours. La fin de
+tour lit désormais, dans la transcription, le contexte du premier et du
+dernier appel ; quand un tour de travail de 40 appels y relirait plus
+qu'une session neuve, ce qu'elle relirait pour reprendre déduit, au-delà
+des 5 millions de jetons de la passation et de la reprise, elle le dit à
+l'humain à chaque tour, et une fois par session à l'agent, sans lui faire
+redire son récap. Le skill `socle-batch` dit le même critère au début
+d'un tour qui reprend un lot ouvert sur un message de l'humain ; trois
+de ses indications passent ailleurs sans changer : la commande qui
+répare un identifiant pris deux fois, au refus du contrôle de la
+mémoire ; le `utilization` des fenêtres, à l'aide de `--usage` ; la
+raison de lire le contexte dans la transcription, au guide.
+
+À faire : rien ; la mise à jour remet le skill.
+
+## 2026-12-15-a — La fin de tour refuse un message écrit surtout dans une autre langue que celle du projet
+
+La section du socle veut les messages et les récaps dans la langue du
+projet, même quand l'outil relance dans une autre ; chez un projet, un
+agent a écrit plusieurs récaps en anglais, seules leurs lignes « Pour
+toi » et « Ensuite » en français, et la fin de tour les laissait passer.
+Elle juge désormais la langue de la prose du dernier message, hors des
+blocs de code, du code en ligne, des citations et des liens, à ses mots
+outils, au-delà d'une vingtaine : écrite surtout dans une autre langue,
+elle refuse une fois, et demande de redire le message en entier dans la
+langue du projet. Un message court, ou fait surtout de code et de
+citations, passe comme avant.
+
+À faire : rien.
+
 ## 2026-12-14-k — La session réveillée par sa passation programmée archive les sessions finies de sa chaîne
 
 Chaque passation programmée crée une session neuve, et personne

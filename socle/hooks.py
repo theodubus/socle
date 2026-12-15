@@ -38,7 +38,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from socle import (commands as commandes, config, requests as demandes, memory as memoire, utils as outils,
+from socle import (commands as commandes, config, messages, requests as demandes, memory as memoire, utils as outils,
                    private as prive)
 from socle.messages import a_traduire, trad
 
@@ -2815,11 +2815,14 @@ def stop(projet: config.Projet, entree: dict) -> int:
     # bloque pour un autre contrôle (B-0258). De même, une passation en
     # attente que des commits poussés après elle rendent caduque (B-0412,
     # D-0268).
+    # Le contexte de la session, quand changer de session paie (B-0439,
+    # ADR-0140) : dit à l'humain à chaque tour, avec le reste.
+    mesure = mesure_du_contexte(entree)
     duree = "\n\n".join(x for x in ("\n".join(_avertissements(rapport, (verification.CONTROLE_DUREE,))),
-                                    passation.alerte_caduque(projet)) if x) or None
+                                    passation.alerte_caduque(projet), alerte_du_contexte(mesure)) if x) or None
     if rapport.reussi:
         compteur.unlink(missing_ok=True)
-        return exiger_recap(projet, entree, avertissement=duree)
+        return exiger_recap(projet, entree, avertissement=duree, contexte=mesure)
     # Le compteur appartient à sa session : une session nouvelle ne commence
     # pas à l'escalade sur les échecs d'une autre (relevé de la passe de
     # recul, F).
@@ -2869,6 +2872,52 @@ def stop(projet: config.Projet, entree: dict) -> int:
     return 0
 
 
+def _nombre(n: float, decimales: int = 0) -> str:
+    """Un nombre écrit dans la langue des messages : « 268 647 », « 6,4 » ;
+    « 268,647 », « 6.4 »."""
+    texte = f"{n:,.{decimales}f}"
+    if messages.langue() == messages.FRANCAIS:
+        texte = texte.replace(",", " ").replace(".", ",")
+    return texte
+
+
+def mesure_du_contexte(entree: dict) -> tuple[int, int] | None:
+    """B et C, le contexte du premier et du dernier appel de la conversation,
+    lus dans la transcription que la fin de tour reçoit ; `None` sans elle."""
+    from socle import consumption as consommation
+
+    chemin = entree.get("transcript_path")
+    return consommation.contexte_de_la_session(Path(chemin)) if chemin else None
+
+
+def alerte_du_contexte(mesure: tuple[int, int] | None) -> str | None:
+    """La ligne qui dit à l'humain la taille du contexte, quand un tour de
+    travail y coûte plus que dans une session neuve (ADR-0140) ; `None`
+    sinon."""
+    from socle import consumption as consommation
+
+    if not mesure or not consommation.changer_de_session_paie(*mesure):
+        return None
+    premier, dernier = mesure
+    return trad("Contexte de la session : {c} jetons, {b} à son premier appel. Un tour de travail y relirait quelque "
+                "{x} millions de jetons de plus que dans une session neuve, au-delà des {s} millions que coûtent la "
+                "passation et la reprise : la suite gagne à se faire dans une session neuve.",
+                c=_nombre(dernier), b=_nombre(premier),
+                x=_nombre(consommation.surcout_d_un_tour(premier, dernier) / 1e6, 1),
+                s=_nombre(consommation.COUT_D_UN_CHANGEMENT / 1e6))
+
+
+def _contexte_deja_dit(racine: Path, session: str) -> bool:
+    """La fin de tour a-t-elle déjà dit à l'agent, dans cette session, que
+    changer de session paie ? Un refus tracé `contexte`. Sans session, oui :
+    le rappel ne se répète pas faute de savoir à qui il est allé."""
+    if not session:
+        return True
+    return any(len(l) >= 4 and l[1] == "Refus" and l[2] == session and l[3].startswith("Stop:")
+               and "contexte" in l[3][len("Stop:"):].split(",")
+               for l in (x.split("\t") for x in config.lire_trace(racine)))
+
+
 def _appels_externes(racine: Path, session: str) -> bool:
     """Un outil externe (`mcp__…` : pull request, commentaire…) a-t-il été
     appelé depuis la fin de tour précédente de cette session ?"""
@@ -2889,6 +2938,9 @@ REFUS_DES_LIENS = frozenset({"liens", "lien-de-demande"})
 # absente après la clôture d'un lot. Le message qui la colle n'a pas à
 # redire le récap, comme pour les liens.
 REFUS_DE_LA_FEUILLE = frozenset({"feuille-recopiee", "feuille-resumee", "feuille-absente"})
+# Ce qu'elle trace pour le seul rappel que changer de session paie
+# (ADR-0140) : le récap du message refusé, l'humain l'a lu.
+REFUS_DU_CONTEXTE = frozenset({"contexte"})
 # La marque locale que `socle close` laisse à la clôture d'un lot : la fin
 # de tour suivante exige la feuille de route (B-0392).
 LOT_CLOS = ".socle/trace/lot-clos"
@@ -2918,7 +2970,7 @@ def _refus_des_seuls_liens(racine: Path, session: str) -> bool:
         return False
     refus = [l[3] for l in siennes[stops[-2] + 1:stops[-1]] if l[1] == "Refus" and l[3].startswith("Stop:")]
     quoi = set(refus[-1][len("Stop:"):].split(",")) if refus else set()
-    return bool(quoi) and quoi <= REFUS_DES_LIENS | REFUS_DE_LA_FEUILLE
+    return bool(quoi) and quoi <= REFUS_DES_LIENS | REFUS_DE_LA_FEUILLE | REFUS_DU_CONTEXTE
 
 
 def recap_deja_lu(projet: config.Projet, entree: dict) -> bool:
@@ -2939,16 +2991,19 @@ def recap_deja_lu(projet: config.Projet, entree: dict) -> bool:
     return refuse is not None and not humain.recap_manquant(projet, refuse)
 
 
-def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None = None) -> int:
+def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None = None,
+                 contexte: tuple[int, int] | None = None) -> int:
     """Un tour où l'agent a agi se termine par un récap et deux lignes,
     `Pour toi :` et `Ensuite :`. Tout dernier message,
     qu'il ait agi ou non, ne donne que des liens que l'humain peut suivre,
     et ne recopie pas la feuille de route sous une autre forme que sa
-    sortie ; après la clôture d'un lot (`LOT_CLOS`), il la donne (B-0392).
-    `avertissement`, celui des étapes rapides que la fin de tour vient de
+    sortie ; après la clôture d'un lot (`LOT_CLOS`), il la donne (B-0392) ;
+    sa prose est dans la langue du projet (B-0438). `contexte`, B et C lus
+    dans la transcription : quand changer de session paie, l'agent le sait,
+    une fois par session (ADR-0140). `avertissement`, celui des étapes rapides que la fin de tour vient de
     lancer, ne change rien à ce jugement : il se joint au message à
     l'humain, et à la raison donnée à l'agent si le hook bloque (B-0258)."""
-    from socle import human as humain, links as liens, roadmap as feuille
+    from socle import human as humain, language as langue, links as liens, roadmap as feuille
 
     racine = projet.racine
     fichier = racine / ".socle/trace/derniere-fin-de-tour"
@@ -3011,7 +3066,17 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
         sans_feuille, lot = False, ""
     if (titre and not resumee) or entree.get("stop_hook_active"):
         cloture.unlink(missing_ok=True)
-    if not (manque or morts or sans_lien or absentes or recopiee or resumee or sans_feuille):
+    # La langue de la prose, hors du code, des citations et des liens : les
+    # relances de l'outil, en anglais, entraînent l'agent (B-0438).
+    etrangere = humain.autre_langue(projet, message)
+    # Le contexte où changer de session paie, dit une fois à l'agent
+    # (ADR-0140) ; l'humain le lit à chaque tour dans `avertissement`.
+    from socle import consumption as consommation
+
+    lourd = (contexte is not None and not entree.get("stop_hook_active")
+             and consommation.changer_de_session_paie(*contexte)
+             and not _contexte_deja_dit(racine, entree.get("session_id", "")))
+    if not (manque or morts or sans_lien or absentes or recopiee or resumee or sans_feuille or etrangere or lourd):
         if a_agi:
             retenir()
         return dire(None)
@@ -3024,7 +3089,8 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else []) + (
             [trad("avec la feuille de route recopiée sous une autre forme que sa sortie")] if recopiee else []) + (
             [trad("avec la feuille de route résumée sous sa ligne de titre")] if resumee else []) + (
-            [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else [])
+            [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else []) + (
+            [trad("écrite surtout en {autre}", autre=trad(humain.NOMS_DES_LANGUES[etrangere]))] if etrangere else [])
         return dire({"systemMessage": trad("fin d'intervention {defauts}, malgré un rappel",
                                            defauts=", ".join(defauts))})
     raisons = []
@@ -3078,14 +3144,34 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
         raisons.append(" ".join(pourquoi) + "\n" + trad(
             "Colle telle quelle, en un seul appel, la sortie de `python3 .socle/socle roadmap --format markdown` : "
             "son bloc de code, sa ligne de titre comprise, sans la résumer ni la récrire."))
-    if a_agi and not (manque or absentes) and (morts or sans_lien):
+    if etrangere:
+        nom = trad(humain.NOMS_DES_LANGUES[langue.du_projet(projet)])
+        raisons.append(trad(
+            "Ton dernier message est écrit surtout en {autre}, et le projet travaille en {langue} : messages, récaps, "
+            "demandes et mémoire s'écrivent en {langue}, même si l'outil relance dans une autre langue. Redis-le en "
+            "entier en {langue} ; le code, les chemins et les citations restent tels quels.",
+            autre=trad(humain.NOMS_DES_LANGUES[etrangere]), langue=nom))
+    if lourd:
+        premier, dernier = contexte
+        raisons.append(trad(
+            "Le contexte de cette session atteint {c} jetons, {b} à son premier appel : un tour de travail de {n} "
+            "appels y relirait quelque {x} millions de jetons de plus qu'une session neuve, qui en relirait environ "
+            "{r} pour reprendre, et c'est plus que les {s} millions de la passation et de la reprise (`socle-batch`, "
+            "« La consommation »). S'il reste du travail à mener sans l'humain, range et passe la main (« Changer de "
+            "session ») ; sinon, dis-le à l'humain sous « Ensuite : ». Ce rappel ne vient qu'une fois par session.",
+            c=_nombre(dernier), b=_nombre(premier), n=consommation.APPELS_D_UN_TOUR,
+            x=_nombre(consommation.surcout_d_un_tour(premier, dernier) / 1e6, 1),
+            r=_nombre(consommation.RELU_PAR_UNE_SESSION_NEUVE), s=_nombre(consommation.COUT_D_UN_CHANGEMENT / 1e6)))
+    if a_agi and not (manque or absentes or etrangere) and (morts or sans_lien):
         raisons.append(trad("Ton récap, l'humain l'a lu : le message qui corrige ces liens et colle la feuille de "
                             "route n'a pas à le redire.") if recopiee or resumee or sans_feuille else
                        trad("Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le "
                             "redire."))
-    elif a_agi and not (manque or absentes) and (recopiee or resumee or sans_feuille):
+    elif a_agi and not (manque or absentes or etrangere) and (recopiee or resumee or sans_feuille):
         raisons.append(trad("Ton récap, l'humain l'a lu : le message qui ne colle que la feuille de route n'a pas "
                             "à le redire."))
+    elif a_agi and not (manque or absentes or etrangere) and lourd:
+        raisons.append(trad("Ton récap, l'humain l'a lu : le message qui suit n'a pas à le redire."))
     if absentes:
         raisons.append(trad(
             "Ton dernier message donne à l'humain, dans « Pour toi », à supprimer {branches}, que l'origine n'a plus "
@@ -3095,7 +3181,8 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
     tracer_refus(racine, "Stop", ",".join(x for x, oui in (("recap", manque), ("liens", morts), ("lien-de-demande", sans_lien),
                                                           ("branches", absentes), ("feuille-recopiee", recopiee),
                                                           ("feuille-resumee", resumee),
-                                                          ("feuille-absente", sans_feuille)) if oui),
+                                                          ("feuille-absente", sans_feuille),
+                                                          ("langue", etrangere), ("contexte", lourd)) if oui),
                  entree.get("session_id", ""))
     return dire({"decision": "block", "reason": "\n\n".join(raisons)})
 

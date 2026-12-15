@@ -553,6 +553,81 @@ def pour_toi(projet: config.Projet, message: str) -> str:
     return reste[:fin.start()] if fin and fin.start() > 0 else reste
 
 
+# La langue d'une prose se lit à ses mots outils, ceux qu'une seule des
+# langues du moteur emploie ; ceux que les deux partagent (« a », « on »,
+# « as », « me », « but », « car », « an ») ne comptent pour aucune (B-0438).
+MOTS_OUTILS = {
+    "fr": frozenset((
+        "le la les un une des du de et est sont été en au aux dans pour par sur avec sans qui que quoi ne pas "
+        "ce cette ces cet il elle ils elles nous vous je tu se sa ses son leur leurs mais ou où plus très aussi "
+        "comme lui y rien tout tous toute déjà donc cela ça celui celle dont si avant après encore puis être "
+        "avoir ont était fait mon ma mes notre nos votre vos").split()),
+    "en": frozenset((
+        "the and is are was were be been being of to in for with without by from that this these those it its "
+        "they their them we you he she his her has have had not no which who what when where will would can "
+        "could should there than then into also only all any each do does did so if i our your my just about "
+        "after before still").split()),
+}
+# Le français élide ses mots outils devant une voyelle (« l'état ») ;
+# l'anglais contracte les siens après un mot (« don't », « it's »).
+ELISIONS = frozenset("l d qu n s c j m t jusqu lorsqu puisqu quoiqu".split())
+CONTRACTIONS = frozenset("s t re ll ve m d".split())
+# Le jugement ne porte qu'au-delà de ce nombre de mots outils : un message
+# plus court se lit mal, et passe.
+MOTS_OUTILS_POUR_JUGER = 20
+NOMS_DES_LANGUES = {"fr": a_traduire("français"), "en": a_traduire("anglais")}
+
+
+def prose(message: str) -> str:
+    """La prose du message : hors des blocs de code délimités, du code en
+    ligne, des citations (lignes `>`, texte entre guillemets) et des liens,
+    que l'agent recopie sans les écrire."""
+    texte = _hors_des_blocs_de_code(message.replace("’", "'"))
+    texte = "\n".join(l for l in texte.splitlines() if not l.lstrip().startswith(">"))
+    for motif in (r"(`+).*?\1", r"!?\[[^\]\n]*\]\([^)\n]*\)", r"<?https?://[^\s>]+>?", r"«[^»\n]*»",
+                  r"“[^”\n]*”", r"\"[^\"\n]*\""):
+        texte = re.sub(motif, " ", texte)
+    return texte
+
+
+def mots_outils(message: str) -> dict[str, int]:
+    """Le nombre de mots outils de chaque langue dans la prose du message."""
+    compte = {lg: 0 for lg in MOTS_OUTILS}
+    for mot in re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)*", prose(message).lower()):
+        parties = mot.split("'")
+        if len(parties) > 1 and parties[0] in ELISIONS:
+            compte["fr"] += 1
+            parties = parties[1:]
+        elif len(parties) > 1 and parties[-1] in CONTRACTIONS:
+            compte["en"] += 1
+            parties = parties[:-1]
+        for p in parties:
+            for lg, mots in MOTS_OUTILS.items():
+                compte[lg] += p in mots
+    return compte
+
+
+def langue_de_la_prose(message: str) -> str | None:
+    """La langue que parle surtout la prose du message, à la part de ses mots
+    outils : plus de la moitié. `None` en deçà de `MOTS_OUTILS_POUR_JUGER`,
+    ou sans langue majoritaire (B-0438)."""
+    compte = mots_outils(message)
+    total = sum(compte.values())
+    if total < MOTS_OUTILS_POUR_JUGER:
+        return None
+    lg, n = max(compte.items(), key=lambda x: x[1])
+    return lg if 2 * n > total else None
+
+
+def autre_langue(projet: config.Projet, message: str) -> str | None:
+    """La langue du message quand sa prose parle surtout une autre langue que
+    celle du projet ; `None` sinon. Les messages, les récaps et la mémoire
+    s'écrivent dans la langue du projet, même quand l'outil relance dans une
+    autre (B-0438)."""
+    lg = langue_de_la_prose(message)
+    return lg if lg and lg != langue.du_projet(projet) else None
+
+
 def recap_manquant(projet: config.Projet, message: str) -> list[str]:
     """Les lignes du récap absentes du message ; vide, le récap est complet.
     Elles se cherchent hors des blocs de code délimités : une sortie collée

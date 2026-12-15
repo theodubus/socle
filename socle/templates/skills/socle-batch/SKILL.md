@@ -27,7 +27,7 @@ les mêmes fichiers, garde-fous ou tests.
    Annoncer le lot à l'humain (les tâches, leur taille, le jalon servi, le
    coût estimé), et le passer `en cours` : `python3 .socle/socle start
    <ID> --usage <cinq heures>,<semaine>`, l'utilisation de chaque fenêtre
-   en % (son `utilization` fois 100, skill `socle-resume`), chacune suivie de `@<remise à zéro>` quand elle est
+   en %, chacune suivie de `@<remise à zéro>` quand elle est
    connue, comme à la clôture ; ou `unknown`.
 3. En session cloud, armer les réveils (skill `socle-resume`).
 4. Partir d'une branche de travail propre et poussée.
@@ -73,8 +73,7 @@ s'il dit d'arrêter. Un lot ne part qu'après la correction de ses bloquants.
 
 1. Sur la branche de travail : `git merge --ff-only` de la branche du
    sous-agent si son commit suit la tête, sinon `git merge --squash` et un
-   commit de son message. Un identifiant pris deux fois :
-   `python3 .socle/socle renumber <ID>` sur le second.
+   commit de son message.
 2. Retirer la copie isolée et sa branche ;
    `python3 .socle/socle verify --fast`.
 3. Pousser ; ouvrir la pull request s'il n'y en a pas, une seule ouverte.
@@ -112,11 +111,13 @@ s'il dit d'arrêter. Un lot ne part qu'après la correction de ses bloquants.
   cinq heures et de la semaine, la marge du rangement comprise, et si
   changer de session ne paie pas encore : (C − B) × N reste sous
   5 millions de jetons, deux lots au plus sans message de l'humain ;
-  sinon, elle change de session. C, le contexte : sous Claude Code, la
-  somme des jetons d'entrée, lus et écrits en cache, du dernier appel du
-  modèle dans la transcription de la session, hors des sous-agents ;
-  `get_session` retarde. B, le contexte où la session a commencé son
-  premier lot, lu de même. N, le nombre d'appels du modèle que le lot
+  sinon, elle change de session. De même au début d'un tour qui reprend
+  un lot ouvert sur un message de l'humain, C diminué de ce qu'une
+  session neuve relirait pour le finir. C, le contexte : sous Claude
+  Code, la somme des jetons d'entrée, lus et écrits en cache, du dernier
+  appel du modèle dans la transcription de la session, hors des
+  sous-agents. B, le contexte où la session a commencé son premier lot,
+  lu de même. N, le nombre d'appels du modèle que le lot
   suivant demandera à la conversation, estimé sur les clôtures passées,
   sinon 40 par tâche de l'agent, 10 par sous-agent, 40 pour la revue et
   la livraison.

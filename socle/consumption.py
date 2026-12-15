@@ -259,6 +259,44 @@ def lire_conversation(chemin: Path, sous_agent: bool = False) -> Conversation:
     return conv
 
 
+# Changer de session paie quand le contexte en trop, relu à chaque appel d'un
+# tour de travail, coûte plus que la passation et la reprise :
+# (C − B − R) × APPELS_D_UN_TOUR au-delà de COUT_D_UN_CHANGEMENT.
+# Un tour de travail, au défaut de `socle-batch` : 40 appels du modèle.
+APPELS_D_UN_TOUR = 40
+# La passation et la reprise : environ 5 millions de jetons relus.
+COUT_D_UN_CHANGEMENT = 5_000_000
+# R, ce qu'une session neuve relit pour reprendre le même travail (les
+# skills, la passation, la tâche et ses fichiers) : quelque 70 000 jetons
+# mesurés dans une session avant le premier code d'un lot.
+RELU_PAR_UNE_SESSION_NEUVE = 60_000
+
+
+def contexte_de_la_session(transcription: Path) -> tuple[int, int] | None:
+    """B et C : le contexte du premier appel du modèle de la conversation et
+    celui du dernier, lus dans sa transcription ; `None` sans appel, ou si
+    elle ne se lit pas. Le format appartient à Claude Code : un
+    enregistrement inattendu (sans horodatage, d'un autre type) ne fait
+    jamais planter la fin de tour qui le lit."""
+    try:
+        appels = lire_conversation(transcription).appels
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return None
+    return (appels[0].contexte, appels[-1].contexte) if appels else None
+
+
+def surcout_d_un_tour(premier: int, dernier: int) -> int:
+    """Ce qu'un tour de travail relirait de plus ici que dans une session
+    neuve : (C − B − R) × 40, nul en deçà."""
+    return max(0, dernier - premier - RELU_PAR_UNE_SESSION_NEUVE) * APPELS_D_UN_TOUR
+
+
+def changer_de_session_paie(premier: int, dernier: int) -> bool:
+    """Un tour de travail coûte-t-il plus ici que la passation, la reprise et
+    le même tour dans une session neuve ?"""
+    return surcout_d_un_tour(premier, dernier) > COUT_D_UN_CHANGEMENT
+
+
 def dossier_de_claude_code(racine: Path, configuration: Path | None = None) -> Path:
     """Le dossier où Claude Code range les transcriptions d'un projet : sous
     son dossier de configuration (`CLAUDE_CONFIG_DIR`, sinon `~/.claude`),

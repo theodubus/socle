@@ -26,9 +26,8 @@ the same files, the same guardrail or the same tests.
    it, start with a smaller batch or wait for the reset. Announce the
    batch to the human (the tasks, their size, the milestone served, the
    estimated cost), and set it `in progress`: `python3 .socle/socle start
-   <ID> --usage <five hours>,<week>`, the usage of each window in % (its
-   `utilization` times 100, skill `socle-resume`), each followed by
-   `@<reset>` when known, as at closing; or `unknown`.
+   <ID> --usage <five hours>,<week>`, the usage of each window in %,
+   each followed by `@<reset>` when known, as at closing; or `unknown`.
 3. In a cloud session, arm the wake-ups (skill `socle-resume`).
 4. Start from a clean, pushed work branch.
 
@@ -75,8 +74,7 @@ blocking findings are fixed.
 
 1. On the work branch: `git merge --ff-only` of the subagent's branch if
    its commit follows the head, otherwise `git merge --squash`, then a
-   commit that reuses its message. An identifier taken twice:
-   `python3 .socle/socle renumber <ID>` on the second.
+   commit that reuses its message.
 2. Remove the isolated copy and its branch;
    `python3 .socle/socle verify --fast`.
 3. Push; open the pull request if there is none, only one open. Wait for
@@ -115,10 +113,12 @@ blocking findings are fixed.
   five-hour window and of the week, the tidying-up margin included, and
   if changing sessions does not pay yet: (C − B) × N stays under
   5 million tokens, two batches at most without a message from the
-  human; otherwise, it changes sessions. C, the context: under Claude
+  human; otherwise, it changes sessions. Likewise at the start of a turn
+  that resumes an open batch on a message from the human, C less what a
+  new session would reread to finish it. C, the context: under Claude
   Code, the sum of the input tokens, read from and written to the cache,
   of the model's last call in the session's transcript, not the
-  subagents'; `get_session` lags. B, the context
+  subagents'. B, the context
   at which the session started its first batch, read the same way. N,
   the number of model calls the next batch will ask of the conversation,
   estimated on past closures, otherwise 40 per task of the agent, 10

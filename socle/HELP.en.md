@@ -342,6 +342,13 @@ handoff, it says so too. Accepted, it continues
 the open pull request of its branch, which becomes its own: it merges it
 if the policy allows the agent to; otherwise, you merge it.
 
+The same computation holds at the start of a turn that resumes an open
+batch on your message, less what a new session would reread to finish
+the batch: the files the batch has already read, it would reread too.
+The end of turn tells you the size of the context as soon as a turn of
+work costs more there than in a new session, and tells the agent once.
+The context is read in the transcript: `get_session` gives it late.
+
 In a cloud session, the name of each session says what you have to do
 there: `<status> <DD/MM HH:MM> · <repository> · <batch> · <subject>`, the
 time of its start in yours (`[sessions] timezone` of the guardrails,

@@ -72,7 +72,10 @@ def format_memoire(ctx, r):
     for ident, defs_ in defs.items():
         if len(defs_) > 1:
             lieux = ", ".join(f"{d.fichier}:{d.ligne}" for d in defs_)
-            r.erreur("memoire.format", trad("`{ident}` est défini {n} fois ({lieux})",
+            # Deux branches fusionnées qui ont pris le même identifiant : la
+            # commande qui répare se dit ici, non dans `socle-batch`.
+            r.erreur("memoire.format", trad("`{ident}` est défini {n} fois ({lieux}) : `python3 .socle/socle renumber "
+                                            "{ident}` donne au second le prochain libre",
                                             ident=ident, n=len(defs_), lieux=lieux), defs_[0].fichier, defs_[0].ligne)
     # Un ancien numéro ne se réattribue jamais (ADR-0083) : il se résout vers
     # l'entrée renumérotée, et une entrée nouvelle qui le prendrait

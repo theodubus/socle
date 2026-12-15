@@ -357,6 +357,14 @@ sans passation, elle le dit aussi. Acceptée, elle continue la pull request ouve
 devient la sienne : elle la fusionne si la politique le permet à
 l'agent ; sinon, vous la fusionnez.
 
+Le même calcul vaut au début d'un tour qui reprend un lot ouvert sur
+votre message, en déduisant ce qu'une session neuve relirait pour finir
+le lot : les fichiers que le lot a déjà lus, elle les relirait aussi. La
+fin de tour vous dit la taille du contexte dès qu'un tour de travail y
+coûte plus que dans une session neuve, et le dit une fois à l'agent.
+Le contexte se lit dans la transcription : `get_session` le donne en
+retard.
+
 En session cloud, le nom de chaque session dit ce que vous avez à y
 faire : `<statut> <JJ/MM HHhMM> · <dépôt> · <lot> · <sujet>`, l'heure de
 son départ à la vôtre (`[sessions] timezone` des garde-fous, que l'agent
