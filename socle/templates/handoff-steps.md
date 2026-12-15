@@ -71,6 +71,18 @@ sans travail non poussé (`unpushed_work`), qu'archiver perdrait avec son
 conteneur, et qu'aucune tâche programmée ne vise (`list_triggers`) ; la
 session se garde, et le récap nomme celles qu'elle a archivées.
 
+## renommer
+
+En session cloud, passer à ✅ les sessions terminées du projet : celles
+du compte (`list_sessions`, `mine`, `limit` 100), autres qu'elle-même,
+dont le nom commence par ✋ ou ▶️ et porte « · {depot} · », non
+archivées, qui ne travaillent pas (`status_bucket` autre que `working`,
+`blocked` compris) et qu'aucune tâche programmée ne vise
+(`list_triggers`), chacune une fois {adresse} lue
+dans ses sources (`session_context.sources` de `get_session`) : ✅ à la
+place du signe, le reste du nom inchangé (`set_session_title`) ; le
+récap le dit.
+
 ## reveils
 
 Réveils de reprise (skill `socle-resume`), sans relire les événements de

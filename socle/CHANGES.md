@@ -15,6 +15,32 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-15-d — La reprise passe à ✅ les sessions finies du projet
+
+Une session cloud qui finit en attendant l'humain garde ✋ dans son nom,
+ou ▶️, même après qu'une session suivante a repris le projet : aucune ne
+le corrigeait. Quand l'adresse du dépôt se déduit (`[human] repo_url` de
+la politique, sinon le dépôt `origin`), la garde d'une reprise acceptée
+imprime une étape de plus : en session cloud, passer à ✅ les sessions
+du compte dont le nom commence par ✋ ou ▶️ et porte le dépôt, autres
+qu'elle-même, non archivées, qui ne travaillent pas, celles qui
+attendent l'humain comprises, qu'aucune tâche programmée ne vise,
+chacune une fois l'adresse lue dans ses sources ; le reste du nom ne
+change pas.
+
+À faire : rien ; la garde le dit à la prochaine reprise.
+
+## 2026-12-15-c — La session cloud se nomme dès son premier tour
+
+Le skill `socle-resume` faisait nommer la session à la fin de chaque
+tour qui agit : un premier tour long restait sans nom tant qu'il durait,
+et un tour que l'humain interrompt ne la nommait jamais. Le premier tour
+qui agit la nomme désormais dès sa première action, statut ▶️
+(`socle session-title running "<sujet>"`) ; chaque tour qui agit la
+renomme encore en finissant, son statut, son lot ou son sujet changés.
+
+À faire : rien ; la mise à jour remet le skill.
+
 ## 2026-12-15-b — La fin de tour dit quand changer de session paie
 
 Une session dont le contexte a beaucoup grandi relit tout à chaque appel,

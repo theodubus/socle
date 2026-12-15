@@ -45,7 +45,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from socle import config, language as langue, memory as memoire, messages, templates, utils as outils
+from socle import (config, language as langue, links as liens, memory as memoire, messages, sessions, templates,
+                   utils as outils)
 from socle.messages import a_traduire, trad
 
 DISTANT = "origin"
@@ -900,8 +901,10 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     `socle-handoff` (T-0267, D-0269) : lire ce qui change des instructions
     chargées au démarrage, quand la tête locale est en retard sur la
     référence ; ce que devient la pull request ; le premier commit ;
-    `prune-branches` ; la chaîne ; les réveils de reprise d'une passation
-    programmée. La pull request suit la branche courante : celle de la
+    `prune-branches` ; la chaîne ; le renommage des sessions terminées du
+    projet, quand l'adresse du dépôt se déduit, que ses sources donnent
+    (T-0295) ; les réveils de reprise d'une passation programmée. La pull
+    request suit la branche courante : celle de la
     passation, la branche par défaut ou une tête détachée peuvent se placer
     sur la référence, et la pull request ouverte devient celle de la
     session ; une autre branche est celle de la session, qui ne pousse pas
@@ -942,6 +945,9 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     choisies.append(("premier-commit", dict(chemin=projet.chemins.passation)))
     choisies.append(("prune-apres-fusion", dict(branche=p.branche)) if autre else ("prune", {}))
     choisies.append(("chaine", dict(suite=p.chaine + 1)))
+    adresse = liens.url_depot(projet)
+    if adresse:
+        choisies.append(("renommer", dict(depot=sessions.depot(projet), adresse=adresse)))
     reveils = reveils_de_reprise(p, maintenant)
     if reveils:
         choisies.append(("reveils", dict(reveils=(" ; " if messages.langue() == "fr" else "; ").join(

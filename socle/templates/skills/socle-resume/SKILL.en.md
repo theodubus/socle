@@ -88,6 +88,8 @@ Once, before or with its first action:
 2. The missing wake-up is armed: `send_later`, with `at` (the reset plus
    five minutes, never in the past), `name` and `message`, when the turn
    arms one ("When"). Never two wake-ups for the same window.
+3. At the first turn, name the session (`set_session_title`):
+   `python3 .socle/socle session-title running "<subject>"` (`--help`).
 
 ## When launching a subagent
 
@@ -106,9 +108,7 @@ removes its own (`delete_trigger`): nothing in it is to resume, and the
 next turn that leaves some re-arms them. They are also removed when a session
 that hands over tidies up, and when the human says to stop.
 
-A turn that acts ends by naming the session (`set_session_title`): the
-first time, the output of `python3 .socle/socle session-title <status>
-"<subject>"` (`--help`); afterwards, that name, with its status, batch or
+A turn that acts ends by renaming the session, with its status, batch or
 subject changed.
 
 ## On waking: check first
