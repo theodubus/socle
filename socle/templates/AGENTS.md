@@ -106,13 +106,13 @@ refusée : relire l'entrée. `socle new` pose l'empreinte de l'index.
 ### Les skills
 
 Une procédure rare se lit dans son skill, que l'agent charge sur sa
-description : `socle-request` (les demandes, une décision en séance),
-`socle-private-memory` (la mémoire privée), `socle-batch` (mener un lot),
-`socle-handoff` (passer la main à une session neuve), `socle-review`
-(la revue d'un lot) et `socle-resume`
-(en session cloud, à chaque tour qui agit : reprendre après une limite
-d'usage), dans `.claude/skills/`, posés par l'installeur et protégés ; un
-autre agent lit leur `SKILL.md` à ce chemin.
+description : `socle-request` (les demandes), `socle-private-memory`
+(la mémoire privée), `socle-batch` (mener un lot), `socle-handoff`
+(passer la main à une session neuve), `socle-review` (la revue d'un
+lot), `socle-update` (la mise à jour du socle) et `socle-resume` (en
+session cloud, à chaque tour qui agit : reprendre après une limite
+d'usage), posés par l'installeur dans `.claude/skills/` et protégés ;
+un autre agent y lit leur `SKILL.md`.
 
 Une procédure du projet qui se refait s'écrit en skill à la deuxième fois, dans `.claude/skills/<nom>/SKILL.md` : un
 nom sans le préfixe `socle-`, un en-tête `name` (le nom du

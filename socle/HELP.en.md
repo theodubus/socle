@@ -629,16 +629,13 @@ socle's section, which is regenerated, makes `AGENTS.md` exceed its budget,
 the installer says so: tighten the project's own part, or raise the budget
 through a validated request, since raising it loosens a guardrail.
 
-In a cloud session, the prompt to give the agent:
+The `socle-update` skill runs the update, from the clone to the pull
+request and its report: telling the agent "update the socle" is enough.
+A copy of the engine that does not have this skill yet reads it in the
+clone of the socle:
 
 ```text
-Update the socle of this repository from its public repository, without adding that repository to the session:
-1. If the clone is shallow (git rev-parse --is-shallow-repository answers true), complete its history: git fetch --unshallow.
-2. git clone --depth 1 https://github.com/theodubus/socle /tmp/socle
-3. On your working branch, from the root of the repository: PYTHONPATH=/tmp/socle python3 -m socle install --target . ; if the project has several adapters (copies in .socle/adapters/), name them all with --adapter, the main one first, as at installation.
-4. Read the release notes the installer prints, and do what each one asks.
-5. Follow the installer's "What now" steps, including the request that cites the changed protected files, then push and open the pull request.
-6. Tell me what is up to me.
+Update the socle of this repository: clone its public repository without adding it to the session (git clone --depth 1 https://github.com/theodubus/socle /tmp/socle), then read /tmp/socle/socle/templates/skills/socle-update/SKILL.en.md and follow it.
 ```
 
 **Replacing the adapter.** The main adapter, `.socle/adapter.toml`, is

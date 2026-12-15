@@ -14,6 +14,19 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-15-e — The socle-update skill runs the update of the socle
+
+Updating the socle required a prompt written for the project, which
+repeated the steps and the release notes. The socle lays one more
+skill, `socle-update`, which the agent loads when the human asks to
+update the socle: the procedure, the same for every project, from the
+clone of the public repository to the pull request and its report,
+without repeating any note, which the installer prints. The socle's
+section of `AGENTS.md` names it, and the guide gives the sentence to
+say.
+
+To do: nothing; the next update is asked for with "update the socle".
+
 ## 2026-12-15-d — The resumption turns the project's finished sessions to ✅
 
 A cloud session that ends waiting for the human keeps ✋ in its name, or

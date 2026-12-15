@@ -1,0 +1,57 @@
+---
+name: socle-update
+description: Update the project's socle from its public repository, from the installer to the pull request and its report. Use when the human asks to update the socle ("update the socle"), or when a message has this skill read in a clone of the socle.
+---
+
+# Updating the socle
+
+The installer says what the update changes: on its "update: engine …"
+line, the last release note of the previous copy and that of the new
+one; then the notes the project's copy did not have, in full those that
+ask for an action, by their title the others, whose text stays in the
+file it names. This skill gives the procedure, the same for every
+project; it repeats no note. What the human adds to the request holds
+for this update only: nothing of it is written into the project's
+directives.
+
+## The steps
+
+1. Start from a clean tree, on the branch of the open pull request if
+   there is one (one open at a time), otherwise on a new work branch
+   from the default branch. A shallow clone
+   (`git rev-parse --is-shallow-repository` answers `true`) is completed
+   first: `git fetch --unshallow`.
+2. Clone the socle's public repository outside the project, without
+   adding it to the session: `git clone --depth 1
+   https://github.com/theodubus/socle /tmp/socle`. A `/tmp/socle` from
+   an earlier session is deleted first; the one this session cloned to
+   read this skill serves as is.
+3. At the project's root, run the installer, its target written out in
+   full: `PYTHONPATH=/tmp/socle python3 -m socle install --target .`,
+   without giving `--owner` or the adapter again: the project's are in
+   place, and kept. Only a project with several adapters, one per
+   language, names them all with `--adapter`, the main one first, as at
+   installation.
+4. Read the notes printed in full, and do what each asks. Then check
+   what an update keeps: nothing changed in the project's policy,
+   adapter or guardrails, beyond what a note asks; `python3 .socle/socle
+   state` without a "!! cut" line. Whatever else the installer says, an
+   exceeded budget for instance, is handled as it says.
+5. Follow the installer's "What now" steps, in their order, and the
+   project's case: in a cloud session, the request that cites each
+   changed protected file (`python3 .socle/socle new request
+   "<decision>" --protected`), pushed alone, then those files committed
+   and pushed, so that the human reads them in the pull request before
+   answering.
+6. Open the pull request if there is none, and give the human the
+   request's link.
+7. Once the answer is recorded and pushed: `python3 .socle/socle ci`
+   passes; before it, it fails on `protege.fichiers`, by construction.
+   The merge follows the project's rule (skill `socle-batch`).
+
+## The report
+
+Short: the "update: engine …" line, word for word; the notes received
+in full, and what each one had done; the changed protected files; each
+refusal of the hook during the update, with its command; what got in
+the way. What else the human expects, their message says.

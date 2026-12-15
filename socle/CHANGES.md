@@ -15,6 +15,19 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-15-e — Le skill socle-update mène la mise à jour du socle
+
+Mettre à jour le socle demandait un prompt écrit pour le projet, qui
+redisait les étapes et les notes de version. Le socle pose un skill de
+plus, `socle-update`, que l'agent charge quand l'humain demande de
+mettre à jour le socle : la marche à suivre, la même pour tout projet,
+du clone du dépôt public à la pull request et son compte rendu, sans
+redire aucune note, que l'installeur imprime. La section du socle
+d'`AGENTS.md` le nomme, et le guide donne la phrase à dire.
+
+À faire : rien ; la prochaine mise à jour se demande par « mets à jour
+le socle ».
+
 ## 2026-12-15-d — La reprise passe à ✅ les sessions finies du projet
 
 Une session cloud qui finit en attendant l'humain garde ✋ dans son nom,

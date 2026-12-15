@@ -102,13 +102,13 @@ must be read again. `socle new` puts in the index fingerprint.
 ### Skills
 
 A rare procedure is read in its skill, which the agent loads on its
-description: `socle-request` (requests, a decision taken in session),
-`socle-private-memory` (the private memory), `socle-batch` (running a
-batch), `socle-handoff` (handing over to a new session), `socle-review`
-(the review of a batch) and
-`socle-resume` (in a cloud session, at every turn that acts: resuming
-after a usage limit), in `.claude/skills/`, laid by the installer and
-protected; another agent reads their `SKILL.md` at that path.
+description: `socle-request` (requests), `socle-private-memory` (the
+private memory), `socle-batch` (running a batch), `socle-handoff`
+(handing over to a new session), `socle-review` (the review of a
+batch), `socle-update` (updating the socle) and `socle-resume` (in a
+cloud session, at every turn that acts: resuming after a usage limit),
+laid by the installer in `.claude/skills/` and protected; another agent
+reads their `SKILL.md` there.
 
 A project procedure that comes back is
 written as a skill the second time, in `.claude/skills/<name>/SKILL.md`: a

@@ -648,16 +648,13 @@ régénère, fait dépasser à `AGENTS.md` son budget, l'installeur le dit :
 resserrer la partie propre au projet, ou relever le budget par une demande
 validée, puisque le relever assouplit un garde-fou.
 
-En session cloud, le prompt à donner à l'agent :
+Le skill `socle-update` mène la mise à jour, du clone à la pull request
+et son compte rendu : il suffit de dire à l'agent « mets à jour le
+socle ». Une copie du moteur qui n'a pas encore ce skill le lit dans le
+clone du socle :
 
 ```text
-Mets à jour le socle de ce dépôt depuis son dépôt public, sans ajouter ce dépôt à la session :
-1. Si le clone est superficiel (git rev-parse --is-shallow-repository répond true), complète son historique : git fetch --unshallow.
-2. git clone --depth 1 https://github.com/theodubus/socle /tmp/socle
-3. Sur ta branche de travail, depuis la racine du dépôt : PYTHONPATH=/tmp/socle python3 -m socle install --target . ; si le projet a plusieurs adaptateurs (des copies dans .socle/adapters/), nomme-les tous par --adapter, le principal d'abord, comme à l'installation.
-4. Lis les notes de version que l'installeur imprime, et fais ce que chacune demande.
-5. Suis les étapes « Et maintenant » de l'installeur, dont la demande qui cite les fichiers protégés changés, puis pousse et ouvre la pull request.
-6. Dis-moi ce qui me revient.
+Mets à jour le socle de ce dépôt : clone son dépôt public sans l'ajouter à la session (git clone --depth 1 https://github.com/theodubus/socle /tmp/socle), puis lis /tmp/socle/socle/templates/skills/socle-update/SKILL.md et suis-le.
 ```
 
 **Remplacer l'adaptateur.** L'adaptateur principal, `.socle/adapter.toml`,
