@@ -21,12 +21,14 @@ Une session cloud qui finit en attendant l'humain garde ✋ dans son nom,
 ou ▶️, même après qu'une session suivante a repris le projet : aucune ne
 le corrigeait. Quand l'adresse du dépôt se déduit (`[human] repo_url` de
 la politique, sinon le dépôt `origin`), la garde d'une reprise acceptée
-imprime une étape de plus : en session cloud, passer à ✅ les sessions
-du compte dont le nom commence par ✋ ou ▶️ et porte le dépôt, autres
-qu'elle-même, non archivées, qui ne travaillent pas, celles qui
-attendent l'humain comprises, qu'aucune tâche programmée ne vise,
-chacune une fois l'adresse lue dans ses sources ; le reste du nom ne
-change pas.
+imprime une étape de plus : en session cloud, passer à ✅, parmi les
+dix sessions les plus récentes du compte, celles dont le nom commence
+par ✋ ou ▶️ et porte le dépôt, autres qu'elle-même, non archivées, qui
+ne travaillent pas, celles qui attendent l'humain comprises, qu'aucune
+tâche programmée ne vise, chacune une fois l'adresse lue dans ses
+sources ; le reste du nom ne change pas. Dix suffisent : cent sessions
+listées coûtaient environ 18 600 jetons à chaque reprise ; une session
+finie plus ancienne garde son signe.
 
 À faire : rien ; la garde le dit à la prochaine reprise.
 

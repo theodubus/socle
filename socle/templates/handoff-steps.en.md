@@ -74,7 +74,7 @@ the recap names the ones it archived.
 ## renommer
 
 In a cloud session, turn to ✅ the finished sessions of the project:
-those of the account (`list_sessions`, `mine`, `limit` 100), other than
+those of the account (`list_sessions`, `mine`, `limit` 10), other than
 itself, whose name starts with ✋ or ▶️ and carries " · {depot} · ", not
 archived, not working (`status_bucket` other than `working`, `blocked`
 included) and that no scheduled task targets (`list_triggers`), each

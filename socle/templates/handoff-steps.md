@@ -74,7 +74,7 @@ session se garde, et le récap nomme celles qu'elle a archivées.
 ## renommer
 
 En session cloud, passer à ✅ les sessions terminées du projet : celles
-du compte (`list_sessions`, `mine`, `limit` 100), autres qu'elle-même,
+du compte (`list_sessions`, `mine`, `limit` 10), autres qu'elle-même,
 dont le nom commence par ✋ ou ▶️ et porte « · {depot} · », non
 archivées, qui ne travaillent pas (`status_bucket` autre que `working`,
 `blocked` compris) et qu'aucune tâche programmée ne vise

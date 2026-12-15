@@ -21,11 +21,13 @@ A cloud session that ends waiting for the human keeps ✋ in its name, or
 corrected it. When the repository's address can be deduced
 (`[human] repo_url` of the policy, otherwise the `origin` repository),
 the guard of an accepted resumption prints one more step: in a cloud
-session, turn to ✅ the account's sessions whose name starts with ✋ or
-▶️ and carries the repository, other than itself, not archived, not
-working, those waiting for the human included, that no scheduled task
-targets, each once the address is read in its sources; the rest of the
-name does not change.
+session, turn to ✅, among the account's ten most recent sessions, those
+whose name starts with ✋ or ▶️ and carries the repository, other than
+itself, not archived, not working, those waiting for the human
+included, that no scheduled task targets, each once the address is read
+in its sources; the rest of the name does not change. Ten are enough: a
+hundred listed sessions cost about 18,600 tokens at each resumption; an
+older finished session keeps its sign.
 
 To do: nothing; the guard says so at the next resumption.
 
