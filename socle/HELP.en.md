@@ -837,7 +837,9 @@ hook refuses it.
 findings are fixed: once pushed, a decision and a journal entry are no
 longer rewritten. The agent waits for the CI of the pushed commit
 (`gh run list --commit <sha>`): the "CI" line of the state follows the
-head.
+head. It waits in the
+background, control handed back: in the foreground, a message from the
+human would stay queued for as long as it lasts.
 
 **The `socle-resume` skill.** A usage limit of the account, over five
 hours or seven days, cuts the session off; the agent then resumes only at

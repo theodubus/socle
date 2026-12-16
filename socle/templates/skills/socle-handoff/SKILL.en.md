@@ -38,6 +38,8 @@ at a bound.
 | Tidying up ten points from a limit (`socle-batch`) | the reset of that window, plus five minutes |
 | Before a wait of more than an hour (a long CI, a given time) | the end of the wait |
 
+A shorter wait runs in the background, control handed back.
+
 A session starts only if its batch's estimated cost fits in what
 remains of the five-hour window, the tidying-up margin included, and
 never on a week beyond 75% (the default of `[handoff] week_ceiling`,
@@ -120,8 +122,7 @@ replaces the scheduled handoff, the recap saying why.
 ## The prompt to copy
 
 The recap says it, with the reason for changing sessions: "In a new
-session, write "resume""; any message that asks to resume or continue
-will do.
+session, write "resume"".
 
 ## The new session
 

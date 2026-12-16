@@ -1356,6 +1356,14 @@ MESSAGES: dict[str, str] = {
     "l'humain, qui la lit dans la pull request":
         "change awaiting {id}: it can be committed and pushed, the CI refuses it until the human's answer, who "
         "reads it in the pull request",
+    "{n} modification(s) en attente de {id}, dont `{premier}` (la liste est dans la demande) : le tour peut "
+    "finir, le commit et la CI attendent la réponse de l'humain":
+        "{n} change(s) awaiting {id}, including `{premier}` (the list is in the request): the turn may end, the "
+        "commit and the CI wait for the human's answer",
+    "{n} modification(s) en attente de {id}, dont `{premier}` (la liste est dans la demande) : elles se "
+    "commitent et se poussent, la CI les refuse jusqu'à la réponse de l'humain, qui la lit dans la pull request":
+        "{n} change(s) awaiting {id}, including `{premier}` (the list is in the request): they can be committed "
+        "and pushed, the CI refuses them until the human's answer, who reads it in the pull request",
     "modification validée par {id}":
         "change approved by {id}",
     "copie identique à son gabarit `{gabarit}`, en mode amont : elle le suit sans demande":
@@ -5027,4 +5035,26 @@ MESSAGES: dict[str, str] = {
         "Your last message is written mostly in {autre}, and the project works in {langue}: messages, recaps, "
         "requests and memory are written in {langue}, even if the tool prompts in another language. Say it again "
         "in full in {langue}; code, paths and quotes stay as they are.",
+    "une boucle qui dort {n} secondes à chaque tour":
+        "a loop that sleeps {n} seconds each round",
+    "attente au premier plan ({quoi}) : tant qu'elle dure, un message de l'humain reste en file. La relancer en "
+    "arrière-plan (`run_in_background`), ou suivre sa condition par l'outil `Monitor`, puis rendre la main : la "
+    "notification de sa fin ouvre le tour suivant. Une boucle de reprise courte, qui dort moins de {n} secondes, "
+    "passe (B-0456).":
+        "wait in the foreground ({quoi}): while it lasts, a message from the human stays queued. Run it again in "
+        "the background (`run_in_background`), or follow its condition with the `Monitor` tool, then hand back "
+        "control: the notification of its end opens the next turn. A short retry loop, which sleeps less than {n} "
+        "seconds, passes (B-0456).",
+    "boucle d'attente lancée au premier plan, qui retient les messages de l'humain":
+        "wait loop run in the foreground, which holds back the human's messages",
+    "une attente lancée en arrière-plan, une boucle de reprise courte et une boucle d'un délai calculé passent le "
+    "hook de l'agent (B-0456)":
+        "a wait run in the background, a short retry loop and a loop with a computed delay pass the agent's hook "
+        "(B-0456)",
+    "commit cité que seule une étiquette hors de `cite/*` garde, absent d'un clone sans étiquettes":
+        "cited commit that only a tag outside `cite/*` keeps, absent from a clone without tags",
+    "un commit cité que l'origine ne garde que par une étiquette `cite/*` passe la CI d'un clone sans étiquettes "
+    "(B-0452)":
+        "a cited commit that the origin keeps only through a `cite/*` tag passes the CI of a clone without tags "
+        "(B-0452)",
 }

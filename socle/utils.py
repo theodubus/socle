@@ -122,15 +122,22 @@ def recuperer_pull_requests(racine: Path) -> bool:
     cite disparaissait ainsi de la CI (B-0117). L'origine qui est elle-même
     un clone, hors de GitHub, n'a que les copies qu'elle en a récupérées :
     elles se récupèrent de même, avant celles de GitHub, qui priment
-    (B-0175). Sans origine ou sans réseau, rien n'est récupéré, et rien
-    n'échoue."""
+    (B-0175). Les étiquettes `cite/*` de l'origine aussi, qui gardent un
+    commit qu'aucune branche n'atteint (`etiqueter`, B-0116) : un clone
+    superficiel puis complété ne suit que celles des commits de ses
+    branches (B-0452). Sans origine ou sans réseau, rien n'est récupéré, et
+    rien n'échoue."""
     cle = str(Path(racine).resolve())
     if cle in _PULL_REQUESTS_RECUPEREES:
         return False
     _PULL_REQUESTS_RECUPEREES.add(cle)
     copies = git_reussit(racine, "fetch", "--quiet", "--no-tags", "origin", "+refs/socle/pull/*:refs/socle/pull/*")
+    # Sans prune : sous `fetch.prune`, il supprimerait une étiquette locale
+    # que l'origine n'a pas encore, et le commit qu'elle seule garde.
+    etiquettes = git_reussit(racine, "fetch", "--quiet", "--no-tags", "--no-prune", "origin",
+                             "refs/tags/cite/*:refs/tags/cite/*")
     return git_reussit(racine, "fetch", "--quiet", "--no-tags", "origin",
-                       "+refs/pull/*/head:refs/socle/pull/*") or copies
+                       "+refs/pull/*/head:refs/socle/pull/*") or copies or etiquettes
 
 
 def etiqueter(commits: list[str]) -> str:

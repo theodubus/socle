@@ -38,6 +38,8 @@ et à une borne.
 | Rangement à dix points d'une limite (`socle-batch`) | la remise à zéro de cette fenêtre, plus cinq minutes |
 | Avant une attente de plus d'une heure (une CI longue, une heure donnée) | la fin de l'attente |
 
+Une attente plus courte part en arrière-plan, la main rendue.
+
 Une session ne part que si le coût estimé de son lot tient dans ce qui
 reste de la fenêtre de cinq heures, la marge du rangement comprise, et
 jamais sur une semaine au-delà de 75 % (le défaut de `[handoff]
@@ -122,8 +124,7 @@ remplace la passation programmée, le récap disant pourquoi.
 ## Le prompt à copier
 
 Le récap le dit, avec la raison du changement de session : « Dans une
-session neuve, écrivez « reprends » » ; tout message qui demande de
-reprendre ou de continuer convient.
+session neuve, écrivez « reprends » ».
 
 ## La session neuve
 

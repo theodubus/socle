@@ -2540,6 +2540,116 @@ def refus_bash(projet: config.Projet, cmd: str, cwd: str | None = None) -> str |
     return None
 
 
+# Une attente au premier plan retient les messages de l'humain (B-0456) :
+# une boucle dont le texte dort au moins `ATTENTE_MIN` secondes, écrites en
+# nombre, attend ; en dessous, ou d'un délai calculé, c'est une reprise courte.
+ATTENTE_MIN = 20
+_DUREE = re.compile(r"(\d+(?:\.\d*)?|\.\d+)([smhd]?)")
+_UNITES = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
+_BOUCLES = ("while", "until", "for", "select")
+# Ce qu'ouvre un mot réservé, et le mot qui le ferme.
+_OUVERTS = {"while": "done", "until": "done", "for": "done", "select": "done", "if": "fi", "case": "esac",
+            "{": "}"}
+
+
+def _duree_de_sleep(args: list[str]) -> float | None:
+    """La durée qu'écrivent en nombres les arguments de `sleep`, sommés
+    comme il les somme ; `None` si l'un d'eux ne s'écrit pas en nombre (un
+    délai calculé, `$d`)."""
+    total = 0.0
+    for a in args:
+        m = _DUREE.fullmatch(a)
+        if not m:
+            return None
+        total += float(m.group(1)) * _UNITES[m.group(2)]
+    return total if args else None
+
+
+def attente_au_premier_plan(cmd: str) -> str | None:
+    """Ce qui, dans la commande, attend au premier plan (B-0456) : une boucle
+    `while`, `until`, `for` ou `select` dont le texte dort (`sleep`) d'au
+    moins `ATTENTE_MIN` secondes écrites en nombre, `gh run watch`, `gh pr
+    checks --watch` ; `None` sinon, ou si la liste qui l'attend finit par
+    `&`, qui la lance en arrière-plan. Le texte d'une substitution, d'un
+    heredoc ou d'un `bash -c` n'est pas lu : une attente écrite autrement
+    n'est pas le cas visé (son modèle de menace)."""
+    try:
+        jets = [j for j, _ in commandes._jetons(cmd)]
+    except Exception:
+        return None
+    pile: list[str] = []
+    debut, trouve, i = True, None, 0
+    while i < len(jets):
+        j = jets[i]
+        if commandes._operateur(j):
+            if ">" in j or "<" in j:
+                i += 2  # une redirection et sa cible
+                continue
+            if j == "(":
+                pile.append(")")
+            elif j == ")" and pile and pile[-1] == ")":
+                pile.pop()
+            elif not pile and j == "&":
+                trouve = None  # la liste part en arrière-plan
+            elif not pile and j not in ("|", "|&") and trouve:
+                return trouve
+            debut = True
+            i += 1
+            continue
+        mot = j.lstrip(commandes.CITE)
+        if not debut:
+            i += 1
+            continue
+        if j.startswith(commandes.CITE):
+            debut = False  # un mot réservé cité se lance comme une commande
+        elif mot in _OUVERTS:
+            pile.append(_OUVERTS[mot])
+            debut = mot not in ("for", "select", "case")
+            i += 1
+            continue
+        elif mot in ("do", "then", "else", "elif", "!"):
+            i += 1
+            continue
+        elif mot in ("done", "fi", "esac", "}"):
+            if mot in pile:
+                del pile[len(pile) - 1 - pile[::-1].index(mot):]
+            debut = False
+            i += 1
+            continue
+        if commandes.AFFECTATION.fullmatch(mot):
+            i += 1
+            continue  # une affectation : la commande suit
+        fin = next((k for k in range(i + 1, len(jets)) if commandes._operateur(jets[k])), len(jets))
+        args = [a.lstrip(commandes.CITE) for a in jets[i + 1:fin]]
+        nom = mot.rsplit("/", 1)[-1]
+        boucle = any(p == "done" for p in pile)
+        if nom == "sleep" and boucle:
+            duree = _duree_de_sleep(args)
+            if duree is not None and duree >= ATTENTE_MIN:
+                trouve = trad("une boucle qui dort {n} secondes à chaque tour", n=f"{duree:g}")
+        elif nom == "gh":
+            positions = [a for a in args if not a.startswith("-")]
+            if positions[:2] == ["run", "watch"]:
+                trouve = "`gh run watch`"
+            elif positions[:2] == ["pr", "checks"] and any(a == "--watch" or a.startswith("--watch=")
+                                                            for a in args):
+                trouve = "`gh pr checks --watch`"
+        debut = False
+        i = fin
+    return trouve
+
+
+def refus_d_attente(cmd: str) -> str | None:
+    """Le refus d'une commande lancée au premier plan qui attend (B-0456)."""
+    quoi = attente_au_premier_plan(cmd)
+    if not quoi:
+        return None
+    return trad("attente au premier plan ({quoi}) : tant qu'elle dure, un message de l'humain reste en file. La "
+                "relancer en arrière-plan (`run_in_background`), ou suivre sa condition par l'outil `Monitor`, puis "
+                "rendre la main : la notification de sa fin ouvre le tour suivant. Une boucle de reprise courte, qui "
+                "dort moins de {n} secondes, passe (B-0456).", quoi=quoi, n=ATTENTE_MIN)
+
+
 # Le widget de questions de l'agent (B-0105) : l'humain y lit un texte brut,
 # sans liens à suivre, et n'y répond qu'à des options écrites par l'agent.
 QUESTIONS_AGENT = ("AskUserQuestion",)
@@ -2591,6 +2701,11 @@ def _raison_avant_outil(projet: config.Projet, entree: dict, autre: config.Proje
 
     if outil == "Bash":
         raison = refus_bash(projet, args.get("command", ""), entree.get("cwd"))
+        if raison:
+            return refus(raison)
+        # Seul l'appel dit si la commande part en arrière-plan : le jugement
+        # d'une commande qu'un skill cite ne le voit pas (B-0456).
+        raison = None if args.get("run_in_background") else refus_d_attente(args.get("command", ""))
         if raison:
             return refus(raison)
 

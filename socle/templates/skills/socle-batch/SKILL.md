@@ -67,19 +67,19 @@ bloquant retourne à qui a implémenté, s'il répond encore. Un sous-agent
 arrêté (une vérification en arrière-plan dont il n'a pas repris le fil)
 se reprend depuis sa copie isolée, par l'agent qui orchestre ; de même,
 sans le lui demander, celui qu'arrête une interruption de l'humain, sauf
-s'il dit d'arrêter. Un lot ne part qu'après la correction de ses bloquants.
+s'il dit d'arrêter. Un lot ne part qu'une fois ses bloquants corrigés.
 
 ## Intégrer, pousser, livrer
 
 1. Sur la branche de travail : `git merge --ff-only` de la branche du
-   sous-agent si son commit suit la tête, sinon `git merge --squash` et un
-   commit de son message.
+   sous-agent, sinon `git merge --squash` et un commit de son message.
 2. Retirer la copie isolée et sa branche ;
    `python3 .socle/socle verify --fast`.
 3. Pousser ; ouvrir la pull request s'il n'y en a pas, une seule ouverte.
-   Attendre la CI du commit poussé (`gh run list --commit <sha>`). Une
-   attente annoncée a son réveil en session cloud (`send_later`) ;
-   ailleurs, `Ensuite :` le dit, et l'humain relance l'agent.
+   Attendre la CI du commit poussé (`gh run list --commit <sha>`).
+   L'attente part en arrière-plan, la main rendue. Une attente annoncée a
+   son réveil en session cloud (`send_later`) ; ailleurs, `Ensuite :` le
+   dit, et l'humain relance l'agent.
 4. Qui fusionne : par défaut l'humain, et le lot suivant s'ajoute à la
    même pull request ; l'agent, la sienne, si la politique le permet : CI
    verte sur le commit de tête, qu'il donne, revue faite, sans demande

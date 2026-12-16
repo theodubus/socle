@@ -14,6 +14,42 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-16-g — Protected files awaiting a request are stated in one line
+
+While a request for protected files was pending, each commit and each
+push printed one line per pending file, some forty after an update of
+the socle, under which the actual refusal had to be found.
+`protege.fichiers` now states them in one line per request: their
+number, the request and the first of them; their list stays in the
+request. Another refusal is still stated on its own line.
+
+To do: nothing.
+
+## 2026-12-16-f — A commit kept by a cite/* tag of the origin is found
+
+In a cloud session, `memoire.references` refused a commit that only a
+`cite/*` tag of the origin keeps: the clone does not fetch these tags,
+and the check only fetched the heads of pull requests. It now also
+fetches the origin's `cite/*` tags before calling a commit absent; a
+commit that nothing keeps is still refused.
+
+To do: nothing.
+
+## 2026-12-16-e — The hook refuses a wait run in the foreground
+
+A wait loop run in the foreground, on a CI, a run or a file, held back a
+message from the human for as long as it lasted. The pre-tool hook now
+refuses a `while`, `until`, `for` or `select` loop that sleeps at least
+20 seconds written as a number, `gh run watch` and `gh pr checks
+--watch`, run in the foreground; it says to run them again in the
+background, or to follow their condition with the `Monitor` tool, then
+to hand back control. The same command in the background, a short retry
+loop and a loop with a computed delay pass. The `socle-batch` and
+`socle-handoff` skills say to wait in the background, control handed
+back.
+
+To do: nothing.
+
 ## 2026-12-16-d — A relayed message from the human resets the chain to 0
 
 The chain of scheduled sessions only counted a message the human wrote

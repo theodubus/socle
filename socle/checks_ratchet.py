@@ -487,6 +487,7 @@ def proteges(ctx, r):
     changes = outils.filtrer(ctx.changes, motifs)
     poses = poses_par_la_mise_a_jour(ctx) if changes else set()
     de_la_mise_a_jour = []
+    en_attente: dict[str, list[str]] = {}
     for c in changes:
         if memoire.est_reponse(c):
             continue  # les réponses sont le mécanisme de validation lui-même
@@ -515,13 +516,10 @@ def proteges(ctx, r):
         attente = None if d else next((a for a in (_en_attente(ctx, c, x, au_commit=True) for x in cites) if a), None)
         if d:
             r.avertir("protege.fichiers", trad("modification validée par {id}", id=d.id), c)
-        elif attente and fusion_gardee(ctx.projet):
-            r.avertir("protege.fichiers", trad("modification en attente de {id} : elle se commite et se pousse, "
-                                               "la CI la refuse jusqu'à la réponse de l'humain, qui la lit dans "
-                                               "la pull request", id=attente.id), c)
         elif attente:
-            r.avertir("protege.fichiers", trad("modification en attente de {id} : le tour peut finir, le commit "
-                                               "et la CI attendent la réponse de l'humain", id=attente.id), c)
+            # Une ligne par demande, plus bas : une mise à jour en change une
+            # quarantaine, dont la liste est dans la demande (B-0455).
+            en_attente.setdefault(attente.id, []).append(c)
         elif c in poses:
             de_la_mise_a_jour.append((c, cite))
         elif re.search(r"(^|/)\.claude/settings(\.local)?\.json$", c):
@@ -536,6 +534,24 @@ def proteges(ctx, r):
                 "commit : `git restore --source=HEAD --staged --worktree -- {fichier}`, ou `rm {fichier}` s'il est "
                 "apparu sans être suivi par git (D-0098)", fichier=c, cite=cite),
                 note=_note_hors_plage(ctx, c, cites, intact)), c)
+    for ident, fichiers in en_attente.items():
+        n, premier = len(fichiers), fichiers[0]
+        if n == 1 and fusion_gardee(ctx.projet):
+            r.avertir("protege.fichiers", trad("modification en attente de {id} : elle se commite et se pousse, "
+                                               "la CI la refuse jusqu'à la réponse de l'humain, qui la lit dans "
+                                               "la pull request", id=ident), premier)
+        elif n == 1:
+            r.avertir("protege.fichiers", trad("modification en attente de {id} : le tour peut finir, le commit "
+                                               "et la CI attendent la réponse de l'humain", id=ident), premier)
+        elif fusion_gardee(ctx.projet):
+            r.avertir("protege.fichiers", trad("{n} modification(s) en attente de {id}, dont `{premier}` (la liste "
+                                               "est dans la demande) : elles se commitent et se poussent, la CI les "
+                                               "refuse jusqu'à la réponse de l'humain, qui la lit dans la pull "
+                                               "request", n=n, id=ident, premier=premier))
+        else:
+            r.avertir("protege.fichiers", trad("{n} modification(s) en attente de {id}, dont `{premier}` (la liste "
+                                               "est dans la demande) : le tour peut finir, le commit et la CI "
+                                               "attendent la réponse de l'humain", n=n, id=ident, premier=premier))
     # Une cause pour tous : la demande de la mise à jour, pas encore posée.
     # Chaque fichier garde son erreur, que `socle check` liste ; la fin de
     # tour n'en imprime que la ligne commune (ADR-0077).

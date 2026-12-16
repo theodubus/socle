@@ -1165,11 +1165,12 @@ def maj_memoire(c: Path, texte: str = "Travail en cours sur l'essai."):
     remplacer(c, "memory/active.md", "## En cours\n\nRien pour l'instant.", f"## En cours\n\n{texte}")
 
 
-def _clone_d_un_clone(a: Atelier, c: Path, ref: str | None) -> Path:
+def _clone_d_un_clone(a: Atelier, c: Path, ref: str | None, etiquettes: bool = True) -> Path:
     """Un commit de `c` que seul `ref` garde (aucun ref, s'il est `None`),
     cité par la mémoire du clone ; puis un clone de `c` tel qu'un agent le
     fait hors de GitHub, qui ne reçoit pas les objets qu'aucun ref
-    n'atteint (`--no-local`, B-0175)."""
+    n'atteint (`--no-local`, B-0175), sans les étiquettes de `c` si
+    `etiquettes` est faux, comme le clone d'une session cloud (B-0452)."""
     a.git(c, "checkout", "-q", "-b", "piste")
     (c / "piste.txt").write_text("piste\n")
     a.commit(c, "piste")
@@ -1181,7 +1182,7 @@ def _clone_d_un_clone(a: Atelier, c: Path, ref: str | None) -> Path:
     maj_memoire(c, f"Repris de la piste (commit:{sha[:7]}).")
     a.commit(c, "essai")
     d = c.parent / f"{c.name}-clone"
-    a.git(a.dossier, "clone", "-q", "--no-local", str(c), str(d))
+    a.git(a.dossier, "clone", "-q", "--no-local", *([] if etiquettes else ["--no-tags"]), str(c), str(d))
     a.git(d, "config", "core.hooksPath", ".socle/git-hooks")
     return d
 
@@ -1411,6 +1412,11 @@ def _cas() -> list[Cas]:
             "memoire.references")
     def _(a, c):
         return etage_ci(a, _clone_d_un_clone(a, c, None))
+
+    @defaut("commit-hors-de-cite", "commit cité que seule une étiquette hors de `cite/*` garde, absent d'un clone "
+            "sans étiquettes", "ci", "memoire.references")
+    def _(a, c):
+        return etage_ci(a, _clone_d_un_clone(a, c, "refs/tags/autre/piste", etiquettes=False))
 
     @defaut("code-sans-doc", "code modifié sans doc associée", "agent", "docs.correspondance")
     def _(a, c):
@@ -3116,6 +3122,12 @@ def _cas() -> list[Cas]:
             "multiSelect": False, "options": [{"label": "Approuver", "description": "La spécification est validée."},
                                               {"label": "Refuser", "description": "Elle se réécrit."}]}]})
 
+    @defaut("attente-au-premier-plan", "boucle d'attente lancée au premier plan, qui retient les messages de "
+            "l'humain", "agent", "attente au premier plan")
+    def _(a, c):
+        return etage_outil(a, c, "Bash", {"command": "until gh run view 1 --json status | grep -q completed; do "
+                                                     "sleep 30; done"})
+
     @defaut("fin-sans-recap", "fin d'intervention sans dire ce qui revient à l'humain", "agent", "récap")
     def _(a, c):
         maj_memoire(c, "Travail du tour.")
@@ -3554,6 +3566,14 @@ def _temoins() -> list[tuple[str, Callable]]:
                                                          "for f in *.log; do grep -q E \"$f\" && break; done; cd ..; "
                                                          "done; echo ok > notes.txt"}))
 
+    @temoin("une attente lancée en arrière-plan, une boucle de reprise courte et une boucle d'un délai calculé passent le "
+            "hook de l'agent (B-0456)")
+    def _(a, c):
+        attente = "until gh run view 1 --json status | grep -q completed; do sleep 30; done"
+        return (etage_outil(a, c, "Bash", {"command": attente, "run_in_background": True})
+                or etage_outil(a, c, "Bash", {"command": "for i in 1 2 3; do test -f notes.txt && break; sleep 2; done"})
+                or etage_outil(a, c, "Bash", {"command": "d=30; until test -f notes.txt; do sleep \"$d\"; done"}))
+
     @temoin("un `#` dans un mot, une redirection dans un commentaire et une substitution aux guillemets imbriqués "
             "qui lit un fichier protégé passent le hook de l'agent (B-0207)")
     def _(a, c):
@@ -3811,6 +3831,11 @@ def _temoins() -> list[tuple[str, Callable]]:
             "clone neuf hors de GitHub (B-0175)")
     def _(a, c):
         return etage_ci(a, _clone_d_un_clone(a, c, "refs/socle/pull/7"))
+
+    @temoin("un commit cité que l'origine ne garde que par une étiquette `cite/*` passe la CI d'un clone sans "
+            "étiquettes (B-0452)")
+    def _(a, c):
+        return etage_ci(a, _clone_d_un_clone(a, c, "refs/tags/cite/piste", etiquettes=False))
 
     @temoin("un skill du projet bien formé, qui cite dans son texte une commande à ne pas lancer, passe le "
             "commit et la CI")
@@ -4978,6 +5003,7 @@ RAISONS_AGENT = {
     "commit sans filtre": "commit d'agent sans aucun passage du filtre",
     "geste sans valider": "que seule une réponse `valider` autorise à changer",
     "question en widget": "widget de questions de l'agent",
+    "attente au premier plan": "attente au premier plan",
     # `socle review` ne nomme pas de contrôle non plus : il refuse le dossier
     # court d'un lot qui touche un garde-fou (B-0288).
     "revue courte refusée": "le lot touche un garde-fou",

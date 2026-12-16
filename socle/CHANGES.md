@@ -15,6 +15,42 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-16-g — Les fichiers protégés en attente d'une demande se disent en une ligne
+
+Pendant l'attente d'une demande des fichiers protégés, chaque commit et
+chaque push imprimaient une ligne par fichier en attente, une quarantaine
+après une mise à jour du socle, sous lesquelles le vrai refus se
+cherchait. `protege.fichiers` les dit maintenant en une ligne par
+demande : leur nombre, la demande et le premier d'entre eux ; leur liste
+reste dans la demande. Un autre refus reste dit à sa ligne.
+
+À faire : rien.
+
+## 2026-12-16-f — Un commit que garde une étiquette cite/* de l'origine est retrouvé
+
+Dans une session cloud, `memoire.references` refusait un commit que seule
+une étiquette `cite/*` de l'origine garde : le clone ne récupère pas ces
+étiquettes, et le contrôle ne récupérait que les têtes de pull requests.
+Il récupère maintenant aussi les étiquettes `cite/*` de l'origine avant
+de dire un commit absent ; un commit que rien ne garde reste refusé.
+
+À faire : rien.
+
+## 2026-12-16-e — Le hook refuse une attente lancée au premier plan
+
+Une boucle d'attente lancée au premier plan, sur une CI, un run ou un
+fichier, retenait un message de l'humain tout le temps qu'elle durait.
+Le hook avant outil refuse maintenant une boucle `while`, `until`, `for`
+ou `select` qui dort au moins 20 secondes écrites en nombre, `gh run
+watch` et `gh pr checks --watch`, lancés au premier plan ; il dit de les
+relancer en arrière-plan, ou de suivre leur condition par l'outil
+`Monitor`, puis de rendre la main. La même commande en arrière-plan, une
+boucle de reprise courte et une boucle d'un délai calculé passent. Les
+skills `socle-batch` et `socle-handoff` disent d'attendre en
+arrière-plan, la main rendue.
+
+À faire : rien.
+
 ## 2026-12-16-d — Un message relayé de l'humain remet la chaîne à 0
 
 La chaîne des sessions programmées ne comptait qu'un message que

@@ -857,7 +857,9 @@ hook le refuse.
 **Le skill `socle-batch`.** Un lot ne part qu'après la correction de ses
 bloquants : une fois poussées, une décision et une entrée de journal ne se
 réécrivent plus. L'agent attend la CI du commit poussé
-(`gh run list --commit <sha>`) : la ligne « CI » de l'état suit la tête.
+(`gh run list --commit <sha>`) : la ligne « CI » de l'état suit la tête. Il l'attend en
+arrière-plan, la main rendue : au premier plan, un message de l'humain
+resterait en file tout le temps qu'elle dure.
 
 **Le skill `socle-resume`.** Une limite d'usage, sur cinq heures ou sept
 jours, coupe la session jusqu'au message suivant de l'humain : deux
