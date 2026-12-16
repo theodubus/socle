@@ -64,7 +64,8 @@ Nothing is scheduled, and the recap says to ask for the resumption:
 - when the platform refuses to create the session.
 
 The chain (`--chain`) counts these batches: 0 if the human wrote in the
-session; otherwise, that of its handoff, plus one. The prompt to copy
+session; otherwise, that of its handoff, plus one. Their message
+relayed, or written in the previous session since the handoff, counts. The prompt to copy
 carries 0. With `--scheduled`, the command refuses the handoff at the
 first two bounds, saying so.
 

@@ -13,7 +13,9 @@ never choosing it.
 
 1. `python3 .socle/socle new request "<decision>"` lays out the skeleton,
    gives the identifier, and prints the contract the lint will judge.
-2. Fill in the eight fields:
+2. Fill in the eight fields in one go, all the sections at once: the
+   hook judges the whole request at each write, and refuses one where
+   a section keeps the template.
    - **Decision requested**: in one sentence.
    - **Context**: for the human who comes back to the project after
      weeks, three paragraphs first, each led by its name in bold: **The

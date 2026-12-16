@@ -15,6 +15,50 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-16-d — Un message relayé de l'humain remet la chaîne à 0
+
+La chaîne des sessions programmées ne comptait qu'un message que
+l'humain écrivait dans la session elle-même : sa réponse donnée dans la
+session d'avant, et relayée par elle, laissait la session croire la
+borne atteinte, et la suite n'était pas programmée. Le skill
+`socle-handoff` et l'étape « Chaîne » de la garde comptent maintenant
+aussi un message de l'humain relayé mot pour mot par une autre session,
+ou écrit dans la session d'avant depuis la passation.
+
+À faire : rien.
+
+## 2026-12-16-c — Une demande s'écrit d'un bloc
+
+Le hook juge une demande entière à chaque écriture : remplie section par
+section, elle était refusée tant qu'une autre gardait son gabarit. Le
+skill `socle-request` dit maintenant de remplir ses huit champs d'un
+bloc, toutes les sections à la fois.
+
+À faire : rien.
+
+## 2026-12-16-b — Une session hors lot se nomme sans le lot en cours
+
+`socle session-title` mettait dans le nom d'une session le lot en cours,
+même mené par une autre session, et rien ne nommait une session hors
+lot. `--batch none` nomme maintenant une session sans lot ni sujet de
+lot ; le skill `socle-update` fait nommer ainsi la session d'une mise à
+jour du socle, en session cloud, une fois l'installeur passé.
+
+À faire : rien.
+
+## 2026-12-16-a — La mise à jour du socle devant la pull request d'une autre session
+
+Le skill `socle-update` faisait partir la mise à jour de la branche de la
+pull request ouverte, quelle qu'elle soit ; celle d'une autre session,
+sur la branche de laquelle un agent cloud ne peut pas pousser, l'arrêtait
+en chemin. Il distingue maintenant la pull request de la session, ou
+celle que sa passation a faite sienne, de celle d'une autre : devant
+celle-ci, l'agent pose d'emblée la question à l'humain, la fusionner
+d'abord ou ouvrir une pull request pour la seule mise à jour, sur une
+branche neuve depuis la branche par défaut.
+
+À faire : rien.
+
 ## 2026-12-15-e — Le skill socle-update mène la mise à jour du socle
 
 Mettre à jour le socle demandait un prompt écrit pour le projet, qui

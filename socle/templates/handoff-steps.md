@@ -63,7 +63,9 @@ Puis `python3 .socle/socle prune-branches`.
 ## chaine
 
 Chaîne : {suite} si la session est réveillée par la tâche programmée, 0
-si l'humain a demandé la reprise. Réveillée par elle, archiver
+si l'humain a demandé la reprise ; elle revient à 0 dès qu'un message de
+l'humain arrive, écrit dans la session, relayé mot pour mot par une
+autre, ou écrit dans la session d'avant depuis la passation. Réveillée par elle, archiver
 (`archive_session`) les sessions terminées de sa chaîne : de créatrice en
 créatrice (`parent_session_id` de `get_session`), jusqu'à la première
 archivée ou sans créatrice, chacune dont `status_bucket` est `completed`,

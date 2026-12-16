@@ -65,7 +65,8 @@ Rien ne se programme, et le récap dit de demander la reprise :
 - quand la plateforme refuse de créer la session.
 
 La chaîne (`--chain`) compte ces lots : 0 si l'humain a écrit dans la
-session ; sinon, celle de sa passation, plus un. Le prompt à copier
+session ; sinon, celle de sa passation, plus un. Son message relayé, ou
+écrit dans la précédente depuis la passation, compte. Le prompt à copier
 porte 0. Avec `--scheduled`, la commande refuse la passation aux deux
 premières bornes, en le disant.
 

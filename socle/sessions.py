@@ -195,17 +195,24 @@ def nom(statut: str, depart: datetime, fuseau_: tzinfo, depot_: str, lot_: str |
     return texte
 
 
+# La valeur de `--batch` qui nomme une session hors lot, une mise à jour
+# du socle par exemple, quand une autre session mène le lot en cours (B-0454).
+SANS_LOT = "none"
+
+
 def nom_de_la_session(projet: config.Projet, statut: str, sujet: str | None = None,
                       depart: datetime | None = None, suite: datetime | None = None,
                       lot_: str | None = None, fuseau_nom: str | None = None,
                       environnement: dict | None = None) -> str:
     """Le nom de la session, chaque morceau absent calculé : son départ lu
     dans la transcription, le lot de l'état (`lot`), son sujet tiré du
-    titre du lot."""
+    titre du lot. `lot_` à `SANS_LOT` : aucun lot, ni son sujet."""
     tz = fuseau(projet, fuseau_nom)
     depart = depart or depart_de_la_session(projet.racine, environnement) or datetime.now(timezone.utc)
     entree = None
-    if lot_ is None:
+    if lot_ == SANS_LOT:
+        lot_ = None
+    elif lot_ is None:
         entree = lot(projet, statut, depart)
         lot_ = entree.id if entree else None
     elif sujet is None:

@@ -1545,8 +1545,9 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
                                                          "secondes depuis 1970) ; par défaut, le premier "
                                                          "enregistrement de sa transcription"))
     s.add_argument("--next", metavar="HEURE", help=trad("avec `done` : l'heure de la suite programmée, `→ <heure>`"))
-    s.add_argument("--batch", metavar="L-NNNN", help=trad("le lot ; par défaut, le lot en cours, ou le prochain pour "
-                                                          "`scheduled`"))
+    s.add_argument("--batch", metavar="L-NNNN|none", help=trad("le lot ; par défaut, le lot en cours, ou le prochain "
+                                                               "pour `scheduled` ; `none` : aucun, pour une session "
+                                                               "hors lot, comme une mise à jour du socle"))
     s.add_argument("--tz", metavar="FUSEAU", help=trad("le fuseau de l'humain (IANA) ; par défaut, `[sessions] "
                                                        "timezone` des garde-fous, sinon celui de la machine"))
     s.set_defaults(f=cmd_session_title)

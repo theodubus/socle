@@ -16,9 +16,14 @@ ne s'en écrit dans les consignes du projet.
 
 ## Les étapes
 
-1. Partir d'un arbre propre, sur la branche de la pull request ouverte
-   s'il y en a une (une seule ouverte à la fois), sinon sur une branche
-   de travail neuve depuis la branche par défaut. Un clone superficiel
+1. Partir d'un arbre propre. La pull request ouverte que cette session
+   a ouverte, ou que sa passation a faite sienne, porte la mise à jour
+   (une seule ouverte à la fois). Celle d'une autre session, sur la
+   branche de laquelle un agent cloud ne peut pas pousser : poser
+   d'emblée la question à l'humain, la fusionner d'abord, ou ouvrir une
+   pull request pour la seule mise à jour, sur une branche neuve depuis
+   la branche par défaut. Sans pull request ouverte, une branche de
+   travail neuve depuis la branche par défaut. Un clone superficiel
    (`git rev-parse --is-shallow-repository` répond `true`) se complète
    d'abord : `git fetch --unshallow`.
 2. Cloner le dépôt public du socle hors du projet, sans l'ajouter à la
@@ -31,7 +36,10 @@ ne s'en écrit dans les consignes du projet.
    --target .`, sans redonner `--owner` ni l'adaptateur : ceux du projet
    sont en place, et gardés. Seul un projet à plusieurs adaptateurs, un
    par langage, les nomme tous par `--adapter`, le principal d'abord,
-   comme à l'installation.
+   comme à l'installation. Puis, en session cloud, nommer la session
+   hors lot, une autre pouvant mener le lot en cours :
+   `python3 .socle/socle session-title running "mise à jour du socle"
+   --batch none`, posé par `set_session_title`.
 4. Lire les notes imprimées en entier, et faire ce que chacune demande.
    Puis vérifier ce qu'une mise à jour garde : rien de changé dans la
    politique, l'adaptateur ni les garde-fous du projet, hors de ce

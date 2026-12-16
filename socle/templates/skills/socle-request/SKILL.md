@@ -12,7 +12,9 @@ réponse mot pour mot, sans jamais la choisir.
 
 1. `python3 .socle/socle new request "<décision>"` pose le squelette,
    donne l'identifiant, et imprime le contrat que le lint jugera.
-2. Remplir les huit champs :
+2. Remplir les huit champs, d'un bloc, toutes les sections à la fois :
+   le hook juge la demande entière à chaque écriture, et refuse celle
+   dont une section garde le gabarit.
    - **Décision demandée** : en une phrase.
    - **Contexte** : pour l'humain absent depuis des semaines, trois
      paragraphes ouverts par leur nom en gras : **Le projet.** (ce qu'il

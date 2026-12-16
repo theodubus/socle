@@ -62,7 +62,9 @@ Then `python3 .socle/socle prune-branches`.
 ## chaine
 
 Chain: {suite} if the session is woken by the scheduled task, 0 if the
-human asked for the resumption. Woken by it, archive (`archive_session`)
+human asked for the resumption; it goes back to 0 as soon as a message
+from the human arrives, written in the session, relayed word for word by
+another, or written in the previous session since the handoff. Woken by it, archive (`archive_session`)
 the finished sessions of its chain: from creator to creator
 (`parent_session_id` of `get_session`), up to the first archived one or
 one without a creator, each whose `status_bucket` is `completed`, with no

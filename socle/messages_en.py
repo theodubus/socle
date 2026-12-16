@@ -4969,8 +4969,10 @@ MESSAGES: dict[str, str] = {
         "record of its transcript",
     "avec `done` : l'heure de la suite programmée, `→ <heure>`":
         "with `done`: the time of the scheduled follow-up, `→ <time>`",
-    "le lot ; par défaut, le lot en cours, ou le prochain pour `scheduled`":
-        "the batch; by default, the batch in progress, or the next one for `scheduled`",
+    "le lot ; par défaut, le lot en cours, ou le prochain pour `scheduled` ; `none` : aucun, pour une session hors "
+    "lot, comme une mise à jour du socle":
+        "the batch; by default, the batch in progress, or the next one for `scheduled`; `none`: none, for a session "
+        "outside any batch, such as an update of the socle",
     "le fuseau de l'humain (IANA) ; par défaut, `[sessions] timezone` des garde-fous, sinon celui de la machine":
         "the human's time zone (IANA); by default, `[sessions] timezone` of the guardrails, otherwise the "
         "machine's",

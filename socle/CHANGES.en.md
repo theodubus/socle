@@ -14,6 +14,50 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-16-d — A relayed message from the human resets the chain to 0
+
+The chain of scheduled sessions only counted a message the human wrote
+in the session itself: their answer given in the previous session, and
+relayed by it, left the session believing the bound reached, and the
+follow-up was not scheduled. The `socle-handoff` skill and the guard's
+"Chain" step now also count a message from the human relayed word for
+word by another session, or written in the previous session since the
+handoff.
+
+To do: nothing.
+
+## 2026-12-16-c — A request is written in one go
+
+The hook judges a whole request at each write: filled in section by
+section, it was refused as long as another kept its template. The
+`socle-request` skill now says to fill in its eight fields in one go,
+all the sections at once.
+
+To do: nothing.
+
+## 2026-12-16-b — A session outside any batch is named without the batch in progress
+
+`socle session-title` put the batch in progress in a session's name,
+even when another session was running it, and nothing named a session
+outside any batch. `--batch none` now names a session without a batch
+or a batch's subject; the `socle-update` skill has the session of an
+update of the socle named this way, in a cloud session, once the
+installer has run.
+
+To do: nothing.
+
+## 2026-12-16-a — The update of the socle facing another session's pull request
+
+The `socle-update` skill started the update from the branch of the open
+pull request, whichever it was; another session's, on whose branch a
+cloud agent cannot push, stopped it halfway. It now tells the session's
+pull request, or the one its handoff made its own, from another
+session's: facing the latter, the agent asks the human at once, to merge
+it first or to open a pull request for the update alone, on a new branch
+from the default branch.
+
+To do: nothing.
+
 ## 2026-12-15-e — The socle-update skill runs the update of the socle
 
 Updating the socle required a prompt written for the project, which
