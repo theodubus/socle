@@ -45,11 +45,11 @@ remains of the five-hour window, the tidying-up margin included, and
 never on a week beyond 75% (the default of `[handoff] week_ceiling`,
 which the policy sets; at 100, the week sets no bound): otherwise, its
 time moves back to the reset of that window, plus five minutes. The
-command computes this time: with
-`--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, the usage
+command computes this time, or takes the one the human asks for
+(`--start`): with `--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, the usage
 in % (each window's `utilization`, a fraction, times 100) and the reset
 in seconds since 1970 or as an ISO time, in UTC, read as for the
-wake-ups (the `socle-resume` skill). The cost is the largest
+wake-ups. The cost is the largest
 of the last three measured closed batches; without a measure, `--cost
 <five hours>,<week>` gives it. A batch that fits in no whole window is
 refused: split it.
@@ -110,8 +110,7 @@ The handoff written with `--scheduled` (above, `socle-batch` tidied up):
    `title` and the `instruction` the guard prints; `tags` `["passation"]`.
 2. `create_trigger`: `name` "Handoff — <repository>";
    `persistent_session_id` the created session; `run_once_at` the
-   departure time the guard prints (`departure`), otherwise that of the
-   moment; `prompt` "resume — scheduled session"; `initiation`
+   `departure` the guard prints; `prompt` "resume — scheduled session"; `initiation`
    `own_followup`.
 3. `Next:`, never `For you:`, gives the link of the created session, its
    time and how to stop it.

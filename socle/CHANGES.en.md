@@ -14,6 +14,65 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-16-l — A scheduled handoff takes the departure time the human asks for
+
+`socle handoff write --scheduled` always computed the departure time:
+when the human asked for another time (“after the reset”), the handoff
+and the guard stated the computed time, and the agent scheduled the
+session by hand, at another. `--start <time>`, in seconds since 1970 or
+as an ISO time, in UTC, writes the requested time as the departure,
+without computation; the guard prints it with the name of the session
+at that time. A past time is refused. The `socle-handoff` skill says
+so.
+
+To do: nothing.
+
+## 2026-12-16-k — A kept, contained branch with no commit on a third-party path comes back to the human
+
+`[human] keep_branches` kept a branch by its name alone: a branch of a
+session of the project pushed under another agent's prefix, already
+contained in the default branch, never came back to the human as one to
+delete. The state now tells them, when the project declares third-party
+paths (`[thirdparty] paths`) and no commit of the branch's own touches
+them; a kept branch that touches one stays silent, and the agent never
+deletes a kept branch.
+
+To do: nothing; with no third-party path declared, a kept branch stays silent.
+
+## 2026-12-16-j — Two milestones of the same rank no longer ask for their order
+
+Two milestones to which the human had given the same rank, to carry
+them out side by side, were still reported as ranked by their number,
+in the state (“ask the human for their order”) and in the roadmap. The
+same rank set on both is an order given: they are no longer reported.
+Two milestones without a rank still are.
+
+To do: nothing.
+
+## 2026-12-16-i — The request contract only takes the skeleton's gaps for gaps
+
+The request contract took any text between angle brackets that holds a
+space, such as “<the current batch>” written by the author, for a gap
+of the template, and an example identifier such as `L-NNNN` for an
+identifier to describe under “Cited elements”, when a pattern of the
+project matched it. It now refuses only a gap of the skeletons of
+`socle new request` and of the questions, in French or in English, left
+as is; an identifier whose digits are replaced by a repeated letter has
+nothing to describe.
+
+To do: nothing.
+
+## 2026-12-16-h — Numbered ranks in a code block do not copy the roadmap
+
+The end-of-turn check took the numbered rank lines of a code block, a
+text to copy whose numbered findings named three milestones, for a
+copied roadmap, and required the roadmap to be pasted. It now reads
+these lines only outside code blocks; outside a block, three steps
+named on numbered ranks are still refused, as is a line that carries a
+progress count.
+
+To do: nothing.
+
 ## 2026-12-16-g — Protected files awaiting a request are stated in one line
 
 While a request for protected files was pending, each commit and each

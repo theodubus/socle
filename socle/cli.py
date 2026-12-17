@@ -1016,6 +1016,9 @@ def cmd_handoff(args) -> int:
     if args.usage or args.cost:
         print(trad("`socle handoff check` : --usage et --cost vont avec `write --scheduled`"), file=sys.stderr)
         return 2
+    if args.start:
+        print(trad("`socle handoff check` : --start va avec `write --scheduled`"), file=sys.stderr)
+        return 2
     if args.ref or args.head or args.since:
         if not args.ref or not args.head:
             print(trad("`socle handoff check` : --ref et --head vont ensemble, --since avec eux ; sans argument, la "
@@ -1124,6 +1127,13 @@ def _chiffres_du_depart(args) -> dict | None:
                        "semaine (`25,6`)", valeur=args.cost) + note, file=sys.stderr)
             return None
         res["cout"] = cout
+    if getattr(args, "start", None):
+        try:
+            res["demande"] = passation.lire_heure(args.start)
+        except ValueError:
+            print(trad("--start {valeur} : l'heure de départ demandée, en secondes depuis 1970 ou en heure ISO, en "
+                       "UTC (`2026-12-17T03:25:00Z`)", valeur=args.start), file=sys.stderr)
+            return None
     return res
 
 
@@ -1526,6 +1536,10 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--cost", metavar="5H,SEMAINE",
                    help=trad("avec `write --scheduled` : le coût du prochain lot, en points de chaque fenêtre ; par "
                              "défaut, le plus grand des trois derniers lots clos mesurés"))
+    s.add_argument("--start", metavar="HEURE",
+                   help=trad("avec `write --scheduled` : l'heure de départ que l'humain demande (secondes depuis "
+                             "1970, ou heure ISO en UTC), écrite à la place de celle qui se calcule ; refusée "
+                             "passée"))
     s.add_argument("--ref", help=trad("avec `check`, pour la garde seule : la branche distante de la passation"))
     s.add_argument("--head", metavar="SHA", help=trad("avec `check`, pour la garde seule : sa tête à la passation"))
     s.add_argument("--since", metavar="HEURE", help=trad("avec `check`, pour la garde seule : l'heure de la "

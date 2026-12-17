@@ -1007,7 +1007,8 @@ class Ordre:
     # Le prochain jalon n'a rien de prêt ni rien d'attendu de l'humain
     # (B-0425).
     jalon_sans_rien: bool = False
-    # Les jalons qui se suivent rangés par leur seul numéro (D-0270).
+    # Les jalons qui se suivent rangés par leur seul numéro, sans le même
+    # rang posé aux deux (D-0270, B-0461).
     jalons_par_numero: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -1095,6 +1096,13 @@ class Graphe:
                 if a not in self.attendus(b) and b not in self.attendus(a)
                 and self._rang(a)[:3] == self._rang(b)[:3]]
 
+    def a_demander(self, est) -> list[tuple[str, str]]:
+        """Ceux de `par_numero` dont l'ordre reste à demander à l'humain : un
+        même rang qu'il a posé aux deux les mène de front, un ordre donné
+        (B-0461)."""
+        return [(a, b) for a, b in self.par_numero(est)
+                if rang(self.entrees[a]) is None or rang(self.entrees[b]) is None]
+
     def ou_en_est(self, i: str) -> str:
         """Où en est une entrée qu'on attend, en mot interne : le statut d'une
         tâche qui n'est plus ouverte, sinon `pret` ou `attend` ; pour une
@@ -1174,7 +1182,7 @@ def ordre_de(g: Graphe) -> Ordre:
     return Ordre([entrees[i] for i in prets], entrees[jalon] if jalon else None, restants, len(attendus_ouverts),
                  [entrees[i] for i in basses], lot, avancement, attente_entree, attente_demande,
                  [entrees[i] for i in sorted(a_decouper, key=cle)], [entrees[i] for i in a_fermer],
-                 _sans_rien(g, restants, taches, {*prets, *basses}), g.par_numero(est_jalon))
+                 _sans_rien(g, restants, taches, {*prets, *basses}), g.a_demander(est_jalon))
 
 
 def _sans_rien(g: "Graphe", restants: list[str], taches: dict[str, list[Entree]], pretes: set[str]) -> bool:

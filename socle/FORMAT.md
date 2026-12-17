@@ -398,7 +398,8 @@ et attend aussi ce qu'il attend. Un jalon porte un rang, `rang : 1`, que
 l'humain pose et que l'agent ne change pas (D-0270) : entre deux jalons
 qu'aucun `après` n'ordonne, le plus petit rang passe d'abord, puis un
 jalon qui en a un avant celui qui n'en a pas, sans que l'un bloque
-l'autre ; à défaut, leur numéro les range.
+l'autre ; à défaut, leur numéro les range. Deux jalons au même rang se
+mènent de front : leur numéro les range, sans que leur ordre se demande.
 
 L'état en calcule ce qui vient ensuite : le prochain jalon, ouvert,
 qu'aucun jalon ouvert ne précède, avec ses besoins et ses demandes encore
@@ -559,6 +560,10 @@ cités`, `Où regarder`, `Options`, `Conséquences`, `Recommandation`,
 ajouté après qu'une première série de demandes, conformes au lint, s'est
 révélée impossible à trancher pour l'humain.
 
+- Chaque section est remplie : aucun trou du squelette, ni de celui de
+  `socle new request` ni de celui des questions, dans l'une ou l'autre
+  langue, n'y est laissé tel quel entre ses chevrons. Un autre texte entre
+  chevrons, comme « <le lot en cours> », est de l'auteur.
 - « Contexte » raconte, en au moins soixante mots, pour l'humain qui
   revient sur le projet après des semaines. Il commence par trois
   paragraphes, dans cet ordre, chacun ouvert par son nom en gras et long
@@ -580,7 +585,8 @@ révélée impossible à trancher pour l'humain.
 - « Éléments cités » décrit en clair, en au moins cinq mots, chaque
   identifiant interne de la demande (identifiants de mémoire, SHA, numéros de
   PR, et les motifs que le projet déclare) : `- B-0012 — le lien mort du
-  README signalé par la CI`. Un fichier protégé à faire approuver, comme
+  README signalé par la CI`. Un identifiant d'exemple, ses chiffres
+  remplacés par une lettre répétée (`L-NNNN`), n'a rien à décrire. Un fichier protégé à faire approuver, comme
   chacun de ceux qu'une mise à jour change, s'y écrit sur une ligne
   d'empreinte (ADR-0058) : son chemin et son empreinte nouvelle (`sha256:`
   et seize caractères, ou `supprimé` comme `deleted`), rien d'autre

@@ -75,7 +75,10 @@ markers = ['(?im)^co-authored-by:.*\bclaude\b', '(?im)^socle-agent:']
 # relais ou un dossier local.
 # repo_url = "https://github.com/organisation/projet"
 # Branches distantes jamais proposées à la suppression, même contenues dans la
-# branche par défaut (celles d'un autre agent, par exemple).
+# branche par défaut (celles d'un autre agent, par exemple). Une branche gardée
+# que la branche par défaut contient revient pourtant à l'humain si le projet
+# déclare des chemins tiers (`[thirdparty] paths` des garde-fous) et qu'aucun
+# de ses commits n'en touche : elle n'a rien de l'outil tiers.
 keep_branches = []
 # Le nom de l'humain, qui signe les réponses que l'agent relaie (`--by` par
 # défaut) ; l'installeur le prend dans git.

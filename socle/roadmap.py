@@ -575,9 +575,14 @@ def porte_la_sortie(message: str, charger) -> bool:
 
 def _rangs(message: str) -> str:
     """Les lignes de rang numérotées du message, chacune suivie des lignes
-    en retrait qui la prolongent, là où la sortie plie un titre long."""
+    en retrait qui la prolongent, là où la sortie plie un titre long. Hors
+    des blocs de code : un texte à copier qui y numérote des constats ne
+    recopie pas la feuille de route (B-0458)."""
     garde, dans = [], False
-    for ligne in message.splitlines():
+    for _, ligne, code in memoire.lignes_hors_code(message):
+        if code:
+            dans = False
+            continue
         if RANG.match(ligne):
             dans = True
         elif not (dans and ligne[:1].isspace() and ligne.strip()):

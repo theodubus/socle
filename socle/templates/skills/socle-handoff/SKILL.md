@@ -46,11 +46,10 @@ jamais sur une semaine au-delà de 75 % (le défaut de `[handoff]
 week_ceiling`, que la politique règle ; à 100, la semaine ne borne pas) :
 sinon, son heure recule à la remise à zéro de cette fenêtre, plus cinq
 minutes. La commande calcule
-cette heure : avec `--scheduled`, `--usage <cinq heures>@<remise à
+cette heure, ou prend celle que l'humain demande (`--start`) : avec `--scheduled`, `--usage <cinq heures>@<remise à
 zéro>,<semaine>@<remise à zéro>`, l'utilisation en % (`utilization` de
 chaque fenêtre, une fraction, fois 100) et la remise à zéro en secondes
-depuis 1970 ou en heure ISO, en UTC, lues comme pour les réveils (skill
-`socle-resume`). Le coût est le plus grand des trois
+depuis 1970 ou en heure ISO, en UTC, lues comme pour les réveils. Le coût est le plus grand des trois
 derniers lots clos mesurés ; sans mesure, `--cost <cinq heures>,<semaine>`
 le donne. Un lot qui ne tient dans aucune fenêtre entière est refusé :
 le découper.
@@ -111,8 +110,8 @@ La passation écrite avec `--scheduled` (plus haut, `socle-batch` rangé) :
    se refait sans lui) ; `title` et `append_system_prompt`, le `titre` et
    la `consigne` que la garde imprime ; `tags` `["passation"]`.
 2. `create_trigger` : `name` « Passation — <dépôt> » ;
-   `persistent_session_id` la session créée ; `run_once_at` l'heure de
-   départ que la garde imprime (`départ`), sinon celle du moment ;
+   `persistent_session_id` la session créée ; `run_once_at` le `départ`
+   que la garde imprime ;
    `prompt` « reprends — session programmée » ; `initiation`
    `own_followup`.
 3. `Ensuite :`, jamais `Pour toi :`, donne le lien de la session créée,

@@ -75,7 +75,10 @@ markers = ['(?im)^co-authored-by:.*\bclaude\b', '(?im)^socle-agent:']
 # it when `origin` is a relay or a local folder.
 # repo_url = "https://github.com/organisation/project"
 # Remote branches never proposed for deletion, even when contained in the
-# default branch (another agent's, for example).
+# default branch (another agent's, for example). A kept branch that the default
+# branch contains still comes back to the human if the project declares
+# third-party paths (`[thirdparty] paths` of the guardrails) and none of its
+# commits touches them: it holds nothing of the third-party tool.
 keep_branches = []
 # The human's name, who signs the answers the agent relays (`--by` by
 # default); the installer takes it from git.

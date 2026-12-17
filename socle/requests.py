@@ -14,6 +14,7 @@ réponse.
 
 from __future__ import annotations
 
+import functools
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -64,6 +65,42 @@ LIEN = re.compile(r"\]\([^)\s]+\)|https?://\S+")
 # soit pas un. Le code cité, entre accents graves, est un exemple.
 TROU = re.compile(r"<(?!!--)[^\s<>=][^<>\n]*\s[^<>\n]*[^\s<>=-]>")
 CODE_CITE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+# Les squelettes dont une demande part : ceux de `socle new request`, des
+# questions de cadrage, dans les deux langues. Seul un de leurs trous en est
+# un ; un autre texte entre chevrons (« <le lot en cours> ») est de l'auteur
+# (B-0459).
+SQUELETTES = ("request.md", "questions.md")
+# Un identifiant d'exemple, ses chiffres remplacés par une lettre répétée
+# (`L-NNNN`, `JA-XXXX`) : il n'a rien à décrire (B-0459).
+EXEMPLE_D_IDENTIFIANT = re.compile(r"[A-Za-z]+-([A-Z])\1+")
+
+
+def _espaces(texte: str) -> str:
+    return " ".join(texte.split())
+
+
+@functools.cache
+def trous_du_squelette() -> frozenset[str]:
+    """Les trous des squelettes d'une demande (`SQUELETTES`), en français et
+    en anglais, lus comme le contrat lit une section : sans le code cité,
+    leurs blancs réduits."""
+    from socle.templates import gabarit
+
+    trous = set()
+    for nom in SQUELETTES:
+        for lg in ("fr", "en"):
+            trous |= {_espaces(m.group(0)) for m in TROU.finditer(CODE_CITE.sub(" ", gabarit(nom, lg)))}
+    return frozenset(trous)
+
+
+def trou_laisse(contenu: str) -> str | None:
+    """Le premier trou d'un squelette laissé tel quel dans `contenu`, hors du
+    code cité ; `None` s'il n'y en a pas."""
+    trous = trous_du_squelette()
+    for m in TROU.finditer(CODE_CITE.sub(" ", contenu)):
+        if _espaces(m.group(0)) in trous:
+            return m.group(0)
+    return None
 
 
 @dataclass
@@ -196,13 +233,16 @@ def motifs_internes(projet: config.Projet) -> list[re.Pattern]:
 
 
 def identifiants_cites(texte: str, motifs: list[re.Pattern]) -> set[str]:
+    """Les identifiants internes que `texte` cite hors des blocs de code,
+    sans les identifiants d'exemple (`EXEMPLE_D_IDENTIFIANT`)."""
     res = set()
     for _, ligne, code in memoire.lignes_hors_code(texte):
         if code:
             continue
         for m in motifs:
             for x in m.finditer(ligne):
-                res.add(x.group(0))
+                if not EXEMPLE_D_IDENTIFIANT.fullmatch(x.group(0)):
+                    res.add(x.group(0))
     return res
 
 
@@ -360,10 +400,10 @@ def linter(d: Demande, projet: config.Projet) -> list[str]:
             fautes.append(trad("section « {titre} » absente", titre=titre))
         elif len(re.sub(r"\s+", " ", contenu)) < SECTION_MIN:
             fautes.append(trad("section « {titre} » vide ou trop courte", titre=titre))
-        elif TROU.search(CODE_CITE.sub(" ", contenu)):
+        elif trou_laisse(contenu):
             # Le gabarit porte les mots que le lint cherche : un trou laissé
             # tel quel passerait pour une section remplie.
-            trou = TROU.search(CODE_CITE.sub(" ", contenu)).group(0)
+            trou = trou_laisse(contenu)
             fautes.append(trad("section « {titre} » : texte du gabarit laissé tel quel ({trou}…)",
                                titre=titre, trou=trou[:40]))
 

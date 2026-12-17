@@ -163,6 +163,12 @@ def _remise(texte: str) -> datetime:
         raise ValueError(texte) from e
 
 
+def lire_heure(texte: str) -> datetime:
+    """Une heure donnée en secondes depuis 1970 ou en ISO, en UTC ;
+    `ValueError` sinon."""
+    return _remise(texte)
+
+
 def lire_utilisation(texte: str) -> tuple[tuple[float, datetime], tuple[float, datetime]]:
     """L'utilisation de chaque fenêtre et sa remise à zéro, les cinq heures
     puis la semaine : `68@1764370800,40@2026-12-01T08:00:00Z`, la remise à
@@ -311,6 +317,18 @@ def plafond_de_la_semaine(projet: config.Projet) -> float | None:
     return float(v)
 
 
+def verifier_le_cout(cout: tuple[float, float], plafonds: tuple[float, float] = PLAFONDS) -> None:
+    """Refuse, par `PassationRefusee`, un coût qui ne tient dans aucune
+    fenêtre entière (ADR-0120), quelle que soit l'heure de départ, calculée
+    ou demandée (la revue de L-0086)."""
+    for nom, c, plafond in zip(FENETRES, cout, plafonds):
+        if plafond < SANS_PLAFOND and c > plafond:
+            raise PassationRefusee(trad("le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune "
+                                        "fenêtre entière, qui en laisse {plafond} au plus, la marge comprise : le "
+                                        "découper en lots plus petits", fenetre=trad(nom), cout=_nombre(c),
+                                        plafond=_nombre(plafond)))
+
+
 def juger_depart(maintenant: datetime, utilisation: tuple[tuple[float, datetime], tuple[float, datetime]],
                  cout: tuple[float, float], plafonds: tuple[float, float] = PLAFONDS) -> Depart:
     """L'heure de départ (ADR-0120) : la minute qui suit si l'utilisation
@@ -320,12 +338,7 @@ def juger_depart(maintenant: datetime, utilisation: tuple[tuple[float, datetime]
     zéro est passée à zéro. Une fenêtre au plafond de 100 ne bloque jamais
     (B-0419). Refusé, par `PassationRefusee`, pour un coût qui ne tient
     dans aucune fenêtre entière."""
-    for nom, c, plafond in zip(FENETRES, cout, plafonds):
-        if plafond < SANS_PLAFOND and c > plafond:
-            raise PassationRefusee(trad("le coût estimé du lot ({fenetre} : {cout} points) ne tient dans aucune "
-                                        "fenêtre entière, qui en laisse {plafond} au plus, la marge comprise : le "
-                                        "découper en lots plus petits", fenetre=trad(nom), cout=_nombre(c),
-                                        plafond=_nombre(plafond)))
+    verifier_le_cout(cout, plafonds)
 
     def tient(k: int, t: datetime) -> bool:
         if plafonds[k] >= SANS_PLAFOND:
@@ -431,7 +444,7 @@ def branche_de_travail(racine: Path) -> str:
 def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, programmee: bool = False,
            maintenant: datetime | None = None,
            utilisation: tuple[tuple[float, datetime], tuple[float, datetime]] | None = None,
-           cout: tuple[float, float] | None = None) -> memoire.Passation:
+           cout: tuple[float, float] | None = None, demande: datetime | None = None) -> memoire.Passation:
     """Écrit la passation (`memory/handoff.md`), dans la langue de la
     mémoire, et la rend. `chaine` : les lots menés sans message de
     l'humain, le lot en cours compris ; la passation que l'humain fait
@@ -439,7 +452,9 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     tâche prête au prochain lot ; puis sans `utilisation` (celle de chaque
     fenêtre et sa remise à zéro), sans `cout` ni lot clos qui le mesure, ou
     pour un coût qui ne tient dans aucune fenêtre ; sinon, la passation
-    porte son heure de départ et ses chiffres (ADR-0120). Réécrite, elle
+    porte son heure de départ et ses chiffres (ADR-0120). `demande` :
+    l'heure de départ que l'humain a demandée, écrite telle quelle à la
+    place de celle qui se calcule, refusée passée (B-0460). Réécrite, elle
     reçoit une heure nouvelle."""
     racine = projet.racine
     if chaine < 0:
@@ -450,6 +465,9 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     if (utilisation or cout) and not programmee:
         raise PassationRefusee(trad("l'heure de départ ne se calcule que pour une session programmée : `--usage` et "
                                     "`--cost` vont avec `--scheduled`"))
+    if demande and not programmee:
+        raise PassationRefusee(trad("l'heure de départ demandée ne vaut que pour une session programmée : `--start` "
+                                    "va avec `--scheduled`"))
     if programmee and chaine >= BORNE_DE_LA_CHAINE:
         raise PassationRefusee(trad("chaîne : {n} lots menés sans message de l'humain, sa borne est {borne} : ne rien "
                                     "programmer ; écrire la passation sans `--scheduled`, et le récap dit à l'humain "
@@ -489,8 +507,20 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     avant = memoire.lire_passation(chemin.read_text(encoding="utf-8"))[0] if chemin.is_file() else None
     if avant and avant.ecrite >= quand:
         quand = avant.ecrite + timedelta(seconds=1)
-    depart = juger_depart(quand, utilisation, cout,
-                          PLAFONDS if semaine is None else (PLAFONDS[0], semaine)) if programmee else None
+    if demande is not None:
+        # L'heure seule se prend telle quelle : un lot qui ne tient dans
+        # aucune fenêtre entière reste refusé (la revue de L-0086).
+        verifier_le_cout(cout, PLAFONDS if semaine is None else (PLAFONDS[0], semaine))
+        demande = demande.astimezone(timezone.utc)
+        if demande <= quand:
+            raise PassationRefusee(trad("--start {heure} : l'heure de départ demandée est passée (il est {maintenant}, "
+                                        "en UTC)", heure=demande.strftime(FORMAT_HEURE),
+                                        maintenant=quand.strftime(FORMAT_HEURE)))
+        depart = Depart(_a_la_minute(demande) if _a_la_minute(demande) > quand else minute_qui_suit(quand),
+                        [trad("l'heure demandée par l'humain, écrite sans calcul")])
+    else:
+        depart = juger_depart(quand, utilisation, cout,
+                              PLAFONDS if semaine is None else (PLAFONDS[0], semaine)) if programmee else None
     attente = (attente or "").strip().rstrip(".") or langue.mot(langue.TEXTES, "rien", lg)
     chiffres = {}
     if depart:

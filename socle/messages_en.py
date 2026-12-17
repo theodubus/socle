@@ -482,6 +482,10 @@ MESSAGES: dict[str, str] = {
     "branche par défaut, arrivé par un autre commit ; seuls ses commits propres se perdent avec elle":
         "delete the remote branch `{branche}`: each file it changes is already, identical, in the default branch, "
         "brought by another commit; only its own commits are lost with it",
+    "supprimer la branche distante `{branche}`, que `[human] keep_branches` garde mais que la branche par défaut "
+    "contient déjà, sans commit propre qui touche un chemin tiers (`[thirdparty] paths`)":
+        "delete the remote branch `{branche}`, which `[human] keep_branches` keeps but which the default branch "
+        "already contains, with no commit of its own touching a third-party path (`[thirdparty] paths`)",
     "supprimer la branche distante `{branche}`, déjà contenue dans la branche par défaut":
         "delete the remote branch `{branche}`, already contained in the default branch",
     "supprimer la branche distante `{branche}`, déjà contenue dans `{travail}`, la branche de travail poussée : son "
@@ -4817,6 +4821,8 @@ MESSAGES: dict[str, str] = {
         "sets an open backlog entry in progress; a batch records the usage of each window at its start",
     "`socle handoff check` : --usage et --cost vont avec `write --scheduled`":
         "`socle handoff check`: --usage and --cost go with `write --scheduled`",
+    "`socle handoff check` : --start va avec `write --scheduled`":
+        "`socle handoff check`: --start goes with `write --scheduled`",
     "départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout}":
         "departure: {heure} (`run_once_at`) — usage {utilisation}; cost {cout}",
     "départ : {heure} (`run_once_at`) — utilisation {utilisation} ; coût {cout} ; plafond de la semaine {plafond} "
@@ -4860,6 +4866,20 @@ MESSAGES: dict[str, str] = {
         "cost of `{id}`: unknown, for want of the usage of each window at its start and at its end",
     "l'heure de départ ne se calcule que pour une session programmée : `--usage` et `--cost` vont avec `--scheduled`":
         "the departure time is computed only for a scheduled session: `--usage` and `--cost` go with `--scheduled`",
+    "l'heure de départ demandée ne vaut que pour une session programmée : `--start` va avec `--scheduled`":
+        "the requested departure time only holds for a scheduled session: `--start` goes with `--scheduled`",
+    "--start {heure} : l'heure de départ demandée est passée (il est {maintenant}, en UTC)":
+        "--start {heure}: the requested departure time is past (it is {maintenant}, in UTC)",
+    "l'heure demandée par l'humain, écrite sans calcul":
+        "the time the human asked for, written without computation",
+    "--start {valeur} : l'heure de départ demandée, en secondes depuis 1970 ou en heure ISO, en UTC "
+    "(`2026-12-17T03:25:00Z`)":
+        "--start {valeur}: the requested departure time, in seconds since 1970 or as an ISO time, in UTC "
+        "(`2026-12-17T03:25:00Z`)",
+    "avec `write --scheduled` : l'heure de départ que l'humain demande (secondes depuis 1970, ou heure ISO en UTC), "
+    "écrite à la place de celle qui se calcule ; refusée passée":
+        "with `write --scheduled`: the departure time the human asks for (seconds since 1970, or an ISO time in "
+        "UTC), written instead of the computed one; refused when past",
     "une session programmée part sur l'utilisation de chaque fenêtre : `--usage <cinq heures>@<remise à "
     "zéro>,<semaine>@<remise à zéro>`, en % (la fraction `utilization` que donne la plateforme, fois 100), la remise "
     "à zéro en secondes depuis 1970 ou en heure ISO, en UTC":

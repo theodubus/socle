@@ -15,6 +15,65 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-16-l — Une passation programmée prend l'heure de départ que l'humain demande
+
+`socle handoff write --scheduled` calculait toujours l'heure de départ :
+quand l'humain demandait une autre heure (« après la remise à zéro »),
+la passation et la garde disaient l'heure calculée, et l'agent
+programmait la session à la main, à une autre. `--start <heure>`, en
+secondes depuis 1970 ou en heure ISO, en UTC, écrit l'heure demandée
+comme départ, sans calcul ; la garde l'imprime avec le nom de la
+session à cette heure. Une heure passée est refusée. Le skill
+`socle-handoff` le dit.
+
+À faire : rien.
+
+## 2026-12-16-k — Une branche gardée, contenue, sans commit sur un chemin tiers revient à l'humain
+
+`[human] keep_branches` gardait une branche par son seul nom : une
+branche d'une session du projet poussée sous le préfixe d'un autre
+agent, déjà contenue dans la branche par défaut, ne revenait jamais à
+l'humain comme supprimable. L'état la lui dit maintenant, quand le projet
+déclare des chemins tiers (`[thirdparty] paths`) et qu'aucun commit
+propre à la branche n'en touche ; une branche gardée qui en touche un
+reste tue, et l'agent ne supprime jamais une branche gardée.
+
+À faire : rien ; sans chemin tiers déclaré, une branche gardée reste tue.
+
+## 2026-12-16-j — Deux jalons au même rang ne demandent plus leur ordre
+
+Deux jalons auxquels l'humain avait donné le même rang, pour les mener
+de front, restaient signalés comme rangés par leur numéro, dans l'état
+(« en demander l'ordre à l'humain ») et dans la feuille de route. Un
+même rang posé aux deux est un ordre donné : ils ne se signalent plus.
+Deux jalons sans rang le sont toujours.
+
+À faire : rien.
+
+## 2026-12-16-i — Le contrat des demandes ne prend pour un trou que ceux du squelette
+
+Le contrat des demandes prenait pour un trou du gabarit tout texte entre
+chevrons qui contient une espace, comme « <le lot en cours> » écrit par
+l'auteur, et un identifiant d'exemple comme `L-NNNN` pour un identifiant
+à décrire dans « Éléments cités », quand un motif du projet le
+reconnaissait. Il ne refuse plus qu'un trou des squelettes de
+`socle new request` et des questions, en français ou en anglais, laissé
+tel quel ; un identifiant dont les chiffres sont remplacés par une
+lettre répétée n'a rien à décrire.
+
+À faire : rien.
+
+## 2026-12-16-h — Des rangs numérotés dans un bloc de code ne recopient pas la feuille de route
+
+La fin de tour prenait pour la feuille de route recopiée les lignes de
+rang numérotées d'un bloc de code, un texte à copier dont les constats
+numérotés nommaient trois jalons, et exigeait de coller la feuille de
+route. Elle ne lit plus ces lignes que hors des blocs de code ; hors
+d'un bloc, trois étapes nommées sur des rangs numérotés restent
+refusées, comme une ligne qui porte un compte d'avancement.
+
+À faire : rien.
+
 ## 2026-12-16-g — Les fichiers protégés en attente d'une demande se disent en une ligne
 
 Pendant l'attente d'une demande des fichiers protégés, chaque commit et

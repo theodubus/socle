@@ -101,18 +101,77 @@ def branches_au_contenu_dans_le_defaut(projet: config.Projet) -> list[str]:
             continue
         if outils.git(racine, "rev-list", "--count", f"{defaut}..{ref}", check=False).strip() in ("", "0"):
             continue
-        base = outils.git(racine, "merge-base", defaut, ref, check=False).strip()
-        if not base:
+        if _au_contenu(racine, defaut, ref):
+            res.append(nom)
+    return sorted(res)
+
+
+def _au_contenu(racine, defaut: str, ref: str) -> bool:
+    """Chaque fichier que `ref` a changé depuis sa base commune avec
+    `defaut` y est, identique. Un diff en échec (un clone partiel sans ses
+    arbres, par exemple) ne dit rien : non (la revue de L-0077)."""
+    base = outils.git(racine, "merge-base", defaut, ref, check=False).strip()
+    if not base:
+        return False
+    try:
+        changes = set(outils.git(racine, "diff", "--no-renames", "--name-only", base, ref).split("\n"))
+        differents = set(outils.git(racine, "diff", "--no-renames", "--name-only", defaut, ref).split("\n"))
+    except outils.ErreurGit:
+        return False
+    return not (changes & differents) - {""}
+
+
+def touche_les_tiers(projet: config.Projet, defaut: str, ref: str) -> bool:
+    """Un commit propre à `ref` touche-t-il un chemin de `[thirdparty]
+    paths` ? Ses commits propres : ceux de sa ligne de premiers parents, de
+    sa tête jusqu'à la ligne de premiers parents de `defaut`, sans les
+    fusions. Une tête sur cette ligne n'en a aucun. Dans le doute (git en
+    échec, aucune ligne commune) : oui, la branche reste gardée."""
+    tiers = projet.chemins_tiers()
+    if not tiers:
+        return False
+    racine = projet.racine
+    try:
+        principale = set(outils.git(racine, "rev-list", "--first-parent", defaut).split())
+        ligne = outils.git(racine, "rev-list", "--first-parent", ref).split()
+    except outils.ErreurGit:
+        return True
+    depart = next((c for c in ligne if c in principale), None)
+    if depart is None:
+        return True
+    try:
+        fichiers = outils.git(racine, "log", "--first-parent", "--no-merges", "--no-renames", "--format=",
+                              "--name-only", f"{depart}..{ref}").split("\n")
+    except outils.ErreurGit:
+        return True
+    return any(f and outils.correspond(f, tiers) for f in fichiers)
+
+
+def branches_gardees_a_supprimer(projet: config.Projet) -> list[str]:
+    """Les branches distantes que `[human] keep_branches` garde, que la
+    branche par défaut contient, par leurs commits ou par leur contenu
+    (comme `branches_au_contenu_dans_le_defaut`), et dont aucun commit
+    propre ne touche un chemin de `[thirdparty] paths` (`touche_les_tiers`) :
+    rien de l'outil tiers qu'elles gardaient n'y est (B-0463, D-0303). Sans
+    chemin tiers déclaré, rien ne distingue une branche gardée exprès :
+    aucune. Elles reviennent à l'humain, jamais à la suppression par
+    l'agent. Calculé sur le dernier fetch."""
+    racine = projet.racine
+    garder = projet.pol("human", "keep_branches", defaut=[]) or []
+    defaut = outils.branche_par_defaut(racine)
+    if not garder or not projet.chemins_tiers() or not defaut or not defaut.startswith("origin/"):
+        return []
+    courante = outils.branche_courante(racine) or ""
+    res = []
+    refs = outils.git(racine, "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin", check=False)
+    for ref in refs.split():
+        nom = ref.removeprefix("origin/")
+        if ref in ("origin", "origin/HEAD", defaut) or nom == courante or not outils.correspond(nom, garder):
             continue
-        # Un diff en échec (un clone partiel sans ses arbres, par exemple) ne
-        # dit rien : la branche n'est pas donnée à supprimer (la revue de
-        # L-0077).
-        try:
-            changes = set(outils.git(racine, "diff", "--no-renames", "--name-only", base, ref).split("\n"))
-            differents = set(outils.git(racine, "diff", "--no-renames", "--name-only", defaut, ref).split("\n"))
-        except outils.ErreurGit:
+        absents = outils.git(racine, "rev-list", "--count", f"{defaut}..{ref}", check=False).strip()
+        if not absents or (absents != "0" and not _au_contenu(racine, defaut, ref)):
             continue
-        if not (changes & differents) - {""}:
+        if not touche_les_tiers(projet, defaut, ref):
             res.append(nom)
     return sorted(res)
 
@@ -306,11 +365,12 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
     a_supprimer = branches_a_supprimer(projet)
     contenues = branches_contenues_dans_le_travail(projet)
     au_contenu = branches_au_contenu_dans_le_defaut(projet)
+    gardees = branches_gardees_a_supprimer(projet)
     inactives = branches_inactives(projet)
     # Calculées sur le dernier fetch : l'origine dit celles qu'elle a encore,
     # interrogée seulement s'il y en a une à dire (B-0193).
     vivantes = (branches_de_l_origine(projet)
-                if a_supprimer or contenues or au_contenu or inactives else set())
+                if a_supprimer or contenues or au_contenu or gardees or inactives else set())
     note = ""
     disparues: list[tuple[str, int, int]] = []
     if vivantes is None:
@@ -323,13 +383,15 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
         # commits (B-0292).
         contenues = [(b, p) for b, p in contenues if b in vivantes and p.removeprefix("origin/") in vivantes]
         au_contenu = [b for b in au_contenu if b in vivantes]
+        gardees = [b for b in gardees if b in vivantes]
     # Une branche dite gardée ne se dit pas inactive en plus ; une que la
     # branche de travail disparue ne garde plus peut l'être. Une branche dont
     # la mémoire cite un commit qu'elle seule garde reste aux inactives, qui
     # disent de l'étiqueter d'abord (B-0445).
     dites = {b for b, _ in contenues}
-    cites_du_contenu = commits_cites(projet) if au_contenu else set()
+    cites_du_contenu = commits_cites(projet) if au_contenu or gardees else set()
     au_contenu = [b for b in au_contenu if b not in dites and not commits_cites_seuls(projet, b, cites_du_contenu)]
+    gardees = [b for b in gardees if not commits_cites_seuls(projet, b, cites_du_contenu)]
     dites |= set(au_contenu)
     inactives = [i for i in inactives if i[0] not in dites]
     # Celles de l'agent, il les supprime lui-même ; un refus de l'origine
@@ -360,6 +422,11 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
                                           "change est déjà, identique, dans la branche par défaut, arrivé par un "
                                           "autre commit ; seuls ses commits propres se perdent avec elle",
                                           branche=b) + refusee(b) + note, page))
+    for b in gardees:
+        res.append(Element("action", trad("supprimer la branche distante `{branche}`, que `[human] keep_branches` "
+                                          "garde mais que la branche par défaut contient déjà, sans commit propre "
+                                          "qui touche un chemin tiers (`[thirdparty] paths`)", branche=b) + note,
+                           page))
     cites = commits_cites(projet) if inactives or disparues else set()
     # Une branche que l'origine n'a plus ne se propose plus ; mais si sa
     # référence, dans ce clone, garde seule un commit que la mémoire cite, un

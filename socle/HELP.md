@@ -331,7 +331,8 @@ calcule elle-même, sur l'utilisation des deux fenêtres que l'agent lit
 dans Claude Code et le coût mesuré des derniers lots : l'agent inscrit
 l'utilisation de chaque fenêtre au départ et à la clôture d'un lot
 (`socle start`, `socle close`), et note au journal ce qu'il a coûté ; la
-passation dit sur quels chiffres elle part. La chaîne s'arrête sans
+passation dit sur quels chiffres elle part. Une heure que vous lui demandez
+(« après la remise à zéro ») s'écrit telle quelle à la place de la sienne. La chaîne s'arrête sans
 vous, et le récap vous dit de demander la reprise, quand le lot suivant
 n'a aucune tâche prête (une décision vous revient, par exemple), après
 deux lots menés sans message de votre part, ou si Claude Code refuse de
