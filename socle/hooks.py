@@ -2670,6 +2670,13 @@ def pre_tool_use(projet: config.Projet, entree: dict) -> int:
     if raison is None and autre is not None:
         raison = _raison_avant_outil(autre, entree, projet)
     if raison is None:
+        # Les liens que la fin de tour précédente a laissé passer, rendus à
+        # l'agent avec le résultat de l'outil (B-0464, ADR-0144, F-0028), sans
+        # décision : l'outil suit son cours, et ses invites de permission.
+        texte = liens_a_rendre(racine, entree)
+        if texte:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": texte}},
+                             ensure_ascii=False))
         return 0
     tracer_refus(racine, "PreToolUse", f"{outil} — {raison}", entree.get("session_id", ""))
     return _refus(raison)
@@ -3059,6 +3066,112 @@ REFUS_DU_CONTEXTE = frozenset({"contexte"})
 # La marque locale que `socle close` laisse à la clôture d'un lot : la fin
 # de tour suivante exige la feuille de route (B-0392).
 LOT_CLOS = ".socle/trace/lot-clos"
+# Les constats des liens d'une fin de tour qui ne bloque pas pour eux seuls,
+# gardés pour le tour suivant de la session (B-0464, ADR-0144) : un fichier
+# par session, nommé de son identifiant, dans le dossier de trace que git
+# ignore. Le hook avant outil les rend à l'agent, une fois.
+LIENS_GARDES = ".socle/trace/liens"
+# Ce que le hook avant outil rend au plus de ces constats : le contexte de
+# l'agent ne paie pas une liste sans fin.
+LIENS_RENDUS_MAX = 8000
+
+
+def _fichier_des_liens(racine: Path, session: str) -> Path | None:
+    """Le fichier des constats gardés pour `session` ; `None` sans
+    identifiant de session qui puisse nommer un fichier."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", session or ""):
+        return None
+    return racine / LIENS_GARDES / session
+
+
+def garder_les_liens(racine: Path, session: str, texte: str | None) -> None:
+    """Remplace les constats gardés de la session par `texte`, ou les
+    retire sans texte : chaque fin de tour de la session ne laisse que les
+    siens."""
+    p = _fichier_des_liens(racine, session)
+    if p is None:
+        return
+    try:
+        if texte:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(texte, encoding="utf-8")
+        else:
+            p.unlink(missing_ok=True)
+    except OSError:
+        pass  # sans constats gardés, l'humain les a lus dans le message de la fin de tour
+
+
+def liens_a_rendre(racine: Path, entree: dict) -> str | None:
+    """Le texte des constats que la dernière fin de tour de la session a
+    gardés, à rendre à l'agent au premier appel d'outil qui suit ; `None`
+    s'il n'y en a pas. Rendus une fois : le fichier se retire. L'appel d'un
+    sous-agent ne les prend pas : il porte la session de l'agent qui l'a
+    lancé, et `agent_id` (F-0029), et ces liens sont ceux du message de
+    l'agent principal. Le fichier se renomme avant d'être lu : de deux
+    appels parallèles, un seul les reçoit."""
+    if entree.get("agent_id"):
+        return None
+    p = _fichier_des_liens(racine, entree.get("session_id", ""))
+    if p is None or not p.is_file():
+        return None
+    pris = p.with_name(f"{p.name}.rendu-{os.getpid()}")
+    try:
+        p.rename(pris)
+        texte = pris.read_text(encoding="utf-8", errors="replace")
+        pris.unlink()
+    except OSError:
+        return None
+    if len(texte) > LIENS_RENDUS_MAX:
+        texte = texte[:LIENS_RENDUS_MAX].rstrip() + "\n…"
+    return texte.strip() or None
+
+
+def _raisons_des_liens(morts: list[str], sans_lien: list[str], gardes: bool = False) -> list[str]:
+    """Ce que l'agent lit des liens de son message : à la fin du tour qui
+    bloque pour une autre raison, ou, `gardes`, au tour suivant, d'un
+    message que la fin de tour a laissé passer."""
+    raisons = []
+    if morts:
+        liste = "\n".join(f"- {m}" for m in morts)
+        if gardes:
+            tete = trad("Ton message de la fin du tour précédent contenait des liens que l'humain ne pourra pas "
+                        "suivre : il lit dans la conversation ou sur GitHub, pas dans ton conteneur.\n{liens}",
+                        liens=liste)
+        else:
+            tete = trad("Ton dernier message contient des liens que l'humain ne pourra pas suivre : il lit dans la "
+                        "conversation ou sur GitHub, pas dans ton conteneur.\n{liens}", liens=liste)
+        raisons.append(tete + "\n" + trad(
+            "Donne un fichier par son permalien (`socle url <chemin|ID>`, après le push) ; n'écris entre accents "
+            "graves que des chemins qui existent dans ce dépôt, et ceux d'un autre dépôt sous la forme "
+            "`depot:chemin`."))
+    if sans_lien:
+        demandes, ids = ", ".join(sans_lien), " ".join(sans_lien)
+        if gardes:
+            raisons.append(trad("Ton message de la fin du tour précédent citait {demandes}, en attente de l'humain, "
+                                "sans son lien : il doit pouvoir l'ouvrir d'un clic. Donne-le avec la sortie de "
+                                "`socle url {ids}`.", demandes=demandes, ids=ids))
+        else:
+            raisons.append(trad("Ton dernier message cite {demandes}, en attente de l'humain, sans son lien : il doit "
+                                "pouvoir l'ouvrir d'un clic. Ajoute la sortie de `socle url {ids}`.",
+                                demandes=demandes, ids=ids))
+    return raisons
+
+
+def texte_des_liens_gardes(morts: list[str], sans_lien: list[str]) -> str:
+    """Ce que le hook avant outil rend à l'agent au tour suivant : les
+    constats, et ce qu'il en fait."""
+    return "\n\n".join(_raisons_des_liens(morts, sans_lien, gardes=True) + [trad(
+        "La fin de ce tour ne l'a pas relancé pour eux, et l'humain les a lus dans son message : redonne ces liens "
+        "corrigés dans ta prochaine réponse, sans redire le reste.")])
+
+
+def liens_pour_l_humain(morts: list[str], sans_lien: list[str]) -> str:
+    """Le message de la fin de tour qui laisse passer des liens que
+    l'humain ne pourra pas suivre : il les voit tout de suite."""
+    lignes = [f"- {m}" for m in morts] + [trad("- {id} : en attente, citée sans son lien", id=i) for i in sans_lien]
+    return trad("{n} lien(s) du dernier message que l'humain ne pourra pas suivre :\n{liens}\nLe tour n'est pas "
+                "relancé pour eux : l'agent les reçoit à son prochain appel d'outil, et les redonne corrigés.",
+                n=len(morts) + len(sans_lien), liens="\n".join(lignes))
 
 
 def marquer_lot_clos(racine: Path, ident: str):
@@ -3074,7 +3187,8 @@ def marquer_lot_clos(racine: Path, ident: str):
 
 def _refus_des_seuls_liens(racine: Path, session: str) -> bool:
     """La fin de tour précédente de cette session a-t-elle refusé le message
-    pour ses seuls liens, ou sa seule feuille de route ? Ce qu'elle a tracé
+    pour ses seuls liens, sa feuille de route ou le contexte de la session ?
+    Les liens n'y viennent plus qu'avec l'un des deux autres (B-0464). Ce qu'elle a tracé
     entre elle et celle-ci (`tracer_refus`) : ni un récap qui manque, ni une
     branche absente, ni un contrôle en échec."""
     if not session:
@@ -3110,9 +3224,11 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
                  contexte: tuple[int, int] | None = None) -> int:
     """Un tour où l'agent a agi se termine par un récap et deux lignes,
     `Pour toi :` et `Ensuite :`. Tout dernier message,
-    qu'il ait agi ou non, ne donne que des liens que l'humain peut suivre,
-    et ne recopie pas la feuille de route sous une autre forme que sa
-    sortie ; après la clôture d'un lot (`LOT_CLOS`), il la donne (B-0392) ;
+    qu'il ait agi ou non, ne donne que des liens que l'humain peut suivre :
+    ceux qu'il ne pourrait pas suivre ne relancent le tour qu'avec un autre
+    refus, sinon la fin de tour les lui dit et les garde pour le tour
+    suivant (B-0464, ADR-0144) ; il ne recopie pas la feuille de route sous
+    une autre forme que sa sortie ; après la clôture d'un lot (`LOT_CLOS`), il la donne (B-0392) ;
     sa prose est dans la langue du projet (B-0438). `contexte`, B et C lus
     dans la transcription : quand changer de session paie, l'agent le sait,
     une fois par session (ADR-0140). `avertissement`, celui des étapes rapides que la fin de tour vient de
@@ -3188,26 +3304,42 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
     # (ADR-0140) ; l'humain le lit à chaque tour dans `avertissement`.
     from socle import consumption as consommation
 
+    session = entree.get("session_id", "")
     lourd = (contexte is not None and not entree.get("stop_hook_active")
              and consommation.changer_de_session_paie(*contexte)
-             and not _contexte_deja_dit(racine, entree.get("session_id", "")))
-    if not (manque or morts or sans_lien or absentes or recopiee or resumee or sans_feuille or etrangere or lourd):
+             and not _contexte_deja_dit(racine, session))
+    # Les liens seuls ne relancent plus le tour (B-0464, ADR-0144) : quand un
+    # autre contrôle le relance, ses constats se joignent à la raison, et le
+    # tour relancé les corrige aussi ; quand le tour finit, la fin de tour
+    # les dit à l'humain et les garde pour le tour suivant de la session.
+    liens_vus = bool(morts or sans_lien)
+    bloque = bool(manque or absentes or recopiee or resumee or sans_feuille or etrangere or lourd)
+    relance = bool(entree.get("stop_hook_active"))
+    if not (liens_vus or bloque):
+        garder_les_liens(racine, session, None)
         if a_agi:
             retenir()
         return dire(None)
-    if entree.get("stop_hook_active"):
+    if relance or not bloque:
+        garder_les_liens(racine, session, texte_des_liens_gardes(morts, sans_lien) if liens_vus else None)
         if a_agi:
             retenir()
-        defauts = ([trad("sans {manque}", manque=trad(" ni ").join(manque))] if manque else []) + (
-            [trad("{n} lien(s) que l'humain ne pourra pas suivre", n=len(morts) + len(sans_lien))]
-            if morts or sans_lien else []) + (
-            [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else []) + (
-            [trad("avec la feuille de route recopiée sous une autre forme que sa sortie")] if recopiee else []) + (
-            [trad("avec la feuille de route résumée sous sa ligne de titre")] if resumee else []) + (
-            [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else []) + (
-            [trad("écrite surtout en {autre}", autre=trad(humain.NOMS_DES_LANGUES[etrangere]))] if etrangere else [])
-        return dire({"systemMessage": trad("fin d'intervention {defauts}, malgré un rappel",
-                                           defauts=", ".join(defauts))})
+        textes = []
+        if bloque:
+            defauts = ([trad("sans {manque}", manque=trad(" ni ").join(manque))] if manque else []) + (
+                [trad("{n} branche(s) à supprimer que l'origine n'a plus", n=len(absentes))] if absentes else []) + (
+                [trad("avec la feuille de route recopiée sous une autre forme que sa sortie")] if recopiee else []) + (
+                [trad("avec la feuille de route résumée sous sa ligne de titre")] if resumee else []) + (
+                [trad("sans la feuille de route, après la clôture d'un lot")] if sans_feuille else []) + (
+                [trad("écrite surtout en {autre}", autre=trad(humain.NOMS_DES_LANGUES[etrangere]))]
+                if etrangere else [])
+            textes.append(trad("fin d'intervention {defauts}, malgré un rappel", defauts=", ".join(defauts)))
+        if liens_vus:
+            tracer(racine, "Stop-liens", session, ",".join(x for x, oui in (("liens", morts),
+                                                                           ("lien-de-demande", sans_lien)) if oui))
+            textes.append(liens_pour_l_humain(morts, sans_lien))
+        return dire({"systemMessage": "\n\n".join(textes)})
+    garder_les_liens(racine, session, None)
     raisons = []
     if manque:
         liste = "\n".join(humain.texte(humain.a_faire(projet)))
@@ -3227,18 +3359,7 @@ def exiger_recap(projet: config.Projet, entree: dict, avertissement: str | None 
             "Ce qui revient à l'humain, calculé maintenant :\n{liste}\n\n"
             "Prochaines étapes, selon le chantier actif :\n{suite}",
             manque=trad(" ni ").join(manque), liste=liste, suite=suite))
-    if morts:
-        raisons.append(trad(
-            "Ton dernier message contient des liens que l'humain ne pourra pas suivre : il lit dans la "
-            "conversation ou sur GitHub, pas dans ton conteneur.\n{liens}\nDonne un fichier par son permalien "
-            "(`socle url <chemin|ID>`, après le push) ; n'écris entre accents graves que des chemins qui existent "
-            "dans ce dépôt, et ceux d'un autre dépôt sous la forme `depot:chemin`.",
-            liens="\n".join(f"- {m}" for m in morts)))
-    if sans_lien:
-        raisons.append(trad(
-            "Ton dernier message cite {demandes}, en attente de l'humain, sans son lien : il doit pouvoir l'ouvrir "
-            "d'un clic. Ajoute la sortie de `socle url {ids}`.",
-            demandes=", ".join(sans_lien), ids=" ".join(sans_lien)))
+    raisons += _raisons_des_liens(morts, sans_lien)
     if recopiee or resumee or sans_feuille:
         pourquoi = []
         if recopiee:

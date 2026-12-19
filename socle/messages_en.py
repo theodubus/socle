@@ -328,8 +328,6 @@ MESSAGES: dict[str, str] = {
         "end-of-intervention recap cannot be checked: unreadable transcript",
     "sans {manque}":
         "without {manque}",
-    "{n} lien(s) que l'humain ne pourra pas suivre":
-        "{n} link(s) the human will not be able to follow",
     "branche(s) à supprimer non vérifiée(s), l'origine ne répondant pas : {branches}":
         "branch(es) to delete not checked, the origin not answering: {branches}",
     "{n} branche(s) à supprimer que l'origine n'a plus":
@@ -357,13 +355,31 @@ MESSAGES: dict[str, str] = {
     " ni ":
         " and ",
     "Ton dernier message contient des liens que l'humain ne pourra pas suivre : il lit dans la conversation ou sur "
-    "GitHub, pas dans ton conteneur.\n{liens}\nDonne un fichier par son permalien (`socle url <chemin|ID>`, après le "
-    "push) ; n'écris entre accents graves que des chemins qui existent dans ce dépôt, et ceux d'un autre dépôt sous "
-    "la forme `depot:chemin`.":
+    "GitHub, pas dans ton conteneur.\n{liens}":
         "Your last message contains links the human will not be able to follow: they read in the conversation or on "
-        "GitHub, not in your container.\n{liens}\nGive a file by its permalink (`socle url <path|ID>`, after the "
-        "push); only put between backticks paths that exist in this repository, and those of another repository as "
-        "`repo:path`.",
+        "GitHub, not in your container.\n{liens}",
+    "Ton message de la fin du tour précédent contenait des liens que l'humain ne pourra pas suivre : il lit dans la "
+    "conversation ou sur GitHub, pas dans ton conteneur.\n{liens}":
+        "Your message at the end of the previous turn contained links the human will not be able to follow: they "
+        "read in the conversation or on GitHub, not in your container.\n{liens}",
+    "Donne un fichier par son permalien (`socle url <chemin|ID>`, après le push) ; n'écris entre accents graves que "
+    "des chemins qui existent dans ce dépôt, et ceux d'un autre dépôt sous la forme `depot:chemin`.":
+        "Give a file by its permalink (`socle url <path|ID>`, after the push); only put between backticks paths "
+        "that exist in this repository, and those of another repository as `repo:path`.",
+    "Ton message de la fin du tour précédent citait {demandes}, en attente de l'humain, sans son lien : il doit "
+    "pouvoir l'ouvrir d'un clic. Donne-le avec la sortie de `socle url {ids}`.":
+        "Your message at the end of the previous turn cited {demandes}, waiting for the human, without its link: "
+        "they must be able to open it in one click. Give it with the output of `socle url {ids}`.",
+    "La fin de ce tour ne l'a pas relancé pour eux, et l'humain les a lus dans son message : redonne ces liens "
+    "corrigés dans ta prochaine réponse, sans redire le reste.":
+        "The end of that turn did not re-run it for them, and the human read them in its message: give these links "
+        "again, fixed, in your next answer, without repeating the rest.",
+    "- {id} : en attente, citée sans son lien":
+        "- {id}: waiting, cited without its link",
+    "{n} lien(s) du dernier message que l'humain ne pourra pas suivre :\n{liens}\nLe tour n'est pas relancé pour "
+    "eux : l'agent les reçoit à son prochain appel d'outil, et les redonne corrigés.":
+        "{n} link(s) of the last message the human will not be able to follow:\n{liens}\nThe turn is not re-run for "
+        "them: the agent receives them at its next tool call, and gives them again, fixed.",
     "Ton récap, l'humain l'a lu : le message qui ne corrige que ces liens n'a pas à le redire.":
         "The human has read your recap: the message that only fixes these links need not repeat it.",
     # La feuille de route à la fin de tour (B-0392).
@@ -3514,10 +3530,14 @@ MESSAGES: dict[str, str] = {
         "the end-of-turn hook",
     "des liens que l'humain peut suivre passent le hook de fin de tour":
         "links the human can follow pass the end-of-turn hook",
-    "un message qui ne corrige que les liens d'un message refusé pour eux seuls, qui portait le récap, passe le hook "
-    "de fin de tour sans redire le récap (B-0371)":
-        "a message that only fixes the links of a message refused for them alone, which carried the recap, passes "
-        "the end-of-turn hook without repeating the recap (B-0371)",
+    "un message qui ne corrige que les liens d'un message refusé pour eux et le contexte de la session, qui portait "
+    "le récap, passe le hook de fin de tour sans redire le récap (B-0371)":
+        "a message that only fixes the links of a message refused for them and for the session's context, which "
+        "carried the recap, passes the end-of-turn hook without repeating the recap (B-0371)",
+    "des liens que la fin de tour a laissé passer sont rendus une fois à l'agent, à son appel d'outil suivant, ni à "
+    "celui d'un sous-agent ni après une fin de tour aux liens sains (B-0464)":
+        "links the end of turn let through are given once to the agent, at its next tool call, neither to a "
+        "subagent's call nor after an end of turn with sound links (B-0464)",
     "une branche donnée à supprimer que l'origine a encore passe le hook de fin de tour":
         "a branch given to delete that the origin still has passes the end-of-turn hook",
     "un lot clos par `socle close` dont le dernier message colle la sortie de `socle roadmap` passe le hook de fin "

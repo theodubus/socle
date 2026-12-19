@@ -14,6 +14,22 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-19-a — A link the human will not be able to follow no longer re-runs the turn: the agent receives it at the next turn
+
+The end of turn re-ran the turn for any link of the last message the
+human would not be able to follow (a missing path, a relative link, a
+file not pushed yet) and for any pending request cited without its link:
+a whole turn read again for a defect of form. When no other check re-runs
+the turn, it now tells these links to the human in its message, keeps
+them for the session in the trace folder (`.socle/trace/liens/`, which
+git ignores), and the pre-tool hook gives them to the agent, joined to
+the result of its next tool call, once, never to a subagent. The agent
+gives them again, fixed, in its answer. When another check re-runs the
+turn, they join its reason, as before. No Claude Code setting changes.
+
+To do: nothing; a link finding that arrives joined to a tool result is
+fixed in the next answer, without repeating the rest.
+
 ## 2026-12-16-l — A scheduled handoff takes the departure time the human asks for
 
 `socle handoff write --scheduled` always computed the departure time:

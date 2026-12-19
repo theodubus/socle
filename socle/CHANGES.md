@@ -15,6 +15,23 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-19-a — Un lien que l'humain ne pourra pas suivre ne relance plus le tour : l'agent le reçoit au tour suivant
+
+La fin de tour relançait le tour pour tout lien du dernier message que
+l'humain ne pourrait pas suivre (un chemin inexistant, un lien relatif, un
+fichier pas encore poussé) et pour toute demande en attente citée sans
+son lien : un tour entier relu pour un défaut de forme. Quand aucun autre
+contrôle ne relance le tour, elle dit maintenant ces liens à l'humain
+dans son message, les garde pour la session dans le dossier de trace
+(`.socle/trace/liens/`, que git ignore), et le hook avant outil les rend
+à l'agent, joints au résultat de son premier appel d'outil qui suit, une
+fois, jamais à un sous-agent. L'agent les redonne corrigés dans sa
+réponse. Quand un autre contrôle relance le tour, ils se joignent à sa
+raison, comme avant. Aucun réglage de Claude Code ne change.
+
+À faire : rien ; un constat de liens qui arrive joint au résultat d'un
+outil se corrige dans la réponse suivante, sans redire le reste.
+
 ## 2026-12-16-l — Une passation programmée prend l'heure de départ que l'humain demande
 
 `socle handoff write --scheduled` calculait toujours l'heure de départ :

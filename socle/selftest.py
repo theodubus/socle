@@ -538,6 +538,33 @@ def etage_stop_au_contexte(a: Atelier, c: Path, contextes: list[int]) -> str:
     return sortie.get("reason", "") if sortie.get("decision") == "block" else ""
 
 
+def _etage_stop_puis_outil(a: Atelier, c: Path, dernier_message: str) -> str:
+    """Le hook de fin de tour sur `dernier_message`, puis le hook avant outil
+    sur un appel ordinaire de la même session : ce que celui-ci rend à
+    l'agent (`additionalContext`), si la fin de tour n'a pas relancé le tour
+    et a dit les liens à l'humain (B-0464, ADR-0144). Sinon, ce qui manque,
+    qu'aucun contrôle ne nomme : jamais la sortie des hooks, qui porte les
+    mots que le défaut attend (revue de L-0087)."""
+    transcript = c.parent / f"{c.name}-transcript.jsonl"
+    transcript.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in (
+        {"type": "user", "message": {"role": "user", "content": "fais le travail"}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": dernier_message}]}},
+    )) + "\n")
+    r = a.socle(c, "hook", "stop", entree=json.dumps({"session_id": "autotest", "stop_hook_active": False,
+                                                      "transcript_path": str(transcript)}))
+    fin = json.loads(r.stdout) if r.stdout.strip() else {}
+    if fin.get("decision") == "block":
+        return "le tour est relancé"
+    if "lien(s) du dernier message" not in fin.get("systemMessage", ""):
+        return "l'humain ne lit pas les constats " + r.stderr
+    r = a.socle(c, "hook", "pre-tool-use", entree=json.dumps(
+        {"session_id": "autotest", "tool_name": "Bash", "tool_input": {"command": "true"}}))
+    sortie = json.loads(r.stdout).get("hookSpecificOutput", {}) if r.stdout.strip() else {}
+    if "permissionDecision" in sortie:
+        return f"l'appel suivant reçoit une décision : {sortie['permissionDecision']}"
+    return sortie.get("additionalContext", "") or "l'appel suivant ne reçoit rien " + r.stderr
+
+
 def etage_stop_avertit(a: Atelier, c: Path) -> str:
     """Le hook de fin de tour, son message à l'humain (`systemMessage`) : un
     avertissement, qui ne refuse rien."""
@@ -547,24 +574,32 @@ def etage_stop_avertit(a: Atelier, c: Path) -> str:
     return json.loads(r.stdout).get("systemMessage", "")
 
 
-def _etage_stop_apres_refus(a: Atelier, c: Path, refuse: str, corrige: str) -> str:
+def _etage_stop_apres_refus(a: Atelier, c: Path, refuse: str, corrige: str,
+                            contextes: list[int] | None = None) -> str:
     """Deux fins de tour du même tour, au format de Claude Code : `refuse`,
     que le hook doit refuser, puis, après la pièce jointe de ce refus,
     `corrige`, jugé à la relance du hook (`stop_hook_active`). Rend ce que la
     relance dit à l'humain, ou pourquoi le premier message n'est pas
-    refusé (B-0371)."""
+    refusé (B-0371). `contextes` : les jetons que relisent les appels du
+    modèle jusqu'au message refusé, qui le portent tous (B-0439)."""
     transcript = c.parent / f"{c.name}-transcript.jsonl"
 
-    def agent(texte: str) -> dict:
-        return {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": texte}]}}
+    def agent(texte: str, i: int | None = None) -> dict:
+        x = {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": texte}]}}
+        if i is not None:
+            x.update({"requestId": f"r{i}", "timestamp": f"2026-12-15T07:{i:02d}:30Z"})
+            x["message"].update({"model": "essai", "usage": {"input_tokens": contextes[i], "output_tokens": 10}})
+        return x
 
     def fin(relance: bool) -> dict:
         r = a.socle(c, "hook", "stop", entree=json.dumps({"session_id": "autotest", "stop_hook_active": relance,
                                                           "transcript_path": str(transcript)}))
         return json.loads(r.stdout) if r.stdout.strip() else {}
 
+    debut = {"type": "user", "message": {"role": "user", "content": "fais le travail"},
+             "timestamp": "2026-12-15T07:00:00Z"}
     transcript.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in (
-        {"type": "user", "message": {"role": "user", "content": "fais le travail"}}, agent(refuse))) + "\n")
+        [debut] + ([agent(refuse, i) for i in range(len(contextes))] if contextes else [agent(refuse)]))) + "\n")
     premier = fin(False)
     if premier.get("decision") != "block":
         return f"le premier message n'est pas refusé : {premier}"
@@ -3162,14 +3197,14 @@ def _cas() -> list[Cas]:
     @defaut("chemin-inexistant", "chemin donné à l'humain qui n'existe pas dans le dépôt", "agent", "liens")
     def _(a, c):
         maj_memoire(c, "Travail du tour.")
-        return etage_stop(a, c, "La doc est dans `docs/calcul.md`." + RECAP)
+        return _etage_stop_puis_outil(a, c, "La doc est dans `docs/calcul.md`." + RECAP)
 
     @defaut("chemin-nom-nu", "nom nu d'un fichier suivi donné à l'humain entre accents graves, sans son chemin",
             "agent", "chemin complet")
     def _(a, c):
         # B-0371 : le refus donne le chemin complet du seul fichier suivi.
         maj_memoire(c, "Travail du tour.")
-        return etage_stop(a, c, "La doc est dans `calc.md`." + RECAP)
+        return _etage_stop_puis_outil(a, c, "La doc est dans `calc.md`." + RECAP)
 
     @defaut("recap-absent-apres-refus-du-recap", "message sans récap qui suit, dans le même tour, un message refusé "
             "pour son récap et ses liens", "agent", "récap malgré un rappel")
@@ -3181,24 +3216,25 @@ def _cas() -> list[Cas]:
 
     @defaut("lien-relatif", "lien relatif, que l'humain ne peut pas suivre hors du conteneur", "agent", "liens")
     def _(a, c):
-        return etage_stop(a, c, "Voir [la doc](docs/calc.md)." + RECAP)
+        return _etage_stop_puis_outil(a, c, "Voir [la doc](docs/calc.md)." + RECAP)
 
     @defaut("pr-sans-lien", "pull request à fusionner citée sans son lien", "agent", "liens")
     def _(a, c):
-        return etage_stop(a, c, "La pull request 2 reste à fusionner." + RECAP)
+        return _etage_stop_puis_outil(a, c, "La pull request 2 reste à fusionner." + RECAP)
 
     @defaut("lien-non-pousse", "permalien vers un fichier absent de la version poussée", "agent", "liens")
     def _(a, c):
         ajouter(c, "docs/nouveau.md", "# Nouveau\n")
         sha = a.git(c, "rev-parse", "origin/main").strip()
-        return etage_stop(a, c, f"Voir [la doc]({DEPOT_ESSAI}/blob/{sha}/docs/nouveau.md)." + RECAP)
+        return _etage_stop_puis_outil(a, c, f"Voir [la doc]({DEPOT_ESSAI}/blob/{sha}/docs/nouveau.md)." + RECAP)
 
     @defaut("demande-sans-lien", "demande en attente citée sans son lien", "agent", "lien de demande")
     def _(a, c):
         (c / "memory/requests/D-0001-refactor.md").write_text(demande_bonne(a, c))
         maj_memoire(c, "Demande D-0001 posée.")
         pousser(a, c)
-        return etage_stop(a, c, "J'ai posé la demande D-0001.\n\nPour toi : répondre à D-0001.\nEnsuite : rien.")
+        return _etage_stop_puis_outil(a, c, "J'ai posé la demande D-0001.\n\nPour toi : répondre à D-0001.\n"
+                                     "Ensuite : rien.")
 
     @defaut("branche-a-supprimer-absente", "branche donnée à supprimer à l'humain que l'origine n'a plus", "agent",
             "branche absente")
@@ -4437,11 +4473,40 @@ def _temoins() -> list[tuple[str, Callable]]:
         return etage_stop(a, c, "J'ai posé la demande D-0001, sur le module `calc.py` et sa doc `docs/calc.md`.\n\n"
                           + r.stdout + "\nPour toi : répondre à D-0001.\nEnsuite : rien.")
 
-    @temoin("un message qui ne corrige que les liens d'un message refusé pour eux seuls, qui portait le récap, passe "
-            "le hook de fin de tour sans redire le récap (B-0371)")
+    @temoin("un message qui ne corrige que les liens d'un message refusé pour eux et le contexte de la session, qui "
+            "portait le récap, passe le hook de fin de tour sans redire le récap (B-0371)")
+    def _(a, c):
+        # Les liens seuls ne relancent plus le tour (B-0464, ADR-0144) : le
+        # message refusé l'est aussi pour le contexte où changer de session
+        # paie (ADR-0140).
+        maj_memoire(c, "Travail du tour.")
+        return _etage_stop_apres_refus(a, c, "La doc est dans `calc.md`." + RECAP, "La doc est dans `docs/calc.md`.",
+                                       contextes=[50_000, 120_000, 300_000])
+
+    @temoin("des liens que la fin de tour a laissé passer sont rendus une fois à l'agent, à son appel d'outil "
+            "suivant, ni à celui d'un sous-agent ni après une fin de tour aux liens sains (B-0464)")
     def _(a, c):
         maj_memoire(c, "Travail du tour.")
-        return _etage_stop_apres_refus(a, c, "La doc est dans `calc.md`." + RECAP, "La doc est dans `docs/calc.md`.")
+
+        def outil(**plus) -> str:
+            r = a.socle(c, "hook", "pre-tool-use", entree=json.dumps(
+                {"session_id": "autotest", "tool_name": "Bash", "tool_input": {"command": "true"}, **plus}))
+            return json.loads(r.stdout).get("hookSpecificOutput", {}).get("additionalContext", "") \
+                if r.stdout.strip() else ""
+
+        rendu = _etage_stop_puis_outil(a, c, "La doc est dans `docs/calcul.md`." + RECAP)
+        if "Ton message de la fin du tour précédent" not in rendu:
+            return "le premier appel ne reçoit pas les liens : " + rendu
+        if outil():
+            return "les liens sont rendus deux fois"
+        etage_stop(a, c, "La doc est dans `docs/calcul.md`." + RECAP)
+        if outil(agent_id="sous-agent", agent_type="general-purpose"):
+            return "un sous-agent reçoit les liens de l'agent"
+        if not outil():
+            return "l'agent ne reçoit plus les liens après l'appel d'un sous-agent"
+        etage_stop(a, c, "La doc est dans `docs/calcul.md`." + RECAP)
+        sain = etage_stop(a, c, "La doc est dans `docs/calc.md`." + RECAP)
+        return sain or ("une fin de tour aux liens sains laisse ceux d'avant" if outil() else "")
 
     @temoin("une branche donnée à supprimer que l'origine a encore passe le hook de fin de tour")
     def _(a, c):
