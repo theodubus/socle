@@ -14,6 +14,29 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-20-b — A resumption the human asks for archives the chain that wrote the handoff
+
+Until now, only the session woken by its scheduled handoff archived the
+finished sessions of its chain. When the human asks for the resumption
+in a new session, the handoff guard (`socle handoff check`) reads the
+session that wrote it in the `Claude-Session` trailer of its commit, and
+its steps have that session archived, if it is not working and has
+nothing unpushed, then its creators. Without that trailer, nothing
+changes.
+
+To do: nothing.
+
+## 2026-12-20-a — The roadmap pasted into the conversation no longer wraps
+
+The output of `socle roadmap --format markdown`, which the agent pastes
+into the conversation and the CI puts in its summary, no longer wraps
+at 48 characters: each entry holds on its own line, its indents kept,
+which a phone app scrolls, instead of cutting it a second time under an
+indent. The terminal rendering keeps its width. The end of turn
+recognises the pasted output, with or without line breaks.
+
+To do: nothing.
+
 ## 2026-12-19-d — A handoff no longer schedules a session at the end of the platform's lineage
 
 Each session a scheduled handoff creates is one more step in the

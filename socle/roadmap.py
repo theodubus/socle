@@ -8,10 +8,12 @@ calcule depuis le backlog comme l'état, par les mêmes fonctions
 Une seule forme (D-0212, D-0214), un seul texte : aligné, chaque titre
 suivi de son identifiant, aucune demande nommée par le sien (collé dans
 une réponse, il ne citerait pas une demande en attente sans son lien).
-Le terminal le reçoit tel quel (`text`) ; la conversation et le résumé
-d'une exécution de la CI, dans un bloc de code (`markdown`), où il garde
-son alignement : rendu en Markdown, il n'était pas lisible sur un
-téléphone (D-0228). Sa spécification :
+Le terminal le reçoit tel quel (`text`), passé à la ligne à `LARGEUR` ;
+la conversation et le résumé d'une exécution de la CI, dans un bloc de
+code (`markdown`), où il garde son alignement (rendu en Markdown, il
+n'était pas lisible sur un téléphone, D-0228) et ne passe pas à la
+ligne : chaque entrée tient sur la sienne, que l'application fait
+défiler (B-0470). Sa spécification :
 `docs/fabrication/feuille-de-route-specification.md` dans l'atelier du
 socle. Un message qui la recopie sous une autre forme, sans sa ligne de
 titre (`recopie`), la fin de tour le refuse (B-0392)."""
@@ -19,7 +21,9 @@ titre (`recopie`), la fin de tour le refuse (B-0392)."""
 from __future__ import annotations
 
 import datetime
+import functools
 import re
+import sys
 import textwrap
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -28,9 +32,10 @@ from socle import config, memory as memoire
 from socle.messages import a_traduire, trad
 
 FORMATS = ("text", "markdown")
-# La largeur d'une ligne du rendu du terminal, en caractères : ce qu'un
-# téléphone montre d'un bloc de code sans le faire défiler. Une ligne plus
-# longue passe à la suivante, sous sa propre colonne.
+# La largeur d'une ligne du rendu du terminal, en caractères. Une ligne
+# plus longue passe à la suivante, sous sa propre colonne. Le bloc de code
+# ne passe pas à la ligne : sur un téléphone, l'application le fait
+# défiler, ou le coupe une fois, sans retrait qui le recoupe (B-0470).
 LARGEUR = 48
 # Un titre se lit jusqu'à son premier « : » suivi d'une espace, hors d'une
 # citation entre guillemets ou d'un code en ligne : ce qui suit le précise.
@@ -404,11 +409,13 @@ def _compte(e: Etape, largeur: int) -> str:
 # --- Le rendu du terminal ---------------------------------------------------
 
 
-def _plier(texte_: str, tete: str, retrait: int | None = None) -> list[str]:
-    """Un texte derrière sa tête, passé à la ligne à `LARGEUR` : les lignes
-    qui suivent commencent sous sa première lettre, ou à `retrait`."""
+def _plier(texte_: str, tete: str, retrait: int | None = None, largeur: int | None = LARGEUR) -> list[str]:
+    """Un texte derrière sa tête, passé à la ligne à `largeur` : les lignes
+    qui suivent commencent sous sa première lettre, ou à `retrait`. Sans
+    `largeur`, il tient sur une seule ligne (B-0470)."""
     retrait = len(tete) if retrait is None else retrait
-    lignes = textwrap.wrap(texte_, max(LARGEUR - retrait, 16), break_on_hyphens=False) or [""]
+    colonnes = max(largeur - retrait, 16) if largeur is not None else sys.maxsize
+    lignes = textwrap.wrap(texte_, colonnes, break_on_hyphens=False) or [""]
     return [(tete + lignes[0]).replace("\u00a0", " "), *(" " * retrait + l.replace("\u00a0", " ") for l in lignes[1:])]
 
 
@@ -418,40 +425,43 @@ def _nomme(e: memoire.Entree) -> str:
     return f"{court(e.titre)}\u00a0({e.id})"
 
 
-def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | None = None) -> str:
+def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | None = None,
+          largeur: int | None = LARGEUR) -> str:
     """Le rendu du terminal, en texte brut aligné : chaque titre suivi de son
-    identifiant, une demande en attente dite par son titre seul."""
+    identifiant, une demande en attente dite par son titre seul ; chaque
+    entrée passée à la ligne à `largeur`, ou sur une seule ligne sans elle."""
+    plier = functools.partial(_plier, largeur=largeur)
     f = forme(s, tout)
     blocs = [[entete(nom, jour)]]
     if f.en_cours or f.prete or f.sans_rien:
         maintenant = [trad("Maintenant")]
         for c in f.en_cours:
-            maintenant += _plier(_nomme(c.lot), " ▶ ")
+            maintenant += plier(_nomme(c.lot), " ▶ ")
             for m in c.besoins:
                 retrait = 3
                 if m.besoin is not None:
-                    maintenant += _plier(_nomme(m.besoin), "   " + trad("besoin :") + " ")
+                    maintenant += plier(_nomme(m.besoin), "   " + trad("besoin :") + " ")
                     retrait = 5
                 tete = " " * retrait + trad("reste :") + " "
                 for k, t in enumerate(m.reste):
-                    maintenant += _plier(_nomme(t), tete if k == 0 else " " * len(tete), len(tete))
+                    maintenant += plier(_nomme(t), tete if k == 0 else " " * len(tete), len(tete))
                 if m.autres:
-                    maintenant += _plier(_nombre(m.autres, AUTRES), " " * len(tete))
+                    maintenant += plier(_nombre(m.autres, AUTRES), " " * len(tete))
         if f.sans_rien:
             # Avant une tâche prête, hors du jalon (B-0425).
-            maintenant += _plier(trad("{jalon} : rien de prêt, rien d'attendu — découper ses besoins, ou demander "
+            maintenant += plier(trad("{jalon} : rien de prêt, rien d'attendu — découper ses besoins, ou demander "
                                       "ce qui manque", jalon=_nomme(f.sans_rien)), "   ! ")
         if f.prete:
             # Comme sous un lot en cours : le besoin, puis la tâche, puis
             # les autres prêtes de ce besoin (B-0423).
             retrait = 3
             if f.prete_besoin is not None:
-                maintenant += _plier(_nomme(f.prete_besoin), "   " + trad("besoin :") + " ")
+                maintenant += plier(_nomme(f.prete_besoin), "   " + trad("besoin :") + " ")
                 retrait = 5
             tete = " " * retrait + trad("prête :") + " "
-            maintenant += _plier(_nomme(f.prete), tete)
+            maintenant += plier(_nomme(f.prete), tete)
             if f.prete_autres:
-                maintenant += _plier(_nombre(f.prete_autres, AUTRES), " " * len(tete))
+                maintenant += plier(_nombre(f.prete_autres, AUTRES), " " * len(tete))
         blocs.append(maintenant)
     else:
         blocs.append([trad("{maintenant} : rien en cours", maintenant=trad("Maintenant"))])
@@ -460,24 +470,24 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
         ensuite = [trad("Ensuite")]
         for e in f.etapes:
             tete = f"{e.rang:>{numero}}. {_compte(e, largeur)} "
-            ensuite += _plier(_nomme(e.jalon.entree), tete)
+            ensuite += plier(_nomme(e.jalon.entree), tete)
             if e.clos:
                 ensuite.append(" " * len(tete) + CLOS + " " + _nombre(e.clos, CLOS_N))
             for marque, b in e.besoins:
-                ensuite += _plier(_nomme(b), " " * len(tete) + marque + " ")
+                ensuite += plier(_nomme(b), " " * len(tete) + marque + " ")
         blocs.append(ensuite)
     fin = []
     gestes = [_nomme(e) for e in f.pour_toi] + [court(e.titre) for e in f.demandes]
     tete = trad("Pour toi :") + " "
     for k, g in enumerate(gestes):
-        fin += _plier(g, tete if k == 0 else " " * len(tete), len(tete))
+        fin += plier(g, tete if k == 0 else " " * len(tete), len(tete))
     reserve = _reserve(f)
     if reserve:
-        fin += _plier(reserve, "")
+        fin += plier(reserve, "")
     attention = _attention(trad("Attention"), "")
-    fin += [l for e in f.bloques for l in _plier(trad("bloqué : {entree}", entree=_nomme(e)), attention)]
-    fin += [l for a in f.alertes for l in _plier(_alerte(*a), attention)]
-    fin += [l for a, b in f.par_numero for l in _plier(_par_numero(a, b), attention)]
+    fin += [l for e in f.bloques for l in plier(trad("bloqué : {entree}", entree=_nomme(e)), attention)]
+    fin += [l for a in f.alertes for l in plier(_alerte(*a), attention)]
+    fin += [l for a, b in f.par_numero for l in plier(_par_numero(a, b), attention)]
     if fin:
         blocs.append(fin)
     return "\n\n".join("\n".join(b) for b in blocs)
@@ -488,9 +498,11 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
 
 def markdown(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | None = None) -> str:
     """Le texte du terminal dans un bloc de code, pour la conversation et le
-    résumé de la CI : sa clôture, plus longue que toute suite d'accents
-    graves d'un titre, ne se ferme pas en route."""
-    corps = texte(s, tout, nom, jour)
+    résumé de la CI, sans passer à la ligne : chaque entrée tient sur la
+    sienne, que l'application fait défiler (B-0470). Sa clôture, plus
+    longue que toute suite d'accents graves d'un titre, ne se ferme pas en
+    route."""
+    corps = texte(s, tout, nom, jour, largeur=None)
     cloture = "`" * max([3, *(len(m) + 1 for m in re.findall(r"`+", corps))])
     return f"{cloture}text\n{corps}\n{cloture}\n"
 
@@ -555,17 +567,20 @@ def porte_la_sortie(message: str, charger) -> bool:
     ou sans `--all` (B-0397) ? Le titre suivi d'un résumé, d'une sortie
     coupée, ou d'une sortie que la mémoire a changée depuis, ne la porte
     pas. Les lignes se comparent sans leurs espaces de fin ; ce qui suit la
-    sortie, un résumé compris, ne se juge pas. `charger` rend la mémoire,
-    lue seulement quand le message porte un titre."""
+    sortie, un résumé compris, ne se juge pas. La sortie du bloc de code,
+    sans retour à la ligne, se reconnaît comme celle du terminal (B-0470).
+    `charger` rend la mémoire, lue seulement quand le message porte un
+    titre."""
     titres = _titres(message)
     if not titres:
         return False
     s = calculer(charger())
     attendus = []
     for tout in (False, True):
-        corps = [l.rstrip() for l in texte(s, tout).splitlines()[1:]]
-        if corps not in attendus:
-            attendus.append(corps)
+        for largeur in (LARGEUR, None):
+            corps = [l.rstrip() for l in texte(s, tout, largeur=largeur).splitlines()[1:]]
+            if corps not in attendus:
+                attendus.append(corps)
     for m in titres:
         suite_ = [l.rstrip() for l in message[m.end():].splitlines()[1:]]
         if any(suite_[:len(corps)] == corps for corps in attendus):

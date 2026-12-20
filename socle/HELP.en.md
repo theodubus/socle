@@ -198,9 +198,10 @@ For you: Copy the training data to a hard
 In reserve: 12 needs, 2 of them high priority
 ```
 
-With `--format markdown`, the same text comes in a code block: this is
-how the conversation and the summary of each CI run give it, aligned, on
-a phone as elsewhere.
+With `--format markdown`, the same text comes in a code block, without
+wrapping: this is how the conversation and the summary of each CI run
+give it, aligned, each entry on its own line, which a phone app
+scrolls.
 The agent gives it to you as is, without your having to ask: the end of
 turn refuses a message that copies its steps in another form, without
 its title line (a `[1/4]` count next to an identifier, or three steps
@@ -360,8 +361,9 @@ without you, a decision, an action or a blocker that the subject names;
 agent sets it at the end of each turn that acts (`python3 .socle/socle
 session-title`). A session woken by its scheduled handoff archives the
 finished sessions that preceded it in the chain: your list keeps the
-finished session just before a scheduled one, or the last one of a
-finished chain.
+finished session just before a scheduled one. When you ask for the
+resumption yourself (“reprends”), the new session archives the chain
+that wrote the handoff, including the one that was waiting for you.
 
 A prototype not meant to be merged is done on a disposable branch, named
 `proto/…` (or with another prefix declared in `[branches] disposable` of the

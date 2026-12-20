@@ -15,6 +15,30 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-20-b — Une reprise que l'humain demande archive la chaîne qui a écrit la passation
+
+Jusqu'ici, seule la session réveillée par sa passation programmée
+archivait les sessions terminées de sa chaîne. Quand l'humain demande
+lui-même la reprise, dans une session neuve, la garde de la passation
+(`socle handoff check`) lit la session qui l'a écrite dans le trailer
+`Claude-Session` de son commit, et ses étapes font archiver cette
+session, si elle ne travaille pas et n'a rien de non poussé, puis ses
+créatrices. Sans ce trailer, rien ne change.
+
+À faire : rien.
+
+## 2026-12-20-a — La feuille de route collée dans la conversation ne passe plus à la ligne
+
+La sortie de `socle roadmap --format markdown`, que l'agent colle dans
+la conversation et que la CI met dans son résumé, ne passe plus à la
+ligne à 48 caractères : chaque entrée tient sur sa ligne, ses retraits
+gardés, que l'application d'un téléphone fait défiler, au lieu de la
+recouper une seconde fois sous un retrait. Le rendu du terminal garde sa
+largeur. La fin de tour reconnaît la sortie collée, avec ou sans
+retours à la ligne.
+
+À faire : rien.
+
 ## 2026-12-19-d — Une passation ne programme plus une session au bout de la lignée de la plateforme
 
 Chaque session que crée une passation programmée est un cran de plus

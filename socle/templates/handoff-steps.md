@@ -73,6 +73,17 @@ sans travail non poussé (`unpushed_work`), qu'archiver perdrait avec son
 conteneur, et qu'aucune tâche programmée ne vise (`list_triggers`) ; la
 session se garde, et le récap nomme celles qu'elle a archivées.
 
+## chaine-d-avant
+
+Demandée par l'humain, la reprise archive (`archive_session`) la chaîne
+qui a écrit la passation : d'abord sa session, {session}, si elle ne
+travaille pas (`status_bucket` `completed`, ou `blocked`, puisqu'elle
+attendait cette reprise), sans travail non poussé (`unpushed_work`), et
+qu'aucune tâche programmée ne vise (`list_triggers`) ; puis, de
+créatrice en créatrice (`parent_session_id` de `get_session`), jusqu'à
+la première archivée ou sans créatrice, chacune aux conditions de
+l'étape d'avant ; le récap nomme celles qu'elle a archivées.
+
 ## renommer
 
 En session cloud, passer à ✅ les sessions terminées du projet : celles

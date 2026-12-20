@@ -73,6 +73,17 @@ container, and that no scheduled task targets (`list_triggers`); the
 session keeps itself, and
 the recap names the ones it archived.
 
+## chaine-d-avant
+
+Asked for by the human, the resumption archives (`archive_session`) the
+chain that wrote the handoff: first its session, {session}, if it is not
+working (`status_bucket` `completed`, or `blocked`, since it was waiting
+for this resumption), with no unpushed work (`unpushed_work`), and that
+no scheduled task targets (`list_triggers`); then, from creator to
+creator (`parent_session_id` of `get_session`), up to the first archived
+one or one without a creator, each on the conditions of the previous
+step; the recap names the ones it archived.
+
 ## renommer
 
 In a cloud session, turn to ✅ the finished sessions of the project:

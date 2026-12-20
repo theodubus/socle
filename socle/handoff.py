@@ -931,7 +931,9 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     `socle-handoff` (T-0267, D-0269) : lire ce qui change des instructions
     chargées au démarrage, quand la tête locale est en retard sur la
     référence ; ce que devient la pull request ; le premier commit ;
-    `prune-branches` ; la chaîne ; le renommage des sessions terminées du
+    `prune-branches` ; la chaîne ; l'archivage de la chaîne qui a écrit la
+    passation, quand le commit qui l'a écrite nomme sa session (B-0469) ;
+    le renommage des sessions terminées du
     projet, quand l'adresse du dépôt se déduit, que ses sources donnent
     (T-0295) ; les réveils de reprise d'une passation programmée. La pull
     request suit la branche courante : celle de la
@@ -975,6 +977,12 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     choisies.append(("premier-commit", dict(chemin=projet.chemins.passation)))
     choisies.append(("prune-apres-fusion", dict(branche=p.branche)) if autre else ("prune", {}))
     choisies.append(("chaine", dict(suite=p.chaine + 1)))
+    # La session qui a écrit la passation, que nomme le commit qui l'a
+    # écrite : une reprise que l'humain demande archive sa chaîne (B-0469).
+    ecrite = _ecrite_par(racine, verdict.sha, p, projet.chemins.passation) if verdict.sha else None
+    d_avant = sessions.du_commit(racine, ecrite) if ecrite else None
+    if d_avant:
+        choisies.append(("chaine-d-avant", dict(session=d_avant)))
     adresse = liens.url_depot(projet)
     if adresse:
         choisies.append(("renommer", dict(depot=sessions.depot(projet), adresse=adresse)))

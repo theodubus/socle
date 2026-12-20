@@ -206,9 +206,10 @@ Pour toi : Copier les données d'entraînement sur
 En réserve : 12 besoins, dont 2 prioritaires
 ```
 
-Avec `--format markdown`, le même texte vient dans un bloc de code :
-c'est ainsi que la conversation et le résumé de chaque exécution de la CI
-le donnent, alignés, sur un téléphone comme ailleurs.
+Avec `--format markdown`, le même texte vient dans un bloc de code, sans
+passer à la ligne : c'est ainsi que la conversation et le résumé de chaque
+exécution de la CI le donnent, alignés, chaque entrée sur sa ligne, que
+l'application d'un téléphone fait défiler.
 L'agent vous la donne telle quelle, sans que vous ayez à la réclamer :
 la fin de tour refuse un message qui en recopie les étapes sous une
 autre forme, sans sa ligne de titre (un compte `[1/4]` à côté d'un
@@ -376,8 +377,9 @@ suivi de « → <heure> » quand une suite est programmée. L'agent le pose à
 la fin de chaque tour qui agit (`python3 .socle/socle session-title`).
 Une session réveillée par sa passation programmée archive les sessions
 terminées qui l'ont précédée dans la chaîne : votre liste garde la
-session finie juste avant une session programmée, ou la dernière d'une
-chaîne finie.
+session finie juste avant une session programmée. Quand vous demandez
+vous-même la reprise (« reprends »), la session neuve archive la chaîne
+qui a écrit la passation, celle qui attendait votre geste comprise.
 
 Un prototype qu'on ne compte pas fusionner se fait sur une branche
 jetable, nommée `proto/…` (ou d'un autre préfixe déclaré dans
