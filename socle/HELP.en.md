@@ -829,7 +829,10 @@ judge it on push. Before concluding, `python3 .socle/socle verify --fast`
 passes (the `Stop` hook checks it). The state computes what is up to the
 human; the `Stop` hook refuses to conclude without the two lines. A file
 to read, or a pull request, is given by its link: the human reads in the
-conversation or on GitHub, not in the agent's container. What the agent
+conversation or on GitHub, not in the agent's container. The end of turn
+also recalls it for what “For you” gives them to do: a branch to delete,
+with the repository's branches page, a file, with its permalink or its
+edit page (`socle url --edit <path>`). What the agent
 never does, hooks refuse: complete a head SHA, invent an identifier or a
 reference: the hook refuses them; bypass a hook (`--no-verify`): the
 agent's hook refuses it on the project's repository, and the CI runs

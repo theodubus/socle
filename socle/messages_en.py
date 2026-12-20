@@ -1593,8 +1593,27 @@ MESSAGES: dict[str, str] = {
         "names in backticks; the human's exact text goes in the quote",
     "la pull request {numero} citée sans son lien : donner son adresse, que l'humain ouvre d'un clic":
         "pull request {numero} cited without its link: give its address, which the human opens in one click",
+    "branche(s) à supprimer sans la page des branches du dépôt ({branches}) : donner {page}, où l'humain la supprime":
+        "branch(es) to delete without the repository's branches page ({branches}): give {page}, where the human "
+        "deletes it",
+    "`{chemin}` nommé dans « Pour toi » sans son lien, que l'humain chercherait : donner sa page de modification "
+    "s'il l'écrit (`socle url --edit {chemin}`), sinon son permalien (`socle url {chemin}`)":
+        "`{chemin}` named in “For you” without its link, which the human would have to look for: give its edit page "
+        "if they write it (`socle url --edit {chemin}`), otherwise its permalink (`socle url {chemin}`)",
+    "absent de la branche par défaut distante : sa page de modification mènerait à un 404":
+        "missing from the remote default branch: its edit page would lead to a 404",
+    "la page de modification d'un fichier sur la branche par défaut, où l'humain l'écrit sur GitHub":
+        "the edit page of a file on the default branch, where the human writes it on GitHub",
     "pull request à fusionner citée sans son lien":
         "pull request to merge cited without its link",
+    "branche donnée à supprimer à l'humain sans la page des branches du dépôt":
+        "branch given to the human to delete without the repository's branches page",
+    "fichier donné à modifier à l'humain sans son lien":
+        "file given to the human to modify without its link",
+    "une branche à supprimer et un fichier à modifier que « Pour toi » donne avec leur lien passent le hook de fin "
+    "de tour sans constat (ADR-0150)":
+        "a branch to delete and a file to modify that “For you” gives with their link pass the end-of-turn hook "
+        "without a finding (ADR-0150)",
     "besoin qui s'attend lui-même (`après`)":
         "need that waits on itself (`after`)",
     "rien, il se clôt":

@@ -308,6 +308,53 @@ def branches_absentes(projet: config.Projet, message: str) -> tuple[list[str], l
     return [b for b in citees if b not in vivantes], []
 
 
+def page_de_modification(projet: config.Projet, chemin: str) -> tuple[str | None, str]:
+    """La page où l'humain modifie un fichier sur GitHub,
+    `<dépôt>/edit/<branche par défaut>/<chemin>`, et ce qui l'empêche : un
+    fichier absent de la branche par défaut distante y mènerait à un 404
+    (ADR-0150)."""
+    depot = url_depot(projet)
+    if not depot:
+        return None, trad("adresse du dépôt inconnue : l'humain la règle dans la politique (`[human] repo_url`)")
+    chemin = LIGNE.sub("", chemin.strip()).removeprefix("./")
+    defaut = outils.branche_par_defaut(projet.racine)
+    if not defaut or not outils.git_reussit(projet.racine, "cat-file", "-e", f"{defaut}:{chemin}"):
+        return None, trad("absent de la branche par défaut distante : sa page de modification mènerait à un 404")
+    nom = defaut.split("/", 1)[1] if "/" in defaut else defaut
+    return f"{depot}/edit/{quote(nom)}/{quote(chemin)}", ""
+
+
+def sans_lien_pour_toi(projet: config.Projet, message: str, depot: str) -> list[str]:
+    """Ce que la partie « Pour toi » du message donne à faire à l'humain sans
+    le lien où il le fait (B-0472, B-0476, ADR-0150) : une branche à
+    supprimer sans la page des branches du dépôt ; un fichier suivi sans une
+    adresse qui porte son chemin, permalien ou page de modification."""
+    from socle import human as humain
+
+    partie = humain.pour_toi(projet, message)
+    if not partie:
+        return []
+    cibles = [unquote(u) for u in URL.findall(partie)]
+    res = []
+    page = f"{depot}/branches"
+    branches = branches_a_supprimer_citees(projet, message)
+    if branches and not any(c.startswith(page) for c in cibles):
+        res.append(trad("branche(s) à supprimer sans la page des branches du dépôt ({branches}) : donner {page}, où "
+                        "l'humain la supprime", branches=", ".join(f"`{b}`" for b in branches), page=page))
+    vus = set()
+    for m in CODE.finditer(partie):
+        chemin = ressemble_a_un_chemin(m["code"])
+        if not chemin or chemin in vus or not (projet.racine / chemin).is_file() \
+                or not outils.chemin_suivi(projet.racine, chemin):
+            continue
+        vus.add(chemin)
+        if not any(f"/{chemin}" in c for c in cibles):
+            res.append(trad("`{chemin}` nommé dans « Pour toi » sans son lien, que l'humain chercherait : donner sa "
+                            "page de modification s'il l'écrit (`socle url --edit {chemin}`), sinon son permalien "
+                            "(`socle url {chemin}`)", chemin=chemin))
+    return res
+
+
 def _sans_chemin(racine, code: str, chemin: str, suivis: list[str]) -> str:
     """Le refus d'un passage entre accents graves qui n'est pas un chemin du
     dépôt, avec sa correction (B-0371) : le chemin complet du seul fichier
@@ -368,6 +415,7 @@ def problemes(projet: config.Projet, message: str) -> tuple[list[str], list[str]
             pourquoi = url_morte(racine, depot, u.rstrip(".,;:"))
             if pourquoi:
                 morts.append(f"{u} : {pourquoi}")
+        morts += sans_lien_pour_toi(projet, message, depot)
     sans_lien = []
     if depot:
         cibles = [unquote(u) for u in urls]

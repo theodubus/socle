@@ -3236,6 +3236,21 @@ def _cas() -> list[Cas]:
         return _etage_stop_puis_outil(a, c, "J'ai posé la demande D-0001.\n\nPour toi : répondre à D-0001.\n"
                                      "Ensuite : rien.")
 
+    @defaut("branche-sans-page", "branche donnée à supprimer à l'humain sans la page des branches du dépôt", "agent",
+            "page des branches")
+    def _(a, c):
+        # B-0472 (ADR-0150) : Théo cherchait la page où la supprimer.
+        a.git(c, "push", "-q", "--no-verify", "origin", f"HEAD:refs/heads/morceau-{c.name}")
+        maj_memoire(c, "Travail du tour.")
+        return _etage_stop_puis_outil(a, c, f"Lot clos.\n\nPour toi : supprimer la branche distante "
+                                      f"`morceau-{c.name}`, déjà fusionnée.\nEnsuite : rien.")
+
+    @defaut("fichier-sans-lien", "fichier donné à modifier à l'humain sans son lien", "agent", "lien du fichier")
+    def _(a, c):
+        # B-0476 (ADR-0150) : Théo cherchait le fichier à régler.
+        maj_memoire(c, "Travail du tour.")
+        return _etage_stop_puis_outil(a, c, "Lot clos.\n\nPour toi : régler `docs/calc.md`.\nEnsuite : rien.")
+
     @defaut("branche-a-supprimer-absente", "branche donnée à supprimer à l'humain que l'origine n'a plus", "agent",
             "branche absente")
     def _(a, c):
@@ -4515,6 +4530,25 @@ def _temoins() -> list[tuple[str, Callable]]:
         return etage_stop(a, c, f"Lot clos.\n\nPour toi : supprimer la branche distante `morceau-{c.name}`, déjà "
                           "fusionnée.\nEnsuite : rien.")
 
+    @temoin("une branche à supprimer et un fichier à modifier que « Pour toi » donne avec leur lien passent le "
+            "hook de fin de tour sans constat (ADR-0150)")
+    def _(a, c):
+        a.git(c, "push", "-q", "--no-verify", "origin", f"HEAD:refs/heads/morceau-{c.name}")
+        maj_memoire(c, "Travail du tour.")
+        r = a.socle(c, "url", "--edit", "docs/calc.md")
+        if r.returncode != 0:
+            return r.stdout + r.stderr
+        transcript = c.parent / f"{c.name}-transcript.jsonl"
+        transcript.write_text(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": f"Lot clos.\n\nPour toi :\n- régler `docs/calc.md` ({r.stdout.strip()}) ;\n"
+                                     f"- supprimer la branche distante `morceau-{c.name}` ({DEPOT_ESSAI}/branches)."
+                                     "\nEnsuite : rien."}]}}, ensure_ascii=False) + "\n")
+        r = a.socle(c, "hook", "stop", entree=json.dumps({"session_id": "autotest", "stop_hook_active": False,
+                                                          "transcript_path": str(transcript)}))
+        fin = json.loads(r.stdout) if r.stdout.strip() else {}
+        return fin.get("reason", "") or ("lien(s) du dernier message" in fin.get("systemMessage", "")
+                                         and fin["systemMessage"]) or ""
+
     @temoin("un lot clos par `socle close` dont le dernier message colle la sortie de `socle roadmap` passe le hook "
             "de fin de tour (B-0392)")
     def _(a, c):
@@ -5050,6 +5084,9 @@ RAISONS_AGENT = {
     "récap malgré un rappel": "fin d'intervention sans Pour toi :",
     "lien de demande": "sans son lien",
     "branche absente": "que l'origine n'a plus",
+    # B-0472, B-0476 (ADR-0150) : le lien de ce que « Pour toi » donne à faire.
+    "page des branches": "sans la page des branches du dépôt",
+    "lien du fichier": "nommé dans « Pour toi » sans son lien",
     # B-0392 : la feuille de route recopiée sous une autre forme que sa
     # sortie, ou absente après la clôture d'un lot.
     "feuille recopiée": "donne la feuille de route sous une autre forme que sa sortie",

@@ -15,6 +15,22 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-20-e — La fin de tour rappelle le lien d'une branche à supprimer et d'un fichier que « Pour toi » nomme ; `socle url --edit` donne la page de modification
+
+Le récap de l'agent donnait à l'humain une branche à supprimer sans la
+page des branches du dépôt, ou un fichier à régler sans son lien :
+l'humain les cherchait sur GitHub. Le contrôle des liens de la fin de
+tour signale désormais, dans la partie « Pour toi » du dernier message,
+une branche donnée à supprimer sans la page des branches
+(`<dépôt>/branches`), qu'il donne, et un fichier suivi nommé sans une
+adresse qui porte son chemin. Comme les autres constats de liens, ils ne
+relancent pas le tour : l'humain les lit, et l'agent les reçoit au
+premier appel d'outil suivant. `socle url --edit <chemin>` donne la page
+de modification d'un fichier sur la branche par défaut,
+`<dépôt>/edit/<branche>/<chemin>`, et refuse un fichier qu'elle n'a pas.
+
+À faire : rien.
+
 ## 2026-12-20-d — La passation programmée ne bloque plus sur un lot qui n'attend que sa livraison
 
 `socle handoff write --scheduled` refusait de programmer la session

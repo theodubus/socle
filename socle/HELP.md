@@ -850,7 +850,10 @@ conclure, `python3 .socle/socle verify --fast` passe (le hook `Stop` le
 vérifie). L'état calcule ce qui revient à l'humain ; le hook `Stop` refuse
 de conclure sans les deux lignes. Un fichier à lire, ou une pull request,
 se donne par son lien : l'humain lit dans la conversation ou sur GitHub,
-pas dans le conteneur de l'agent. Ce que l'agent ne fait jamais, des hooks
+pas dans le conteneur de l'agent. La fin de tour le rappelle aussi pour
+ce que « Pour toi » donne à faire : une branche à supprimer, avec la page
+des branches du dépôt, un fichier, avec son permalien ou sa page de
+modification (`socle url --edit <chemin>`). Ce que l'agent ne fait jamais, des hooks
 le refusent : compléter un SHA de tête, inventer un identifiant ou une
 référence : le hook les refuse ; contourner un hook (`--no-verify`) : le
 hook de l'agent le refuse sur le dépôt du projet, et la CI exécute tout ;

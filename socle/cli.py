@@ -555,8 +555,9 @@ def cmd_url(args) -> int:
 
     projet = _projet(args)
     code = 0
+    donner = liens.page_de_modification if getattr(args, "edit", False) else liens.lien
     for cible in args.cibles:
-        url, avertissement = liens.lien(projet, cible)
+        url, avertissement = donner(projet, cible)
         if avertissement:
             print(f"{cible} : {avertissement}", file=sys.stderr)
         if url is None:
@@ -1375,6 +1376,9 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
 
     s = sp.add_parser("url", help=trad("le permalien d'un fichier ou d'une entrée, à donner à l'humain"))
     s.add_argument("cibles", nargs="+", metavar="chemin|ID")
+    s.add_argument("--edit", action="store_true",
+                   help=trad("la page de modification d'un fichier sur la branche par défaut, où l'humain l'écrit "
+                             "sur GitHub"))
     s.set_defaults(f=cmd_url)
 
     s = sp.add_parser("review", help=trad("le dossier de la revue adversariale d'un lot, pour un relecteur sans "

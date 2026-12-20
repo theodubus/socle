@@ -14,6 +14,21 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-20-e — The end of turn recalls the link of a branch to delete and of a file that “For you” names; `socle url --edit` gives the edit page
+
+The agent's recap gave the human a branch to delete without the
+repository's branches page, or a file to set without its link: the human
+looked for them on GitHub. The end-of-turn link check now reports, in the
+“For you” part of the last message, a branch given to delete without the
+branches page (`<repo>/branches`), which it gives, and a tracked file
+named without an address that carries its path. Like the other link
+findings, they do not restart the turn: the human reads them, and the
+agent receives them at its next tool call. `socle url --edit <path>`
+gives the edit page of a file on the default branch,
+`<repo>/edit/<branch>/<path>`, and refuses a file that branch lacks.
+
+To do: nothing.
+
 ## 2026-12-20-d — The scheduled handoff no longer stops on a batch that awaits only its delivery
 
 `socle handoff write --scheduled` refused to schedule the next session
