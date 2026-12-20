@@ -15,6 +15,23 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-20-f — La feuille de route collée dans la conversation passe à la ligne à 34 caractères, chaque suite sous sa colonne
+
+Sur un téléphone, l'application ne fait pas défiler le bloc de code où
+l'agent colle la feuille de route : elle coupe chaque ligne vers 34
+caractères, et sa suite repart tout à gauche, sous le numéro ou la
+marque. La sortie de `socle roadmap --format markdown`, que l'agent colle
+dans la conversation et que la CI met dans son résumé, passe donc
+elle-même à la ligne à 34 caractères, chaque suite sous sa colonne ; les
+besoins d'un jalon y viennent à 3 espaces, sous le crochet de son compte,
+au lieu de s'aligner sous son titre. Les marques ▶ et ✓, qu'un téléphone
+dessine plus larges qu'un caractère, comptent pour deux. L'en-tête reste
+sur sa ligne. Le rendu du terminal garde ses 48 caractères. La fin de
+tour reconnaît la sortie collée coupée à 34 ou à 48, mais plus celle qui
+ne passait pas à la ligne.
+
+À faire : rien.
+
 ## 2026-12-20-e — La fin de tour rappelle le lien d'une branche à supprimer et d'un fichier que « Pour toi » nomme ; `socle url --edit` donne la page de modification
 
 Le récap de l'agent donnait à l'humain une branche à supprimer sans la

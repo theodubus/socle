@@ -14,6 +14,24 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-20-f — The roadmap pasted into the conversation wraps at 34 characters, each continuation under its column
+
+On a phone, the app does not scroll the code block where the agent
+pastes the roadmap: it cuts each line at about 34 characters, and the
+rest of the line starts again at the far left, under the number or the
+mark. The output of `socle roadmap --format markdown`, which the agent
+pastes into the conversation and the CI puts in its summary, therefore
+wraps by itself at 34 characters, each continuation under its column; a
+milestone's needs come 3 spaces in, under the bracket of its count,
+instead of aligned under its title. The marks ▶ and ✓, which a phone
+draws wider than one character, count as two. The heading stays on its
+line. The
+terminal rendering keeps its 48 characters. The end of turn recognizes
+the pasted output wrapped at 34 or at 48, but no longer the one that did
+not wrap.
+
+To do: nothing.
+
 ## 2026-12-20-e — The end of turn recalls the link of a branch to delete and of a file that “For you” names; `socle url --edit` gives the edit page
 
 The agent's recap gave the human a branch to delete without the

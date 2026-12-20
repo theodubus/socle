@@ -198,10 +198,12 @@ For you: Copy the training data to a hard
 In reserve: 12 needs, 2 of them high priority
 ```
 
-With `--format markdown`, the same text comes in a code block, without
-wrapping: this is how the conversation and the summary of each CI run
-give it, aligned, each entry on its own line, which a phone app
-scrolls.
+With `--format markdown`, the same text comes in a code block, wrapped
+at 34 characters, the width of a phone, whose app does not scroll the
+block: each continuation under its column, and a milestone's needs 3
+spaces in, under the bracket of its count, instead of aligned under its
+title. This is how the conversation and the summary of each CI run give
+it.
 The agent gives it to you as is, without your having to ask: the end of
 turn refuses a message that copies its steps in another form, without
 its title line (a `[1/4]` count next to an identifier, or three steps
