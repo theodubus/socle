@@ -73,8 +73,10 @@ L'humain répond dans la conversation ; l'agent consigne sa réponse mot pour
 mot, sans jamais la choisir, et la recopie au journal. Une décision qui
 demande du contexte, approuver un document compris, s'écrit toujours en
 demande. Ce que l'humain tranche
-dans la conversation, de lui-même ou sur une question courte posée dans le
-texte de la réponse, se consigne aussitôt de même, en séance. Comment : le
+dans la conversation, de lui-même ou sur une question courte, se consigne
+aussitôt de même, en séance. Un arbitrage « pour l'instant », ou sous une
+condition que l'humain juge, n'écarte pas seul un sujet : la question lui
+revient. Comment : le
 skill `socle-request`. Un besoin dont la conception n'est pas tranchée pose
 d'abord sa question d'intention, en quelques lignes, dans la
 conversation ; sa spécification et son code se font ensuite dans le même
@@ -116,7 +118,7 @@ un autre agent y lit leur `SKILL.md`.
 
 Une procédure du projet qui se refait s'écrit en skill à la deuxième fois, dans `.claude/skills/<nom>/SKILL.md` : un
 nom sans le préfixe `socle-`, un en-tête `name` (le nom du
-dossier) et `description` (ce qu'il fait, et quand s'en servir), et une
+dossier) et `description`, et une
 entrée au journal qui le dit. Un skill dit comment faire, la mémoire ce qui
 est et pourquoi : il n'en recopie rien. Ses commandes, dans des blocs de
 code, sont jugées comme le hook les jugerait ; une commande à ne pas lancer
@@ -126,13 +128,13 @@ se cite dans le texte.
 
 Tant que rien ne revient à l'humain, l'agent enchaîne les tâches prêtes
 sans attendre de message. Il annonce d'abord le lot, pas forcément tout ce
-qui est prêt (une tâche de priorité basse si elle est commode), puis s'y met ; à la fin du
+qui est prêt, puis s'y met ; à la fin du
 lot, il enchaîne le suivant si la session le permet, et s'arrête dès
 qu'une décision revient à l'humain. Il ne change pas
 une priorité que l'humain a donnée. Un besoin sans tâche ouverte se
 découpe d'abord en tâches. Le lot se forme en balayant tout le backlog
 ouvert ; une tâche ouverte ensuite rejoint le prochain lot dont la règle
-s'applique à elle, jamais celui en cours. Il se garde au backlog
+s'applique, jamais celui en cours. Il se garde au backlog
 (`socle new batch`) et se mène selon le skill `socle-batch`. Avant le push d'un lot qui pose ou
 change un garde-fou, un format que d'autres parties lisent, ou plus de
 150 lignes de code et de tests, il le fait relire par un relecteur sans
@@ -149,8 +151,8 @@ pull request ouverte à la fois : chaque lot fini s'y ajoute, l'humain la
 fusionne quand il veut, et la branche repart alors de la branche par
 défaut. Si la politique le permet (le guide, « La fusion par l'agent »),
 l'agent fusionne lui-même la sienne, aux conditions du skill
-`socle-batch`. Une pull request par tâche, seulement si l'humain l'a choisi (un
-fait de la mémoire le dit). Une session neuve qui trouve ouverte la pull
+`socle-batch`. Une pull request par tâche, seulement si l'humain l'a
+choisi. Une session neuve qui trouve ouverte la pull
 request d'une autre demande à l'humain de la fusionner d'abord, ou de
 l'autoriser à y continuer ; partie d'une passation que sa garde
 accepte, elle suit les étapes de la garde, qui disent quelle pull
@@ -166,7 +168,7 @@ des garde-fous (`proto/` par défaut).
 - Un correctif (titre `fix:` ou trailer `Corrige: T-NNNN`) livre un test qui échoue sur le commit parent.
 - Une fonction publique ajoutée ou modifiée est nommée par au moins un test, ou un commit la dispense nommément avec sa raison (`Dispense-test: f, g — <raison>`). Du code existant découvert sans test : le test s'écrit tout de suite s'il est dans le périmètre du travail, sinon un besoin va au backlog.
 - Une action que seul l'humain peut faire (refusée par le hook, réglage d'un service, fichier qu'il détient) va au backlog avec `pour : humain`.
-- **Toute intervention qui a agi se termine par un récap, puis deux lignes** : `Pour toi :` — ce qui revient à l'humain, décisions en attente et actions à faire, ou « rien » —, chaque point compréhensible sans le raisonnement de l'agent (ce que c'est, pourquoi, ce que change sa réponse), et `Ensuite :` — la suite proposée (prochain jalon, ce qu'il reste à faire avant), et ce que l'agent attend s'il attend quelque chose (une CI, un match : quoi, et jusqu'à quand). L'état calcule ce qui revient à l'humain.
+- **Toute intervention qui a agi se termine par un récap, puis deux lignes** : `Pour toi :` — ce qui revient à l'humain, décisions en attente et actions à faire, ou « rien », jamais une proposition qu'il peut ignorer —, chaque point compréhensible sans le raisonnement de l'agent (ce que c'est, pourquoi, ce que change sa réponse), et `Ensuite :` — la suite proposée (prochain jalon, ce qu'il reste à faire avant), ce que l'agent fera seul et ce qu'il attend (une CI, un match : quoi, et jusqu'à quand). L'état calcule ce qui revient à l'humain.
 - **Un fichier à lire, ou une pull request, se donne par son lien** : `python3 .socle/socle url <chemin|ID>` donne le permalien, une fois le fichier poussé ; une demande en attente se cite avec son lien, un lien par son adresse entière, un chemin du dépôt entre accents graves en entier, un nom seul sans eux. Un chemin d'un autre dépôt s'écrit `depot:chemin`, le dépôt lié dans le projet par son adresse, ou déclaré dans `[references] repos` des garde-fous.
 
 ### Ne jamais

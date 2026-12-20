@@ -46,10 +46,8 @@ never on a week beyond 75% (the default of `[handoff] week_ceiling`,
 which the policy sets; at 100, the week sets no bound): otherwise, its
 time moves back to the reset of that window, plus five minutes. The
 command computes this time, or takes the one the human asks for
-(`--start`): with `--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, the usage
-in % (each window's `utilization`, a fraction, times 100) and the reset
-in seconds since 1970 or as an ISO time, in UTC, read as for the
-wake-ups. The cost is the largest
+(`--start`): with `--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, read as for
+the wake-ups (`--help`). The cost is the largest
 of the last three measured closed batches; without a measure, `--cost
 <five hours>,<week>` gives it. A batch that fits in no whole window is
 refused: split it.
@@ -63,7 +61,9 @@ Nothing is scheduled, and the recap says to ask for the resumption:
   that does not block it does not stop it;
 - after two batches run without a message from the human, the current
   batch included;
-- when the platform refuses to create the session.
+- when the platform refuses to create the session, or would create it at
+  the end of its lineage (`lineage` of `get_session`: `depth` + 1 =
+  `limit`), where neither a wake-up nor a handoff can be armed.
 
 The chain (`--chain`) counts these batches: 0 if the human wrote in the
 session; otherwise, that of its handoff, plus one. Their message

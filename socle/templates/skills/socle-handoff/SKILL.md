@@ -47,9 +47,8 @@ week_ceiling`, que la politique règle ; à 100, la semaine ne borne pas) :
 sinon, son heure recule à la remise à zéro de cette fenêtre, plus cinq
 minutes. La commande calcule
 cette heure, ou prend celle que l'humain demande (`--start`) : avec `--scheduled`, `--usage <cinq heures>@<remise à
-zéro>,<semaine>@<remise à zéro>`, l'utilisation en % (`utilization` de
-chaque fenêtre, une fraction, fois 100) et la remise à zéro en secondes
-depuis 1970 ou en heure ISO, en UTC, lues comme pour les réveils. Le coût est le plus grand des trois
+zéro>,<semaine>@<remise à zéro>`, lues comme pour les réveils
+(`--help`). Le coût est le plus grand des trois
 derniers lots clos mesurés ; sans mesure, `--cost <cinq heures>,<semaine>`
 le donne. Un lot qui ne tient dans aucune fenêtre entière est refusé :
 le découper.
@@ -63,7 +62,9 @@ Rien ne se programme, et le récap dit de demander la reprise :
   demande en attente qui ne le bloque pas ne l'arrête pas ;
 - après deux lots menés sans message de l'humain, le lot en cours
   compris ;
-- quand la plateforme refuse de créer la session.
+- quand la plateforme refuse de créer la session, ou la créerait au bout
+  de sa lignée (`lineage` de `get_session` : `depth` + 1 = `limit`), où
+  ni réveil ni passation ne s'arment.
 
 La chaîne (`--chain`) compte ces lots : 0 si l'humain a écrit dans la
 session ; sinon, celle de sa passation, plus un. Son message relayé, ou

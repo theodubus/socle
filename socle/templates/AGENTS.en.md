@@ -71,9 +71,10 @@ The human answers in the conversation; the agent records their answer word
 for word, never choosing it, and copies it into the journal. A decision that
 needs context, approving a document included, is always written as a
 request. What the human settles
-in the conversation, of their own accord or on a short question asked in
-the text of the answer, is recorded at once in the same way, in session.
-How: the skill `socle-request`. A need whose design is not settled first
+in the conversation, of their own accord or on a short question, is
+recorded at once in the same way, in session. A ruling made "for now", or
+under a condition the human judges, does not by itself set a subject
+aside: the question goes back to them. How: the skill `socle-request`. A need whose design is not settled first
 asks its question of intent, in a few lines, in the conversation; its
 specification and its code are then done in the same batch.
 
@@ -113,7 +114,7 @@ reads their `SKILL.md` there.
 A project procedure that comes back is
 written as a skill the second time, in `.claude/skills/<name>/SKILL.md`: a
 name without the `socle-` prefix, a header with `name` (the
-folder's name) and `description` (what it does, and when to use it), and a
+folder's name) and `description`, and a
 journal entry that says so. A skill says how to do something, the memory
 what is and why: it copies nothing from it. Its commands, in code blocks,
 are judged as the hook would judge them; a command not to run is cited in
@@ -123,13 +124,12 @@ the text.
 
 As long as nothing is up to the human, the agent chains the ready tasks
 without waiting for a message. It first announces the batch, not
-necessarily everything that is ready (a low-priority task if
-convenient), then gets
+necessarily everything that is ready, then gets
 going; at the end of the batch, it chains the next one if the session
 allows it, and stops as soon as a decision is up to the human. It does not change a priority the human gave. A need
 without an open task is first split into tasks. The batch is formed by
 sweeping the whole open backlog; a task opened later joins the next
-batch whose rule applies to it, never the one in progress. It is kept in
+batch whose rule applies, never the one in progress. It is kept in
 the backlog (`socle new batch`) and run following the `socle-batch`
 skill. Before the push of a batch that adds or changes a guardrail, a format
 other parts read, or more than 150 lines of code and tests, it has it
@@ -148,7 +148,7 @@ human merges it whenever they want, and the branch then starts again from
 the default branch. If the policy allows it (the guide, “Merging by the
 agent”), the agent merges its own itself, under the conditions of the
 `socle-batch` skill. One pull request per task, only if the human chose
-it (a fact of the memory says so). A new session that finds another
+it. A new session that finds another
 session's pull request open asks the human to merge it first, or to let
 it continue on it; started from a handoff that its guard accepts,
 it follows the guard's steps, which say which pull request becomes its
@@ -164,7 +164,7 @@ guardrails (`proto/` by default).
 - A fix (title `fix:` or trailer `Fixes: T-NNNN`) delivers a test that fails on the parent commit.
 - A public function added or changed is named by at least one test, or a commit waives it by name with its reason (`Waive-test: f, g — <reason>`). Existing code found without tests: the test is written right away if it is within the scope of the work, otherwise a need goes to the backlog.
 - An action only the human can take (refused by the hook, a service setting, a file they hold) goes to the backlog with `for : human`.
-- **Every intervention that acted ends with a recap, then two lines**: `For you:` — what is up to the human, pending decisions and actions to take, or "nothing" —, each item understandable without the agent's reasoning (what it is, why, what their answer changes), and `Next:` — the proposed next step (next milestone, what remains before it), and what the agent is waiting for if it is waiting for something (a CI run, a match: what, and until when). The state computes what is up to the human.
+- **Every intervention that acted ends with a recap, then two lines**: `For you:` — what is up to the human, pending decisions and actions to take, or "nothing", never a proposal they may ignore —, each item understandable without the agent's reasoning (what it is, why, what their answer changes), and `Next:` — the proposed next step (next milestone, what remains before it), what the agent will do of its own accord and what it is waiting for (a CI run, a match: what, and until when). The state computes what is up to the human.
 - **A file to read, or a pull request, is given by its link**: `python3 .socle/socle url <path|ID>` gives the permalink, once the file is pushed; a pending request is cited with its link, a link by its full address, a repository path between backticks in full, a bare name without them. A path in another repository is written `repo:path`, the repository linked in the project by its address, or declared in `[references] repos` of the guardrails.
 
 ### Never

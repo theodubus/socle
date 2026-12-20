@@ -14,6 +14,35 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-19-d — A handoff no longer schedules a session at the end of the platform's lineage
+
+Each session a scheduled handoff creates is one more step in the
+platform's lineage, which is bounded (`lineage` of `get_session`:
+`depth`, `limit`, 8 that day). The session created at the end of the
+lineage could neither arm its resumption wake-ups nor hand over, and
+nothing said so beforehand; a message from the human, which resets the
+chain to 0, does not reset the lineage. The `socle-handoff` skill makes
+it a bound: the session whose next one would be at the end of the
+lineage schedules nothing, and its recap says to ask for the resumption
+in a new session, which starts again at 0.
+
+To do: nothing.
+
+## 2026-12-19-b — A ruling made "for now" no longer sets a subject aside by itself, and "For you" never carries a proposal the human may ignore
+
+Two more rules in the socle section of `AGENTS.md`. A ruling of the human
+made "for now", or under a condition they judge, does not by itself set
+aside a subject that comes back: the question goes back to them, instead
+of the agent settling it on an old ruling. The `For you:` line of the
+recap never carries a proposal the human may ignore; what the agent will
+do of its own accord goes under `Next:`. To keep the section's size,
+three details that a check or another rule already states leave it: the
+content of a skill's `description` header, the memory fact that records
+the choice of one pull request per task, and the low-priority task a
+batch may take.
+
+To do: nothing; the update lays the section down again.
+
 ## 2026-12-19-a — A link the human will not be able to follow no longer re-runs the turn: the agent receives it at the next turn
 
 The end of turn re-ran the turn for any link of the last message the
