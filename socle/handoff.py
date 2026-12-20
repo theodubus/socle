@@ -11,8 +11,10 @@ message de l'humain.
 - `write` : la passation, son estampille (l'heure `écrite` et la branche,
   qui l'identifient, et la chaîne) et ce qui attend ; l'agent la commite en
   dernier et pousse. Pour une session programmée (`--scheduled`), les bornes
-  d'une chaîne sans l'humain : deux lots menés sans message de lui, ou un
-  prochain lot sans tâche prête, et rien ne se programme. Puis son heure de
+  d'une chaîne sans l'humain : deux lots menés sans message de lui, ou rien
+  que l'agent mène sans lui, ni tâche du prochain lot à reprendre, ni ce
+  lot qui n'attend plus que sa livraison, ni tâche prête hors de lui
+  (B-0473), et rien ne se programme. Puis son heure de
   départ (ADR-0120), sur l'utilisation des deux fenêtres que l'agent lui
   passe, en % (la fraction de la plateforme, fois 100), et le coût estimé du lot : le
   plus grand des trois derniers lots clos mesurés, que `socle start` et
@@ -414,15 +416,20 @@ class Trouvee:
 
 def lot_de_l_etat(racine: Path) -> tuple[str | None, list[str], bool]:
     """Le prochain lot que l'état donne, ce qui lui reste dans l'ordre de son
-    `après`, et s'il a une tâche à reprendre (prête, ou en cours) ; sans
-    lot, aucun identifiant, et s'il reste une tâche prête au backlog."""
+    `après`, et si l'agent a de quoi avancer sans l'humain (B-0473) : une
+    tâche du lot à reprendre (prête, ou en cours), le lot dont tout ce qu'il
+    attend est clos, qui n'attend plus que sa revue, sa livraison et sa
+    clôture, ou une tâche prête hors de lui ; une tâche pour l'humain
+    (`pour : humain`) ne compte pas. Sans lot, aucun identifiant, et s'il
+    reste au backlog une tâche prête qui ne revient pas à l'humain."""
     o = memoire.ordre(memoire.Memoire.charger(racine))
     if o is None:
         return None, [], False
+    hors = any(not memoire.pour_l_humain(e) for e in (*o.prets, *o.basses))
     if o.lot is None:
-        return None, [], bool(o.prets or o.basses)
+        return None, [], hors
     reste = [(i, a) for i, a in o.avancement if a not in memoire.CLOS_DANS_UN_LOT]
-    return o.lot.id, [i for i, _ in reste], any(a in A_REPRENDRE for _, a in reste)
+    return o.lot.id, [i for i, _ in reste], not reste or hors or any(a in A_REPRENDRE for _, a in reste)
 
 
 def branche_de_travail(racine: Path) -> str:
@@ -448,8 +455,8 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     """Écrit la passation (`memory/handoff.md`), dans la langue de la
     mémoire, et la rend. `chaine` : les lots menés sans message de
     l'humain, le lot en cours compris ; la passation que l'humain fait
-    reprendre porte 0. `programmee` : refusé à la borne de la chaîne ou sans
-    tâche prête au prochain lot ; puis sans `utilisation` (celle de chaque
+    reprendre porte 0. `programmee` : refusé à la borne de la chaîne ou quand
+    rien n'avance sans l'humain (`lot_de_l_etat`) ; puis sans `utilisation` (celle de chaque
     fenêtre et sa remise à zéro), sans `cout` ni lot clos qui le mesure, ou
     pour un coût qui ne tient dans aucune fenêtre ; sinon, la passation
     porte son heure de départ et ses chiffres (ADR-0120). `demande` :

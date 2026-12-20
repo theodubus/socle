@@ -318,8 +318,8 @@ records the usage of each window at a batch's start and closure (`socle
 start`, `socle close`), and notes in the journal what it cost; the
 handoff states the figures it leaves on. A time you ask it for (“after the
 reset”) is written as is, in place of its own. The chain
-stops without you, and the recap tells you to ask for the resumption, when the
-next batch has no ready task (a decision is up to you, for example),
+stops without you, and the recap tells you to ask for the resumption, when
+nothing moves without you (a decision is up to you, for example),
 after two batches run without a message from you, or if Claude Code
 refuses to create the session. The **prompt to copy**: you open a new
 session whenever you want, from one account or another, and ask there

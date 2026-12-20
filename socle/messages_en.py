@@ -4631,9 +4631,10 @@ MESSAGES: dict[str, str] = {
         "default)",
     "avec `write` : ce qui attend (un compte rendu, une CI, une demande) ; « rien » par défaut":
         "with `write`: what is waiting (a report, a CI, a request); “nothing” by default",
-    "avec `write` : pour une session programmée, refusé à la borne de la chaîne ou sans tâche prête au prochain lot":
-        "with `write`: for a scheduled session, refused at the chain's bound or without a ready task in the next "
-        "batch",
+    "avec `write` : pour une session programmée, refusé à la borne de la chaîne ou quand rien n'avance sans "
+    "l'humain":
+        "with `write`: for a scheduled session, refused at the chain's bound or when nothing moves without the "
+        "human",
     "avec `check`, pour la garde seule : la branche distante de la passation":
         "with `check`, for the guard alone: the remote branch of the handoff",
     "avec `check`, pour la garde seule : sa tête à la passation":

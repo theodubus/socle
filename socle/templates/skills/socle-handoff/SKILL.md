@@ -57,9 +57,9 @@ le découper.
 
 Rien ne se programme, et le récap dit de demander la reprise :
 
-- quand le prochain lot n'a aucune tâche prête dans l'état, parce
-  qu'une décision revient à l'humain ou que rien n'est prêt ; une
-  demande en attente qui ne le bloque pas ne l'arrête pas ;
+- quand le prochain lot n'a aucune tâche prête dans l'état, ni le
+  backlog hors de celles de l'humain, sauf s'il n'attend que sa revue
+  et sa livraison ; une demande qui ne le bloque pas ne l'arrête pas ;
 - après deux lots menés sans message de l'humain, le lot en cours
   compris ;
 - quand la plateforme refuse de créer la session, ou la créerait au bout
@@ -153,20 +153,20 @@ fusionne.
 
 Portée par la branche d'une autre session, où la session neuve ne pousse
 pas (une session cloud ne pousse que sur la sienne), la pull request
-devient la sienne de même, sans qu'elle y pousse. Si la politique permet
-à l'agent de fusionner et que l'outil GitHub de la session le peut, la
-session la fusionne d'abord, aux conditions de `socle-batch` : CI verte
-sur sa tête, qu'elle donne, revue du dernier lot faite, aucune demande
-en attente sur son contenu ; puis elle relance `git fetch --prune origin`
-et la garde, qui trouve la passation sur la branche par défaut. Sinon,
-elle se place sur cette branche, part la sienne d'elle, et y retire la
-passation au premier commit, poussé aussitôt ; elle n'ouvre aucune pull
-request, et ne lance `prune-branches`, qu'après la fusion de l'autre :
-« Pour toi » demande à l'humain de la fusionner, avec son lien. La fusion
-par `gh api` reste refusée sur une tête que ce clone n'a pas poussée.
-Sans pull request ouverte sur l'autre branche, rien n'attend de fusion :
-la session ouvre la sienne, qui porte aussi les commits de l'autre
-branche, et lance `prune-branches` après sa fusion.
+devient la sienne de même, sans qu'elle y pousse. La session se place
+sur cette branche, part la sienne d'elle, et y retire la passation au
+premier commit, poussé aussitôt. La fusion par `gh api` reste refusée
+sur une tête que ce clone n'a pas poussée, celle de l'autre. Si la
+politique permet à l'agent de fusionner, la session ouvre donc sa
+propre pull request, qui porte les commits de l'autre, et la fusionne
+aux conditions de `socle-batch` : CI verte sur sa tête, qu'elle donne,
+revue du dernier lot faite, aucune demande en attente sur son contenu ;
+GitHub tient alors l'autre pour fusionnée, et son récap le dit. Sinon,
+elle n'ouvre aucune pull request, et ne lance `prune-branches`, qu'après
+la fusion de l'autre : « Pour toi » demande à l'humain de la fusionner,
+avec son lien. Sans pull request ouverte sur l'autre branche, rien
+n'attend de fusion : la session ouvre la sienne, qui porte aussi les
+commits de l'autre branche, et lance `prune-branches` après sa fusion.
 
 ## Voir et arrêter
 

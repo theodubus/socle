@@ -1527,8 +1527,8 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--waiting", metavar="TEXTE", help=trad("avec `write` : ce qui attend (un compte rendu, une "
                                                            "CI, une demande) ; « rien » par défaut"))
     s.add_argument("--scheduled", action="store_true", help=trad("avec `write` : pour une session programmée, "
-                                                                 "refusé à la borne de la chaîne ou sans tâche "
-                                                                 "prête au prochain lot"))
+                                                                 "refusé à la borne de la chaîne ou quand rien "
+                                                                 "n'avance sans l'humain"))
     s.add_argument("--usage", metavar="5H@REMISE,SEMAINE@REMISE",
                    help=trad("avec `write --scheduled`, exigé : l'utilisation de chaque fenêtre en %, et sa remise "
                              "à zéro (secondes depuis 1970, ou heure ISO en UTC), d'où se calcule l'heure de "

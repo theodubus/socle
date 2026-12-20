@@ -26,18 +26,23 @@ travaille.
 ## autre-branche-fusion
 
 {branche} est la branche d'une autre session, où celle-ci ne pousse
-pas : si l'outil GitHub de la session le peut, fusionner d'abord sa pull
-request, CI verte sur sa tête, revue de son dernier lot faite, aucune
-demande en attente sur son contenu ; puis `git fetch --prune {distant}`
-et relancer la garde, qui trouve la passation dans {defaut}, et suivre
-ses étapes. Sinon, l'étape suivante.
+pas, et la politique permet à l'agent de fusionner : la session ne
+fusionne pas la pull request de {branche}, dont le hook lui refuse la
+tête, qu'elle n'a pas poussée ; elle ouvre la sienne, qui en porte les
+commits, et la fusionne (l'étape suivante). GitHub tient alors celle de
+{branche} pour fusionnée, ses commits entrés dans {defaut}, ce que
+`git fetch --prune {distant}` montre.
 
 ## partir-de-la-reference
 
-Partir la branche de la session de {ref}. Si {branche} a une pull
-request ouverte, n'en ouvrir aucune avant sa fusion, que « Pour toi »
-demande à l'humain, avec son lien ; sinon, ouvrir celle de la session,
-qui porte aussi les commits de {branche}.
+Partir la branche de la session de {ref}. Dès le premier commit poussé,
+ouvrir la pull request de la session, qui porte les commits de
+{branche}, même si {branche} a la sienne ouverte, et la fusionner dès
+que les conditions de la fusion par l'agent sont remplies : CI verte sur
+sa tête, qu'elle donne, revue du dernier lot de {branche} faite, sinon
+la session la fait, aucune demande en attente sur son contenu. Le récap
+dit que la session a fusionné le travail d'une autre, avec le lien des
+deux pull requests.
 
 ## autre-branche
 
