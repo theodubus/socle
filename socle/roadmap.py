@@ -11,9 +11,10 @@ une réponse, il ne citerait pas une demande en attente sans son lien).
 Le terminal le reçoit tel quel (`text`), passé à la ligne à `LARGEUR` ;
 la conversation et le résumé d'une exécution de la CI, dans un bloc de
 code (`markdown`), où il garde son alignement (rendu en Markdown, il
-n'était pas lisible sur un téléphone, D-0228), passé à la ligne à
-`BLOC`, la largeur d'un téléphone, qui ne le fait pas défiler, et les
-besoins d'un jalon retirés de `RETRAIT_BLOC` espaces (B-0471, D-0318).
+n'était pas lisible sur un téléphone, D-0228), marqué `diff`, qu'un
+téléphone fait défiler, chaque entrée sur sa ligne, sans coupure, et les
+besoins d'un jalon retirés de `RETRAIT_BLOC` espaces (B-0477, D-0329,
+D-0318).
 Sa spécification :
 `docs/fabrication/feuille-de-route-specification.md` dans l'atelier du
 socle. Un message qui la recopie sous une autre forme, sans sa ligne de
@@ -24,6 +25,7 @@ from __future__ import annotations
 import datetime
 import functools
 import re
+import sys
 import textwrap
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -35,13 +37,11 @@ FORMATS = ("text", "markdown")
 # La largeur d'une ligne du rendu du terminal, en caractères. Une ligne
 # plus longue passe à la suivante, sous sa propre colonne.
 LARGEUR = 48
-# Celle du bloc de code. Sur un téléphone, l'application ne le fait pas
-# défiler : elle coupe chaque ligne vers 34 caractères, et sa suite repart
-# en colonne 0. Le socle y coupe donc lui-même, la suite sous sa colonne,
-# et les besoins d'un jalon y viennent à `RETRAIT_BLOC` espaces, sous le
-# crochet de son compte, au lieu de s'aligner sous son titre (B-0471,
-# D-0318).
-BLOC = 34
+# Le bloc de code ne passe pas à la ligne : marqué `diff`, un téléphone
+# le fait défiler, quand il recoupe un bloc marqué `text` vers 34
+# caractères, la suite en colonne 0 (B-0477, D-0329). Les besoins d'un
+# jalon y viennent à `RETRAIT_BLOC` espaces, sous le crochet de son
+# compte, au lieu de s'aligner sous son titre (D-0318).
 RETRAIT_BLOC = 3
 # Un titre se lit jusqu'à son premier « : » suivi d'une espace, hors d'une
 # citation entre guillemets ou d'un code en ligne : ce qui suit le précise.
@@ -419,8 +419,9 @@ def _compte(e: Etape, largeur: int) -> str:
 # --- Le rendu du terminal ---------------------------------------------------
 
 
-def _plier(texte_: str, tete: str, retrait: int | None = None, largeur: int = LARGEUR) -> list[str]:
-    """Un texte derrière sa tête, passé à la ligne à `largeur` : les lignes
+def _plier(texte_: str, tete: str, retrait: int | None = None, largeur: int | None = LARGEUR) -> list[str]:
+    """Un texte derrière sa tête, passé à la ligne à `largeur`, sur une
+    seule ligne si elle vaut `None` : les lignes
     qui suivent commencent sous sa première lettre, ou à `retrait`. Une
     marque large de la tête (`LARGES`) compte pour deux caractères. Un mot
     plus long que la place qui reste se coupe. L'identifiant collé au
@@ -428,6 +429,7 @@ def _plier(texte_: str, tete: str, retrait: int | None = None, largeur: int = LA
     plus d'un morceau sur une ligne : sinon le mot, qui tiendrait seul, se
     couperait en son milieu (la revue de L-0091)."""
     retrait = len(tete) if retrait is None else retrait
+    largeur = sys.maxsize if largeur is None else largeur
     premiere = len(tete) + sum(tete.count(m) for m in LARGES)
     enveloppe = textwrap.TextWrapper(max(largeur, premiere + 16, retrait + 16), initial_indent="\x00" * premiere,
                                      subsequent_indent=" " * retrait, break_on_hyphens=False)
@@ -445,10 +447,11 @@ def _nomme(e: memoire.Entree) -> str:
 
 
 def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | None = None,
-          largeur: int = LARGEUR, sous_jalon: int | None = None) -> str:
+          largeur: int | None = LARGEUR, sous_jalon: int | None = None) -> str:
     """Le rendu du terminal, en texte brut aligné : chaque titre suivi de son
     identifiant, une demande en attente dite par son titre seul ; chaque
-    entrée passée à la ligne à `largeur`, l'en-tête sur la sienne ; les
+    entrée passée à la ligne à `largeur`, ou sur sa ligne si elle vaut
+    `None`, l'en-tête sur la sienne ; les
     besoins d'un jalon sous son titre, ou à `sous_jalon` espaces."""
     plier = functools.partial(_plier, largeur=largeur)
     f = forme(s, tout)
@@ -518,14 +521,17 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
 
 
 def markdown(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | None = None) -> str:
-    """Le texte du terminal dans un bloc de code, pour la conversation et le
-    résumé de la CI, passé à la ligne à `BLOC`, la largeur d'un téléphone,
-    et les besoins d'un jalon à `RETRAIT_BLOC` espaces (B-0471). Sa
+    """Le texte du terminal dans un bloc de code marqué `diff`, pour la
+    conversation et le résumé de la CI : un téléphone le fait défiler, et
+    chaque entrée y tient sur sa ligne, sans coupure ; les besoins d'un
+    jalon y viennent à `RETRAIT_BLOC` espaces (B-0477, D-0329). Aucune ligne
+    ne commence par une marque qu'un rendu `diff` colore (`+`, `-`, `@`,
+    `!`) : chacune s'ouvre par une lettre, un chiffre ou une espace. Sa
     clôture, plus longue que toute suite d'accents graves d'un titre, ne se
     ferme pas en route."""
-    corps = texte(s, tout, nom, jour, largeur=BLOC, sous_jalon=RETRAIT_BLOC)
+    corps = texte(s, tout, nom, jour, largeur=None, sous_jalon=RETRAIT_BLOC)
     cloture = "`" * max([3, *(len(m) + 1 for m in re.findall(r"`+", corps))])
-    return f"{cloture}text\n{corps}\n{cloture}\n"
+    return f"{cloture}diff\n{corps}\n{cloture}\n"
 
 
 def rendre(projet: config.Projet, format_: str = "text", tout: bool = False,
@@ -589,7 +595,8 @@ def porte_la_sortie(message: str, charger) -> bool:
     coupée, ou d'une sortie que la mémoire a changée depuis, ne la porte
     pas. Les lignes se comparent sans leurs espaces de fin ; ce qui suit la
     sortie, un résumé compris, ne se juge pas. La sortie du bloc de code,
-    coupée à `BLOC`, se reconnaît comme celle du terminal (B-0471).
+    sans coupure, les besoins d'un jalon à `RETRAIT_BLOC` espaces, se
+    reconnaît comme celle du terminal, coupée à `LARGEUR` (B-0477).
     `charger` rend la mémoire, lue seulement quand le message porte un
     titre."""
     titres = _titres(message)
@@ -598,7 +605,7 @@ def porte_la_sortie(message: str, charger) -> bool:
     s = calculer(charger())
     attendus = []
     for tout in (False, True):
-        for largeur, sous_jalon in ((LARGEUR, None), (BLOC, RETRAIT_BLOC)):
+        for largeur, sous_jalon in ((LARGEUR, None), (None, RETRAIT_BLOC)):
             corps = [l.rstrip() for l in texte(s, tout, largeur=largeur, sous_jalon=sous_jalon).splitlines()[1:]]
             if corps not in attendus:
                 attendus.append(corps)
@@ -632,8 +639,8 @@ def recopie(message: str, charger) -> Recopie | None:
     """La feuille de route que le message donne sous une autre forme que sa
     sortie (B-0392), faute d'en porter la ligne de titre : une de ses lignes
     porte un compte d'avancement avec un identifiant du backlog, sur elle ou
-    sur les lignes en retrait qui la prolongent, là où le bloc de code plie
-    un titre (B-0471), ou ses lignes de rang numérotées nomment par leur
+    sur les lignes en retrait qui la prolongent, là où le terminal plie un
+    titre (B-0471), ou ses lignes de rang numérotées nomment par leur
     identifiant au moins
     `NOMMEES` des étapes que la sortie numérote sous « Ensuite ». Un message
     qui les nomme en prose, pour en discuter l'ordre, ne la recopie pas

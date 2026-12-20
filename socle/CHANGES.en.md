@@ -14,6 +14,21 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-20-g — The roadmap pasted into the conversation comes in a block marked `diff`, unwrapped, which a phone scrolls
+
+On a phone, the app rewrapped at about 34 characters the code block
+marked `text` where the agent pastes the roadmap; it scrolls a block
+marked `diff`. The output of `socle roadmap --format markdown`, which the
+agent pastes into the conversation and the CI puts in its summary,
+therefore comes in a block marked `diff`, each entry on its line,
+unwrapped; a milestone's needs stay 3 spaces in, under the bracket of its
+count. No line in it starts with a mark that the `diff` rendering
+colors. The terminal rendering keeps its 48 characters. The end of turn
+recognizes the pasted output unwrapped or wrapped at 48, but no longer
+the one wrapped at 34.
+
+To do: nothing.
+
 ## 2026-12-20-f — The roadmap pasted into the conversation wraps at 34 characters, each continuation under its column
 
 On a phone, the app does not scroll the code block where the agent

@@ -206,12 +206,12 @@ Pour toi : Copier les données d'entraînement sur
 En réserve : 12 besoins, dont 2 prioritaires
 ```
 
-Avec `--format markdown`, le même texte vient dans un bloc de code, passé
-à la ligne à 34 caractères, la largeur d'un téléphone, dont l'application
-ne fait pas défiler le bloc : chaque suite sous sa colonne, et les
-besoins d'un jalon à 3 espaces, sous le crochet de son compte, au lieu de
-s'aligner sous son titre. C'est ainsi que la conversation et le résumé de
-chaque exécution de la CI le donnent.
+Avec `--format markdown`, le même texte vient dans un bloc de code marqué
+`diff`, qu'un téléphone fait défiler, quand il recoupe un bloc marqué
+`text` à sa largeur : chaque entrée y tient sur sa ligne, sans coupure,
+et les besoins d'un jalon y viennent à 3 espaces, sous le crochet de son
+compte, au lieu de s'aligner sous son titre. C'est ainsi que la
+conversation et le résumé de chaque exécution de la CI le donnent.
 L'agent vous la donne telle quelle, sans que vous ayez à la réclamer :
 la fin de tour refuse un message qui en recopie les étapes sous une
 autre forme, sans sa ligne de titre (un compte `[1/4]` à côté d'un

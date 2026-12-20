@@ -15,6 +15,21 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-20-g — La feuille de route collée dans la conversation vient dans un bloc marqué `diff`, sans coupure, qu'un téléphone fait défiler
+
+Sur un téléphone, l'application recoupait vers 34 caractères le bloc de
+code marqué `text` où l'agent colle la feuille de route ; elle fait
+défiler un bloc marqué `diff`. La sortie de `socle roadmap --format
+markdown`, que l'agent colle dans la conversation et que la CI met dans
+son résumé, vient donc dans un bloc marqué `diff`, chaque entrée sur sa
+ligne, sans coupure ; les besoins d'un jalon y restent à 3 espaces, sous
+le crochet de son compte. Aucune ligne n'y commence par une marque que
+le rendu `diff` colore. Le rendu du terminal garde ses 48 caractères. La
+fin de tour reconnaît la sortie collée sans coupure ou coupée à 48, mais
+plus celle coupée à 34.
+
+À faire : rien.
+
 ## 2026-12-20-f — La feuille de route collée dans la conversation passe à la ligne à 34 caractères, chaque suite sous sa colonne
 
 Sur un téléphone, l'application ne fait pas défiler le bloc de code où
