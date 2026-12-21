@@ -248,6 +248,13 @@ nulle part. Ajout seul : une entrée publiée ne change plus, sauf pour
 recevoir à sa suite, sur une ligne nouvelle, une archive. Un mois dont le fichier atteindrait son
 budget continue dans `AAAA-MM-2.md`, puis `AAAA-MM-3.md`.
 
+L'entrée qui consigne une revue de cap porte, sur sa ligne de
+métadonnées, le champ `revue-de-cap` (`direction-review`) : le plus haut
+lot du backlog au moment de la revue, de chaque zone que la mémoire tient,
+que `socle direction` donne. L'état compte les lots clos au-delà et dit la
+revue suivante due à `[direction_review] every_batches` des garde-fous ;
+sans aucun champ, tous les lots clos comptent (B-0466).
+
 Une entrée dit ce qui s'est passé ; elle ne note aucun geste futur pour
 l'humain (« la branche à supprimer après la fusion », « à approuver
 demain ») : ce qui lui revient, l'état seul le calcule, vérifié au moment
@@ -831,6 +838,7 @@ interne, que `socle show` dit dans la langue du projet.
 | champ `ancien` | ancien | former |
 | champ `reserve` | réserve | reserve |
 | champ `trie` | trié | sorted |
+| champ `revue-de-cap` | revue-de-cap | direction-review |
 | champ `ecrite` | écrite | written |
 | champ `branche` | branche | branch |
 | champ `chaine` | chaîne | chain |

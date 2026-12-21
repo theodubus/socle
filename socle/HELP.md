@@ -276,6 +276,23 @@ pourquoi chacun est écarté.
 ses passes de revue et leurs bloquants : une session neuve qui reprend le
 lot y lit où en est sa revue.
 
+**La revue de cap.** Le suivi du backlog dit si les tâches avancent, pas
+si elles servent le but du projet. Tous les cinq lots clos, réglage
+`[direction_review] every_batches` des garde-fous, l'état dit la revue de
+cap due ; elle se tient aussi à la clôture d'un jalon, ou quand vous la
+demandez. Un relecteur sans contexte reçoit son dossier
+(`python3 .socle/socle direction`) : la fenêtre depuis la dernière revue,
+ce qui a changé depuis dans le backlog (les entrées ouvertes et closes,
+les besoins rouverts, les lots repoussés, la réserve), les fichiers où le
+projet écrit son but, et les commandes du reste. Il
+juge si l'effort va vers ce but, et le fond : les boucles d'un lot à
+l'autre, les angles morts, les améliorations que personne ne propose. Il
+rend au plus trois suggestions, preuves à l'appui, que l'agent vérifie
+puis vous donne : vous retenez ou écartez chacune, et rien n'entre au
+backlog sans votre accord. L'entrée du journal de la revue porte le champ
+`revue-de-cap`, d'où l'état compte les lots de la suivante. Baisser le
+rythme est libre ; le relever exige une demande validée.
+
 **Livrer.** Par défaut, l'agent fait tout sur une branche de
 développement et garde une seule pull request ouverte, à laquelle chaque
 lot fini s'ajoute : la fusionner quand on veut, une fois sa CI verte. Une

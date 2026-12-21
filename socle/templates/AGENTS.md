@@ -95,8 +95,8 @@ dit manquer se lit aussitôt. Le reste se lit dès qu'il sert :
   elle est déjà prise : on ne la rouvre pas sans fait nouveau ;
 - avant d'ouvrir une entrée du backlog, son index (`socle show --index
   backlog`) dit si elle existe déjà ;
-- pour savoir pourquoi une chose est ainsi, chercher dans le journal
-  (`grep -rn "<mot>" memory/journal/`) ;
+- pourquoi une chose est ainsi : le journal (`grep -rn "<mot>"
+  memory/journal/`) ;
 - la suite, quand l'humain la demande : coller dans la réponse la sortie
   de `python3 .socle/socle roadmap --format markdown`.
 
@@ -107,14 +107,14 @@ refusée : relire l'entrée. `socle new` pose l'empreinte de l'index.
 
 ### Les skills
 
-Une procédure rare se lit dans son skill, que l'agent charge sur sa
-description : `socle-request` (les demandes), `socle-private-memory`
-(la mémoire privée), `socle-batch` (mener un lot), `socle-handoff`
-(passer la main à une session neuve), `socle-review` (la revue d'un
-lot), `socle-update` (la mise à jour du socle) et `socle-resume` (en
-session cloud, à chaque tour qui agit : reprendre après une limite
-d'usage), posés par l'installeur dans `.claude/skills/` et protégés ;
-un autre agent y lit leur `SKILL.md`.
+Une procédure rare a son skill, chargé sur sa description :
+`socle-request` (les demandes), `socle-private-memory` (la mémoire
+privée), `socle-batch` (mener un lot), `socle-handoff` (passer la main
+à une session neuve), `socle-review` (la revue d'un lot),
+`socle-direction-review` (la revue de cap), `socle-update` (la mise à
+jour du socle) et `socle-resume` (en session cloud, à chaque tour qui
+agit : reprendre après une limite d'usage), posés par l'installeur dans
+`.claude/skills/` et protégés ; un autre agent y lit leur `SKILL.md`.
 
 Une procédure du projet qui se refait s'écrit en skill à la deuxième fois, dans `.claude/skills/<nom>/SKILL.md` : un
 nom sans le préfixe `socle-`, un en-tête `name` (le nom du

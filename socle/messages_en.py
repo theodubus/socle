@@ -2967,6 +2967,33 @@ MESSAGES: dict[str, str] = {
         "other repository declared without approval, so that its paths escape the check",
     "budget de mémoire relevé":
         "memory budget raised",
+    "besoins": "needs",
+    "tâches": "tasks",
+    "lots": "batches",
+    "jalons": "milestones",
+    ", et {n} autre(s)": ", and {n} other(s)",
+    "- entrées ouvertes : {n}": "- entries opened: {n}",
+    "- entrées closes : {faites} faites, {abandonnees} abandonnées":
+        "- entries closed: {faites} done, {abandonnees} abandoned",
+    "- besoins rouverts, clos alors et ouverts aujourd'hui : {ids}":
+        "- needs reopened, closed then and open today: {ids}",
+    "- lots repoussés, ouverts alors et toujours ouverts : {ids}":
+        "- batches pushed back, open then and still open: {ids}",
+    "- tâches passées d'un lot à un autre : {ids}": "- tasks moved from one batch to another: {ids}",
+    "- la réserve : {avant} besoin(s) alors, {apres} aujourd'hui ; entrés : {entres} ; sortis : {sortis}":
+        "- the reserve: {avant} need(s) then, {apres} today; entered: {entres}; left: {sortis}",
+    "## La part calculée": "## The computed share",
+    "Le backlog d'aujourd'hui, comparé à une mémoire vide : c'est la première revue.":
+        "Today's backlog, compared with an empty memory: this is the first review.",
+    "Le backlog d'aujourd'hui, comparé à une mémoire vide : le commit de la dernière revue est introuvable.":
+        "Today's backlog, compared with an empty memory: the commit of the last review is not found.",
+    "Le backlog d'aujourd'hui, comparé à celui du commit de la dernière revue ({commit}). Si les ouvertures "
+    "rattrapent les fermetures, c'est la première suggestion.":
+        "Today's backlog, compared with the one of the last review's commit ({commit}). If openings catch up with "
+        "closings, that is the first suggestion.",
+    "rythme de la revue de cap relevé": "direction review rhythm raised",
+    "baisser le rythme de la revue de cap est libre : la CI passe": "lowering the direction review rhythm is free: "
+                                                                     "the CI passes",
     "seuil de durée des étapes rapides relevé":
         "duration threshold of the fast steps raised",
     "seuil de durée des étapes rapides à `nan` en base, puis relevé":
@@ -5117,4 +5144,57 @@ MESSAGES: dict[str, str] = {
     "(B-0452)":
         "a cited commit that the origin keeps only through a `cite/*` tag passes the CI of a clone without tags "
         "(B-0452)",
+    # La revue de cap (B-0466).
+    "le dossier de la revue de cap, pour un relecteur sans contexte qui juge si le projet va vers son but":
+        "the direction review file, for a reviewer without context who judges whether the project is heading for "
+        "its goal",
+    "# Le dossier de la revue de cap": "# The direction review file",
+    "## La fenêtre": "## The window",
+    "… {liste}": "… {liste}",
+    "Lots clos depuis : {n}{liste}.": "Batches closed since: {n}{liste}.",
+    "## Le but écrit": "## The written goal",
+    "La mesure de tout le reste. Un projet qui ne l'a écrit nulle part reçoit d'abord cette suggestion : l'écrire.":
+        "The measure of everything else. A project that wrote it nowhere first receives this suggestion: write it.",
+    "## Les commandes du reste": "## The commands for the rest",
+    "Le reste se lit par ses commandes, pas en entier :": "The rest is read through its commands, not whole:",
+    "- la feuille de route : `python3 .socle/socle roadmap --format markdown` ;":
+        "- the roadmap: `python3 .socle/socle roadmap --format markdown`;",
+    "- l'index du backlog, et l'`origine` de chaque entrée : `python3 .socle/socle show --index backlog` ;":
+        "- the backlog index, and each entry's `origin`: `python3 .socle/socle show --index backlog`;",
+    "- l'effort, par dossier : `git log --shortstat --format='%h %ad %s' --date=short {depuis}-- <dossier>` ;":
+        "- the effort, by folder: `git log --shortstat --format='%h %ad %s' --date=short {depuis}-- <folder>`;",
+    '- le journal, par mot : `grep -rn "<mot>" {journal}/` ;': '- the journal, by word: `grep -rn "<word>" {journal}/`;',
+    "- les décisions : `python3 .socle/socle show --index decisions` ; une entrée : `python3 .socle/socle show <ID>`.":
+        "- the decisions: `python3 .socle/socle show --index decisions`; one entry: `python3 .socle/socle show <ID>`.",
+    "## Ce que tu rends": "## What you return",
+    "Au plus trois suggestions, la plus utile d'abord, chacune avec ce qu'elle propose, sa preuve (chiffrée, avec les "
+    "identifiants, commits et commandes qui la redonnent) et ce qu'elle changerait. « Rien à suggérer » est une "
+    "réponse. Puis, en quelques lignes, ce que tu as regardé sans rien trouver. Interdits : écrire dans le dépôt, "
+    "ouvrir une entrée, une suggestion sans preuve.":
+        "At most three suggestions, the most useful first, each with what it proposes, its evidence (in figures, with "
+        "the identifiers, commits and commands that give it again) and what it would change. \"Nothing to suggest\" "
+        "is an answer. Then, in a few lines, what you looked at without finding anything. Forbidden: writing in the "
+        "repository, opening an entry, a suggestion without evidence.",
+    "## Le champ de l'entrée du journal": "## The journal entry's field",
+    "`{chemin}`, sa partie qui précède la section du socle": "`{chemin}`, its part before the socle's section",
+    "le jalon ouvert {id} — {titre}": "the open milestone {id} — {titre}",
+    "Première revue : aucune entrée du journal ne porte le champ `{champ}` ; la fenêtre est tout l'historique.":
+        "First review: no journal entry carries the `{champ}` field; the window is the whole history.",
+    "introuvable : l'entrée n'est pas encore commitée, ou le clone est superficiel (`git fetch --unshallow`)":
+        "not found: the entry is not committed yet, or the clone is shallow (`git fetch --unshallow`)",
+    "Depuis la dernière revue de cap, {id} « {titre} », tenue à {lots} ; le commit qui l'a écrite : {commit}.":
+        "Since the last direction review, {id} \"{titre}\", held at {lots}; the commit that wrote it: {commit}.",
+    "- rien : aucun de ces fichiers n'existe": "- nothing: none of these files exists",
+    "L'entrée du journal de cette revue porte, sur sa ligne de métadonnées, `{champ} : {valeur}`.":
+        "This review's journal entry carries, on its metadata line, `{champ}: {valeur}`.",
+    "Aucun lot au backlog : l'entrée du journal de cette revue n'a pas de champ `{champ}`.":
+        "No batch in the backlog: this review's journal entry has no `{champ}` field.",
+    "revue de cap due : {n} lot(s) clos depuis la dernière, tenue à {lots}":
+        "direction review due: {n} batch(es) closed since the last one, held at {lots}",
+    "revue de cap due : {n} lot(s) clos, et aucune au journal":
+        "direction review due: {n} batch(es) closed, and none in the journal",
+    " (rythme : {rythme}, `[direction_review] every_batches`) ; avant le lot suivant, la tenir par le skill "
+    "`socle-direction-review`":
+        " (rhythm: {rythme}, `[direction_review] every_batches`); before the next batch, hold it with the "
+        "`socle-direction-review` skill",
 }

@@ -1321,6 +1321,42 @@ def champs_de_reserve(mem: "Memoire", prive: bool = False) -> str:
     return trad("`réserve : <raison> · trié : {tri}`", tri=tri) if tri else trad("`réserve : <raison>`")
 
 
+# --------------------------------------------------------------------------
+# La revue de cap (B-0466) : l'entrée du journal qui la consigne porte le
+# champ `revue-de-cap`, le plus haut lot de chaque zone au moment de la
+# revue, comme le `trié` d'un besoin de la réserve. Les lots clos au-delà
+# comptent ; à `[direction_review] every_batches`, la suivante est due.
+# --------------------------------------------------------------------------
+
+
+def lots_de_la_revue_de_cap(mem: "Memoire") -> dict[bool, int]:
+    """Par zone (`True` : la privée), le plus haut numéro de lot que nomme
+    un champ `revue-de-cap` du journal ; 0 sans lui."""
+    res = {False: 0, True: 0}
+    for e in mem.entrees("J"):
+        for t, c in e.refs("revue-de-cap"):
+            for prive in (False, True):
+                n = _numero_de_lot(c, prive) if t == "id" else None
+                if n is not None:
+                    res[prive] = max(res[prive], n)
+    return res
+
+
+def lots_clos_depuis_la_revue_de_cap(mem: "Memoire") -> list[Entree]:
+    """Les lots clos (`fait`), non basculés, dont le numéro dépasse, dans
+    leur zone, le plus haut lot que nomme un champ `revue-de-cap` du
+    journal ; sans lui, tous les lots clos de la zone."""
+    depuis = lots_de_la_revue_de_cap(mem)
+    return [e for prive in (False, True) for n, e in sorted(_lots(mem, prive).items())
+            if n > depuis[prive] and e.statut == "fait" and not e.basculee]
+
+
+def valeur_de_revue_de_cap(mem: "Memoire") -> str | None:
+    """Ce qu'écrit le champ `revue-de-cap` d'une revue tenue maintenant :
+    le plus haut lot de chaque zone ; `None` sans lot."""
+    return ", ".join(i for i in (tri_a_ecrire(mem, p) for p in (False, True)) if i) or None
+
+
 # Où en est ce qu'un lot attend, tel que l'état le dit ; une tâche close ou
 # une demande répondue ne se détaille pas.
 AVANCEMENT = {"en-cours": a_traduire("en cours"), "bloque": a_traduire("bloqué"), "pret": a_traduire("prête"),

@@ -1541,6 +1541,12 @@ def _cas() -> list[Cas]:
         remplacer(c, ".socle/guardrails.toml", "fast_max_seconds = 300", "fast_max_seconds = 900")
         return etage_ci(a, c)
 
+    @defaut("rythme-revue-de-cap-releve", "rythme de la revue de cap relevé", "ci", "cliquet.garde-fous")
+    def _(a, c):
+        # Relevé, il espacerait la revue de cap en silence (B-0466).
+        remplacer(c, ".socle/guardrails.toml", "every_batches = 5", "every_batches = 50")
+        return etage_ci(a, c)
+
     @defaut("seuil-rapide-nan-releve", "seuil de durée des étapes rapides à `nan` en base, puis relevé",
             "ci", "cliquet.garde-fous")
     def _(a, c):
@@ -4152,6 +4158,11 @@ def _temoins() -> list[tuple[str, Callable]]:
                         etat=etat[-1500:], rappel=rappel[-1500:])
         phrase = RAISONS_AGENT["lot trop long"]
         return etat + rappel if phrase in etat or phrase in rappel else ""
+
+    @temoin("baisser le rythme de la revue de cap est libre : la CI passe")
+    def _(a, c):
+        remplacer(c, ".socle/guardrails.toml", "every_batches = 5", "every_batches = 3")
+        return etage_ci(a, c)
 
     @temoin("baisser le seuil de durée des étapes rapides est libre : la CI passe")
     def _(a, c):

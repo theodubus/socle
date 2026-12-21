@@ -51,6 +51,9 @@ CHAMPS = {
     # attend, et le plus haut lot du backlog à son dernier tri.
     "reserve": {"fr": "réserve", "en": "reserve"},
     "trie": {"fr": "trié", "en": "sorted"},
+    # L'entrée du journal d'une revue de cap : le plus haut lot de chaque
+    # zone au moment de la revue (B-0466).
+    "revue-de-cap": {"fr": "revue-de-cap", "en": "direction-review"},
     # L'estampille de la passation (`memory/handoff.md`).
     "ecrite": {"fr": "écrite", "en": "written"},
     "branche": {"fr": "branche", "en": "branch"},

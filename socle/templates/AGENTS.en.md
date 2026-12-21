@@ -90,8 +90,8 @@ missing is read at once. The rest is read as soon as it is needed:
   has already been made: it is not reopened without a new fact;
 - before opening a backlog entry, its index (`socle show --index
   backlog`) says whether it already exists;
-- to know why something is the way it is, search the journal
-  (`grep -rn "<word>" memory/journal/`);
+- why something is the way it is: the journal (`grep -rn "<word>"
+  memory/journal/`);
 - the roadmap, when the human asks for it: paste into the reply the output
   of `python3 .socle/socle roadmap --format markdown`.
 
@@ -102,12 +102,13 @@ must be read again. `socle new` puts in the index fingerprint.
 
 ### Skills
 
-A rare procedure is read in its skill, which the agent loads on its
-description: `socle-request` (requests), `socle-private-memory` (the
-private memory), `socle-batch` (running a batch), `socle-handoff`
-(handing over to a new session), `socle-review` (the review of a
-batch), `socle-update` (updating the socle) and `socle-resume` (in a
-cloud session, at every turn that acts: resuming after a usage limit),
+A rare procedure has its skill, loaded on its description:
+`socle-request` (requests), `socle-private-memory` (the private memory),
+`socle-batch` (running a batch), `socle-handoff` (handing over to a new
+session), `socle-review` (the review of a batch),
+`socle-direction-review` (the direction review), `socle-update`
+(updating the socle) and `socle-resume` (in a cloud session, at every
+turn that acts: resuming after a usage limit),
 laid by the installer in `.claude/skills/` and protected; another agent
 reads their `SKILL.md` there.
 

@@ -567,6 +567,16 @@ def cmd_url(args) -> int:
     return code
 
 
+def cmd_direction(args) -> int:
+    """Le dossier de la revue de cap (B-0466) : ce que reçoit le relecteur,
+    qui n'a pas la conversation. Le moteur ne le lance pas : le skill
+    `socle-direction-review` dit comment."""
+    from socle import direction
+
+    print(direction.dossier(_projet(args)), end="")
+    return 0
+
+
 def cmd_review(args) -> int:
     """Le dossier de la revue adversariale d'un lot (ADR-0042) : ce que
     reçoit le relecteur, qui n'a pas la conversation. Avec `--request`, celui
@@ -1188,7 +1198,7 @@ def cmd_checks(args) -> int:
 GROUPES = {
     a_traduire("pour l'humain"): ["help", "install", "init", "state", "roadmap", "consumption", "answer", "decision",
                                   "approve", "reviewed", "private install"],
-    a_traduire("pour l'agent"): ["new", "show", "url", "review", "verify", "check", "next-id", "private",
+    a_traduire("pour l'agent"): ["new", "show", "url", "review", "direction", "verify", "check", "next-id", "private",
                                  "mutation-verdict", "mutation-run", "renumber", "archive", "start", "close",
                                  "handoff", "session-title", "prune-branches", "checks"],
     a_traduire("internes (hooks, CI, moteur)"): ["hook", "ci", "selftest", "fingerprint"],
@@ -1399,6 +1409,10 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
                                                              "au-delà des fichiers touchés ; refusé pour un lot "
                                                              "qui touche un garde-fou"))
     s.set_defaults(f=cmd_review)
+
+    s = sp.add_parser("direction", help=trad("le dossier de la revue de cap, pour un relecteur sans contexte qui "
+                                             "juge si le projet va vers son but"))
+    s.set_defaults(f=cmd_direction)
 
     s = sp.add_parser("answer", help=trad("répondre à une demande ; l'agent y relaie (--relayed) ta réponse "
                                           "donnée dans la conversation"))

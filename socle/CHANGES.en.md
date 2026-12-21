@@ -14,6 +14,30 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-20-h — The direction review: every five closed batches, a reviewer without context judges whether the project is heading for its goal
+
+Tracking the backlog says whether tasks move forward, not whether they
+serve the project's goal. A new skill, `socle-direction-review`, laid by
+the installer, holds the direction review: a reviewer without context
+receives its file (`socle direction`: the window since the last review,
+what changed in the backlog since then, the files where the project
+writes its goal, the commands for the rest),
+judges whether the effort goes towards that goal, and the substance, then
+returns at most three suggestions, with their evidence, that the human
+keeps or sets aside. The review's journal entry carries the
+`direction-review` field (`revue-de-cap`), the highest batch of the
+backlog; the state counts the batches closed beyond it, and says the
+review is due at the rhythm of `[direction_review] every_batches` in the
+guardrails, 5 by default. With no review in the journal, all closed
+batches count: a project that already has five sees it due as soon as it
+updates. Raising it requires a validated request.
+
+To do: when the state says the direction review is due, hold it, when the
+batch closes, with the `socle-direction-review` skill, before announcing
+the next one. A project that already held a direction review of its own
+first records the last one in the journal, with the `direction-review`
+field of the highest batch at the time: the count starts from there.
+
 ## 2026-12-20-g — The roadmap pasted into the conversation comes in a block marked `diff`, unwrapped, which a phone scrolls
 
 On a phone, the app rewrapped at about 34 characters the code block

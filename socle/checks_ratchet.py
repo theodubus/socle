@@ -40,6 +40,9 @@ REGLES = [
     # Relevé, le seuil tairait un lot qui ne se mène pas en une session
     # (B-0233) ; baissé, il avertit plus tôt.
     (("batches", "max_tasks"), "bas"),
+    # Relevé, le rythme espacerait la revue de cap (B-0466) ; baissé, il la
+    # dit due plus tôt.
+    (("direction_review", "every_batches"), "bas"),
     (("mutation", "caps", "*", "max"), "bas"),
     (("mutation", "caps", "*", "reason"), "libre"),
     (("mutation", "caps", "*", "pending"), "faux"),
@@ -69,7 +72,8 @@ REGLES = [
 DEFAUTS = {("branches", "disposable"): list(config.BRANCHES_JETABLES),
            ("startup", "max_bytes"): config.BORNE_DEMARRAGE,
            ("verify", "fast_max_seconds"): config.SEUIL_RAPIDE,
-           ("batches", "max_tasks"): config.TACHES_PAR_SESSION}
+           ("batches", "max_tasks"): config.TACHES_PAR_SESSION,
+           ("direction_review", "every_batches"): config.RYTHME_REVUE_DE_CAP}
 
 
 def _pas_un_nombre(valeur) -> bool:

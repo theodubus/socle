@@ -486,7 +486,7 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         if illisible is not None:
             raise illisible
         ajouter(INFO, _blocs(_memoire(mem, projet)))
-        backlog = _backlog(mem, borne=contenus)
+        backlog = _backlog(mem, borne=contenus, projet=projet)
     except Exception as e:
         ajouter(INFO, [[trad("mémoire : illisible ({erreur}) — lancer `python3 .socle/socle check`",
                              erreur=erreur_(e))]])
@@ -904,11 +904,13 @@ def ligne_sans_lot(mem: memoire.Memoire, backlog: list[memoire.Entree] | None = 
                 "`python3 .socle/socle start L-NNNN --usage <cinq heures>,<semaine>`")
 
 
-def _backlog(mem: memoire.Memoire, borne: bool = False) -> list[tuple[int, list[str]]]:
+def _backlog(mem: memoire.Memoire, borne: bool = False,
+             projet: config.Projet | None = None) -> list[tuple[int, list[str]]]:
     """Le backlog, en blocs de l'état avec leur rang de coupe : ses comptes
     et la commande de la suite, puis ce qui est en cours ou bloqué, et ce qui vient ensuite, qui se
     relisent (`socle show --index backlog`) et partent les premiers ; avec
-    `borne`, chaque liste plafonnée et les titres raccourcis."""
+    `borne`, chaque liste plafonnée et les titres raccourcis. Avec
+    `projet`, la revue de cap, quand elle est due."""
     backlog = [e for e in mem.entrees(memoire.BACKLOG) if not e.archivee]
     par = Counter(e.statut for e in backlog)
     res = [(INFO, [trad("backlog  : {ouverts} ouvert(s), {en_cours} en cours, {bloques} bloqué(s), {clos} clos",
@@ -956,7 +958,35 @@ def _backlog(mem: memoire.Memoire, borne: bool = False) -> list[tuple[int, list[
     ligne = jalons_a_clore(mem)
     if ligne:
         res.append((INFO, ["  " + ligne]))
+    ligne = revue_de_cap_due(projet, mem) if projet is not None else None
+    if ligne:
+        res.append((INFO, ["  " + ligne]))
     return res
+
+
+def revue_de_cap_due(projet: config.Projet, mem: memoire.Memoire) -> str | None:
+    """La revue de cap, quand elle est due (B-0466) : au moins un lot clos
+    depuis la dernière, et autant que le rythme des garde-fous
+    (`[direction_review] every_batches`). Sans revue au journal, tous les
+    lots clos comptent. Ni git ni réseau : la mémoire de l'arbre seule."""
+    clos = memoire.lots_clos_depuis_la_revue_de_cap(mem)
+    rythme = projet.rythme_revue_de_cap()
+    if not clos or len(clos) < rythme:
+        return None
+    depuis = memoire.lots_de_la_revue_de_cap(mem)
+    derniere = ", ".join(f"{'P' if p else ''}L-{n:04d}" for p, n in sorted(depuis.items()) if n)
+    if derniere:
+        debut = trad("revue de cap due : {n} lot(s) clos depuis la dernière, tenue à {lots}", n=len(clos),
+                     lots=derniere)
+    else:
+        debut = trad("revue de cap due : {n} lot(s) clos, et aucune au journal", n=len(clos))
+    return debut + trad(" (rythme : {rythme}, `[direction_review] every_batches`) ; avant le lot suivant, la tenir "
+                        "par le skill `socle-direction-review`", rythme=_nombre(rythme))
+
+
+def _nombre(valeur: int | float) -> str:
+    """Un réglage tel qu'il se lit : un flottant entier sans sa virgule."""
+    return str(int(valeur)) if isinstance(valeur, float) and valeur.is_integer() else str(valeur)
 
 
 def jalons_a_clore(mem: memoire.Memoire) -> str | None:

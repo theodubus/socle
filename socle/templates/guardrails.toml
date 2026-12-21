@@ -61,6 +61,13 @@ fast_max_seconds = 300
 # former ses lots dessous. Baisser le seuil est libre.
 max_tasks = 9
 
+[direction_review]
+# Le nombre de lots clos depuis la dernière revue de cap à partir duquel
+# l'état la dit due : un relecteur sans contexte juge alors si le projet va
+# vers son but (le skill `socle-direction-review`). Baisser le rythme est
+# libre ; le relever demande l'accord de l'humain.
+every_batches = 5
+
 [sessions]
 # Le fuseau de l'humain, un nom IANA : l'heure du nom des sessions cloud s'y
 # lit (`socle session-title`). Absent, celui de la machine, UTC dans une

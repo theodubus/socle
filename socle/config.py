@@ -45,6 +45,10 @@ SEUIL_RAPIDE = 300
 # quand les garde-fous n'en disent rien (`[batches] max_tasks`) : la valeur
 # du gabarit, mesurée sur les lots faits (B-0233).
 TACHES_PAR_SESSION = 9
+# Le nombre de lots clos depuis la dernière revue de cap à partir duquel
+# l'état la dit due, quand les garde-fous n'en disent rien
+# (`[direction_review] every_batches`) : le rythme de l'atelier (B-0466).
+RYTHME_REVUE_DE_CAP = 5
 PREFIXE_DE_BRANCHE = re.compile(r"[A-Za-z0-9._/-]+")
 COMPTEUR_STOP = ".socle/trace/stop-echecs"
 INSTRUCTIONS = "AGENTS.md"
@@ -342,6 +346,19 @@ class Projet:
         valeur = self.gf("batches", "max_tasks", defaut=None)
         if not isinstance(valeur, (int, float)):
             return TACHES_PAR_SESSION
+        if isinstance(valeur, bool):
+            return int(valeur)
+        return valeur if valeur == valeur else 0
+
+    def rythme_revue_de_cap(self) -> int | float:
+        """Le nombre de lots clos depuis la dernière revue de cap à partir
+        duquel l'état la dit due, `[direction_review] every_batches` des
+        garde-fous (B-0466). Celui du gabarit à défaut, ou si la valeur n'est
+        pas un nombre ; un nombre se prend tel quel : plus bas la dit due plus
+        tôt, comme le cliquet le juge, et `nan` vaut zéro, le plus strict."""
+        valeur = self.gf("direction_review", "every_batches", defaut=None)
+        if not isinstance(valeur, (int, float)):
+            return RYTHME_REVUE_DE_CAP
         if isinstance(valeur, bool):
             return int(valeur)
         return valeur if valeur == valeur else 0

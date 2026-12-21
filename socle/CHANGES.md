@@ -15,6 +15,29 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-20-h — La revue de cap : tous les cinq lots clos, un relecteur sans contexte juge si le projet va vers son but
+
+Le suivi du backlog dit si les tâches avancent, pas si elles servent le
+but du projet. Un skill nouveau, `socle-direction-review`, que pose
+l'installeur, tient la revue de cap : un relecteur sans contexte reçoit
+son dossier (`socle direction` : la fenêtre depuis la dernière revue,
+ce qui a changé depuis dans le backlog, les fichiers où le projet écrit
+son but, les commandes du reste), juge si
+l'effort va vers ce but, et le fond, puis rend au plus trois suggestions,
+preuves à l'appui, que l'humain retient ou écarte. L'entrée du journal de
+la revue porte le champ `revue-de-cap` (`direction-review`), le plus haut
+lot du backlog ; l'état compte les lots clos au-delà, et dit la revue due
+au rythme de `[direction_review] every_batches` des garde-fous, 5 par
+défaut. Sans aucune revue au journal, tous les lots clos comptent : un
+projet qui en a déjà cinq la voit due dès la mise à jour. Le relever
+exige une demande validée.
+
+À faire : quand l'état dit la revue de cap due, la tenir, à la clôture du
+lot, par le skill `socle-direction-review`, avant d'annoncer le suivant.
+Un projet qui tenait déjà une revue de cap à lui consigne d'abord au
+journal la dernière, avec le champ `revue-de-cap` du plus haut lot de
+l'époque : le compte part de là.
+
 ## 2026-12-20-g — La feuille de route collée dans la conversation vient dans un bloc marqué `diff`, sans coupure, qu'un téléphone fait défiler
 
 Sur un téléphone, l'application recoupait vers 34 caractères le bloc de

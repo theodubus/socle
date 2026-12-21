@@ -60,6 +60,13 @@ fast_max_seconds = 300
 # its batches under it. Lowering the threshold is free.
 max_tasks = 9
 
+[direction_review]
+# The number of batches closed since the last direction review from which the
+# state says it is due: a reviewer without context then judges whether the
+# project is heading for its goal (the `socle-direction-review` skill).
+# Lowering the rhythm is free; raising it needs the human's approval.
+every_batches = 5
+
 [sessions]
 # The human's time zone, an IANA name: the time in the name of cloud sessions
 # is read in it (`socle session-title`). Absent, the machine's, UTC in a

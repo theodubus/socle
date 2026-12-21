@@ -266,6 +266,24 @@ dismissed.
 review passes and their blockers: a new session that resumes the batch
 reads there where its review stands.
 
+**The direction review.** Tracking the backlog says whether tasks move
+forward, not whether they serve the project's goal. Every five closed
+batches, the `[direction_review] every_batches` setting of the
+guardrails, the state says the direction review is due; it is also held
+when a milestone closes, or when you ask for it. A reviewer without
+context receives its file (`python3 .socle/socle direction`): the window
+since the last review, what changed in the backlog since then (entries
+opened and closed, needs reopened, batches pushed back, the reserve), the
+files where the project writes its goal, and the commands for the rest.
+It judges whether the effort goes towards that goal, and the substance:
+loops from one batch to the next, blind spots, improvements nobody
+proposes. It returns at most three suggestions, with
+their evidence, that the agent checks and then gives you: you keep or set
+aside each one, and nothing enters the backlog without your agreement.
+The review's journal entry carries the `direction-review` field, from
+which the state counts the batches of the next one. Lowering the rhythm
+is free; raising it requires a validated request.
+
 **Delivering.** By default, the agent does everything on one development
 branch and keeps only one pull request open, to which each finished batch
 is added: merge it whenever you want, once its CI is green. One pull
