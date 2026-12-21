@@ -96,6 +96,17 @@ demande : la réécrire en une demande nouvelle, qui la remplace et la cite.
 Un test changé en attendant la demande qui le nomme peut rester dans
 l'arbre à la fin du tour ; il ne se commite qu'après la réponse.
 
+## Un fichier protégé que l'humain a commité lui-même
+
+Il est sur une branche à lui (l'éditeur web de GitHub en ouvre une).
+Après `git fetch origin`, sur la branche de l'agent, jamais dans une
+copie détachée, dans cet ordre :
+
+1. la demande, posée par `python3 .socle/socle new request "<décision>"
+   --protected --from origin/<sa branche>`, commitée et poussée ;
+2. la réponse, consignée, commitée et poussée ;
+3. `git merge --no-edit origin/<sa branche>`.
+
 ## Une conception à trancher
 
 Un besoin dont la conception n'est pas tranchée pose d'abord sa question

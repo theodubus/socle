@@ -15,6 +15,65 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-k — Le skill `socle-request` dit comment faire entrer un fichier protégé que l'humain a commité lui-même
+
+Rien ne disait à l'agent dans quel ordre s'y prendre : fusionner d'abord la
+branche de l'humain bute sur le hook avant commit, et le fichier indexé ne
+se restaure plus une fois cité par la demande. Le skill dit maintenant le
+chemin, sur la branche de l'agent, jamais dans une copie détachée : la
+demande posée par `--protected --from origin/<sa branche>`, commitée et
+poussée ; la réponse consignée, commitée et poussée ; puis `git merge
+--no-edit origin/<sa branche>`.
+
+À faire : rien ; le skill sert la prochaine fois que l'humain commite
+lui-même un fichier protégé.
+
+## 2026-12-21-j — La demande d'approbation lit les fichiers protégés que l'humain a commités lui-même sur une branche
+
+`socle new request "<décision>" --protected` ne voyait que les changements
+non commités : un fichier protégé que l'humain avait commité depuis
+l'éditeur web de GitHub, sur une branche à lui, obligeait à écrire sa ligne
+d'empreinte à la main. `--from <ref>`, une branche ou un commit, liste
+maintenant les fichiers protégés que fusionner cette référence apporterait,
+chacun avec son empreinte là-bas, celle que la CI attendra après la fusion ;
+un fichier qu'elle supprime y a son mot. Ce que la branche par défaut a déjà
+ne se liste pas. Une référence inconnue, ou qui ne change aucun fichier
+protégé, est refusée, comme un fichier changé aussi sur la branche de
+l'agent, qui n'aurait pas cette empreinte une fois fusionné.
+
+À faire : rien ; l'option sert la prochaine fois que l'humain commite
+lui-même un fichier protégé.
+
+## 2026-12-21-i — Une passation programmée se récrit sans relire les fenêtres tant que son départ est à venir
+
+Un commit nécessaire après une passation programmée la fait récrire dans
+ce même commit, et `socle handoff write --scheduled` exigeait chaque fois
+`--usage`, l'utilisation des deux fenêtres à relire, même quand seul
+« ce qui attend » changeait. Sans `--usage`, `--cost` ni `--start`, la
+commande garde maintenant le départ de la passation programmée de la
+même branche tant qu'il est à venir, avec son utilisation, son coût et
+son plafond : seuls « ce qui attend », la chaîne et l'heure d'écriture
+changent, et la tâche programmée, déjà à cette heure, n'a pas à bouger.
+Départ passé, autre branche ou passation non programmée : `--usage` reste
+exigé. Le skill `socle-handoff` le dit.
+
+À faire : rien ; la prochaine récriture d'une passation programmée peut
+omettre `--usage`.
+
+## 2026-12-21-h — La session programmée se crée toujours sur la branche par défaut
+
+Le skill `socle-handoff` créait la session programmée sur la branche de
+travail, ou sur la branche par défaut quand la fusion l'avait supprimée.
+Une fusion par l'agent faite après la création supprimait aussi cette
+branche : la session serait partie sur une branche disparue, et la chaîne
+se serait rompue sans que rien le dise. Le skill dit maintenant
+`source_revision` la branche par défaut, toujours, qui ne disparaît pas ;
+la garde place de toute façon la session neuve sur la référence de la
+passation, la branche de travail tant qu'elle la porte, la branche par
+défaut une fois la pull request fusionnée.
+
+À faire : rien ; la prochaine passation programmée suit le skill.
+
 ## 2026-12-21-g — L'état prévient d'une mémoire canonique ou de consignes que leur entrée suivante ferait déborder
 
 Le refus de `memoire.budgets` tombait sans prévenir, au commit du fait ou

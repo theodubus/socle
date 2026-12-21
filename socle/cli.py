@@ -194,6 +194,11 @@ def cmd_new(args) -> int:
         print(trad("`--questions` ne vaut que pour une demande (`request`)"), file=sys.stderr)
         return 2
     empreintes = None
+    depuis = getattr(args, "from_ref", None)
+    if depuis is not None and not getattr(args, "protected", False):
+        print(trad("`--from` ne vaut qu'avec `--protected` : il dit d'où viennent les fichiers protégés à approuver"),
+              file=sys.stderr)
+        return 2
     if getattr(args, "protected", False):
         if type_ != "D":
             print(trad("`--protected` ne vaut que pour une demande (`request`)"), file=sys.stderr)
@@ -201,7 +206,13 @@ def cmd_new(args) -> int:
         # B-0434 : la demande qui approuve une mise à jour reçoit ses lignes
         # d'empreinte, sans recopie à la main ; sans fichier à approuver,
         # rien ne s'écrit.
-        empreintes = lignes_d_empreinte(projet)
+        if depuis is not None:
+            empreintes, refus = lignes_d_empreinte_a(projet, depuis)
+            if refus:
+                print(refus, file=sys.stderr)
+                return 2
+        else:
+            empreintes = lignes_d_empreinte(projet)
         if not empreintes:
             print(trad("refus : `--protected` sans fichier protégé à approuver : aucun n'a changé depuis le dernier "
                        "commit sans validation ni demande en attente"), file=sys.stderr)
@@ -780,6 +791,57 @@ def lignes_d_empreinte(projet) -> list[str]:
     return lignes
 
 
+def lignes_d_empreinte_a(projet, ref: str) -> tuple[list[str], str]:
+    """Les lignes d'empreinte des fichiers protégés que fusionner `ref`, une
+    branche ou un commit de l'humain, apporterait à la tête : chacun avec son
+    empreinte à cette référence, celle que `protege.fichiers` attendra une
+    fois la fusion faite, ou le mot du projet pour un fichier qu'elle
+    supprime ; et le refus, vide sinon (B-0483).
+
+    Un fichier compte si la référence l'a changé depuis son ancêtre commun
+    avec la tête, et s'il diffère encore de la base contre laquelle la fusion
+    se jugera (ADR-0121, point 4) : ce qu'une branche partie d'une branche
+    par défaut plus récente en apporte y est déjà approuvé. Changé aussi de
+    ce côté, il n'aurait, fusionné, l'empreinte d'aucun des deux : refusé."""
+    from socle import context as contexte, fingerprint as empreinte, memory as memoire
+    from socle.checks_ratchet import suit_son_gabarit
+
+    racine = projet.racine
+    if not outils.a_des_commits(racine) or not outils.rev_existe(racine, ref):
+        return [], trad("refus : `--from {ref}` : ni une branche ni un commit que ce clone connaît ; `git fetch "
+                        "origin`, puis la nommer `origin/<branche>`", ref=ref)
+    sha = outils.resoudre(racine, ref)
+    ancetre = outils.git(racine, "merge-base", "HEAD", sha, check=False).strip()
+    if not ancetre:
+        return [], trad("refus : `--from {ref}` : aucun ancêtre commun avec la tête dans ce clone (`git fetch "
+                        "--unshallow` s'il est partiel)", ref=ref)
+    defaut = outils.branche_par_defaut(racine)
+    base = (outils.git(racine, "merge-base", defaut, "HEAD", sha, check=False).strip() if defaut else "") or ancetre
+    ctx = contexte.Contexte(projet, base=ancetre, tete=sha)
+    motifs = sorted({m for p in (projet, ctx.projet_base, config.Projet.charger(racine, sha))
+                     for m in p.chemins_proteges()})
+    lg = langue.du_projet(projet)
+    lignes, des_deux_cotes = [], []
+    for f in outils.filtrer(ctx.changes, motifs):
+        if (memoire.est_reponse(f) or suit_son_gabarit(ctx, f) is not None
+                or (projet.mode == config.MODE_AMONT and f.startswith(projet.dossier_moteur + "/socle/"))):
+            continue  # ce que `protege.fichiers` laisse passer sans demande
+        texte, ici = outils.lire_a(racine, sha, f), outils.lire_a(racine, "HEAD", f)
+        if texte in (ici, outils.lire_a(racine, base, f)):
+            continue
+        if ici != outils.lire_a(racine, ancetre, f):
+            des_deux_cotes.append(f)
+        nouvelle = empreinte.supprime(lg) if texte is None else empreinte.courte("sha256:" + outils.sha256(texte))
+        lignes.append(f"- `{f}` {nouvelle}")
+    if des_deux_cotes:
+        return [], trad("refus : `--from {ref}` : {liste} a changé aussi sur cette branche, et n'aurait pas, une fois "
+                        "fusionné, l'empreinte qu'il a à cette référence ; l'humain refait son changement sur la "
+                        "version de cette branche, poussée", ref=ref, liste=", ".join(f"`{f}`" for f in des_deux_cotes))
+    if not lignes:
+        return [], trad("refus : `--from {ref}` : cette référence ne change aucun fichier protégé à approuver", ref=ref)
+    return lignes, ""
+
+
 def _auteur(projet) -> str:
     """L'humain : son nom dans la politique, sinon celui de git."""
     return (str(projet.pol("human", "name", defaut="") or "").strip()
@@ -1344,6 +1406,9 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--protected", action="store_true",
                    help=trad("avec `request` : écrit dans « Éléments cités » chaque fichier protégé à approuver, "
                              "son chemin et son empreinte nouvelle, sur sa ligne"))
+    s.add_argument("--from", dest="from_ref", metavar="REF",
+                   help=trad("avec `--protected` : les fichiers protégés que l'humain a commités lui-même sur cette "
+                             "branche ou ce commit, à leur empreinte là-bas, avant de la fusionner"))
     s.add_argument("--need", metavar="B-NNNN", help=trad("avec `task` : le besoin ouvert que la tâche sert"))
     s.add_argument("--task", metavar=trad("TITRE"), help=trad("avec `need` : crée aussi sa tâche, quand la "
                                                              "correction est évidente"))

@@ -101,6 +101,18 @@ A test whose expected value changes while waiting for a request that names
 it may stay changed in the tree at the end of the turn; it is only
 committed after the answer.
 
+## A protected file the human committed themselves
+
+It is on a branch of their own (GitHub's web editor opens one). After
+`git fetch origin`, on the agent's branch, never in a detached copy, in
+this order:
+
+1. the request, written by `python3 .socle/socle new request
+   "<decision>" --protected --from origin/<their branch>`, committed and
+   pushed;
+2. the answer, recorded, committed and pushed;
+3. `git merge --no-edit origin/<their branch>`.
+
 ## A design to settle
 
 A need whose design is not settled first asks its question of intent, in

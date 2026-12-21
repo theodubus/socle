@@ -462,7 +462,9 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     porte son heure de départ et ses chiffres (ADR-0120). `demande` :
     l'heure de départ que l'humain a demandée, écrite telle quelle à la
     place de celle qui se calcule, refusée passée (B-0460). Réécrite, elle
-    reçoit une heure nouvelle."""
+    reçoit une heure nouvelle ; programmée sans `utilisation`, `cout` ni
+    `demande`, sur une passation programmée de la même branche dont le
+    départ est à venir, elle garde ce départ et ses chiffres (ADR-0155)."""
     racine = projet.racine
     if chaine < 0:
         raise PassationRefusee(trad("`--chain` compte des lots : 0 ou plus"))
@@ -488,12 +490,32 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
                                     "l'humain, ou rien n'est prêt) : ne rien programmer ; écrire la passation sans "
                                     "`--scheduled`, et le récap dit à l'humain de demander la reprise dans une "
                                     "session neuve"))
-    if programmee and utilisation is None:
+    quand = (maintenant or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
+    chemin = racine / projet.chemins.passation
+    avant = memoire.lire_passation(chemin.read_text(encoding="utf-8"))[0] if chemin.is_file() else None
+    if avant and avant.ecrite >= quand:
+        quand = avant.ecrite + timedelta(seconds=1)
+    # Récrite sans aucun chiffre, la passation programmée de la même branche
+    # dont le départ est à venir garde son départ et ses chiffres : la
+    # tâche programmée est déjà à cette heure (B-0485).
+    gardee = avant if (programmee and utilisation is None and cout is None and demande is None
+                       and avant is not None and avant.depart is not None and avant.branche == branche
+                       and avant.depart > quand) else None
+    if programmee and utilisation is None and gardee is None:
         raise PassationRefusee(trad("une session programmée part sur l'utilisation de chaque fenêtre : `--usage "
                                     "<cinq heures>@<remise à zéro>,<semaine>@<remise à zéro>`, en % (la fraction "
                                     "`utilization` que donne la plateforme, fois 100), la remise à zéro en secondes "
                                     "depuis 1970 ou en heure ISO, en UTC"))
     lg = langue.du_projet(projet)
+    attente = (attente or "").strip().rstrip(".") or langue.mot(langue.TEXTES, "rien", lg)
+    attente = langue.mot(langue.TEXTES, "attente-passation", lg).format(attente=attente)
+    if gardee is not None:
+        p = memoire.Passation(quand, branche, chaine, attente, depart=gardee.depart,
+                              motifs=(trad("le départ de la passation écrite à {heure}, gardé avec ses chiffres : il "
+                                           "est à venir, sur la même branche", heure=gardee.heure),),
+                              utilisation=gardee.utilisation, cout=gardee.cout, plafond=gardee.plafond)
+        outils.ecrire(chemin, memoire.texte_passation(p, lg))
+        return p
     sources = ["--cost"] * len(FENETRES)
     if programmee and cout is None:
         estime = estimer(memoire.Memoire.charger(racine))
@@ -509,11 +531,6 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     # Le plafond de la semaine que règle la politique : la passation le
     # note, et seulement lui ; sans réglage, elle reste telle qu'avant.
     semaine = plafond_de_la_semaine(projet) if programmee else None
-    quand = (maintenant or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
-    chemin = racine / projet.chemins.passation
-    avant = memoire.lire_passation(chemin.read_text(encoding="utf-8"))[0] if chemin.is_file() else None
-    if avant and avant.ecrite >= quand:
-        quand = avant.ecrite + timedelta(seconds=1)
     if demande is not None:
         # L'heure seule se prend telle quelle : un lot qui ne tient dans
         # aucune fenêtre entière reste refusé (la revue de L-0086).
@@ -528,15 +545,13 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     else:
         depart = juger_depart(quand, utilisation, cout,
                               PLAFONDS if semaine is None else (PLAFONDS[0], semaine)) if programmee else None
-    attente = (attente or "").strip().rstrip(".") or langue.mot(langue.TEXTES, "rien", lg)
     chiffres = {}
     if depart:
         chiffres = {"depart": depart.heure, "motifs": tuple(depart.motifs),
                     "utilisation": ", ".join(f"{_pc(u, lg)} @ {r.strftime(FORMAT_HEURE)}" for u, r in utilisation),
                     "cout": ", ".join(f"{_pc(c, lg)} ({s})" for c, s in zip(cout, sources)),
                     "plafond": "" if semaine is None else _pc(semaine, lg)}
-    p = memoire.Passation(quand, branche, chaine,
-                          langue.mot(langue.TEXTES, "attente-passation", lg).format(attente=attente), **chiffres)
+    p = memoire.Passation(quand, branche, chaine, attente, **chiffres)
     outils.ecrire(chemin, memoire.texte_passation(p, lg))
     return p
 

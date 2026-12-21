@@ -14,6 +14,64 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-k — The `socle-request` skill says how to bring in a protected file the human committed themselves
+
+Nothing told the agent in which order to go about it: merging the human's
+branch first runs into the pre-commit hook, and the staged file can no
+longer be restored once the request cites it. The skill now gives the
+path, on the agent's branch, never in a detached copy: the request written
+by `--protected --from origin/<their branch>`, committed and pushed; the
+answer recorded, committed and pushed; then `git merge --no-edit
+origin/<their branch>`.
+
+To do: nothing; the skill serves the next time the human commits a
+protected file themselves.
+
+## 2026-12-21-j — The approval request reads the protected files the human committed themselves on a branch
+
+`socle new request "<decision>" --protected` saw only uncommitted changes:
+a protected file the human had committed from GitHub's web editor, on a
+branch of their own, had its fingerprint line written by hand. `--from
+<ref>`, a branch or a commit, now lists the protected files that merging
+that reference would bring, each with its fingerprint there, the one the CI
+will expect after the merge; a file it deletes has its word. What the
+default branch already has is not listed. An unknown reference, or one that
+changes no protected file, is refused, as is a file also changed on the
+agent's branch, which would not have that fingerprint once merged.
+
+To do: nothing; the option serves the next time the human commits a
+protected file themselves.
+
+## 2026-12-21-i — A scheduled handoff is rewritten without reading the windows again while its departure is still to come
+
+A commit needed after a scheduled handoff has it rewritten in that same
+commit, and `socle handoff write --scheduled` required `--usage` each
+time, the usage of both windows to read again, even when only “what is
+waiting” changed. Without `--usage`, `--cost` or `--start`, the command
+now keeps the departure of the same branch's scheduled handoff while it
+is still to come, with its usage, its cost and its ceiling: only “what
+is waiting”, the chain and the time written change, and the scheduled
+task, already at that time, need not move. Departure past, another
+branch or a handoff that is not scheduled: `--usage` is still required.
+The `socle-handoff` skill says so.
+
+To do: nothing; the next rewrite of a scheduled handoff can leave out
+`--usage`.
+
+## 2026-12-21-h — The scheduled session is always created on the default branch
+
+The `socle-handoff` skill created the scheduled session on the work
+branch, or on the default branch when the merge had deleted it. A merge
+by the agent made after the creation deleted that branch too: the
+session would have started on a branch that no longer existed, and the
+chain would have broken without anything saying so. The skill now says
+`source_revision` the default branch, always, which does not disappear;
+the guard places the new session on the handoff's reference in any case,
+the work branch while it carries the handoff, the default branch once
+the pull request is merged.
+
+To do: nothing; the next scheduled handoff follows the skill.
+
 ## 2026-12-21-g — The state warns of a canonical memory or directives file that its next entry would overflow
 
 The `memoire.budgets` refusal fell without warning, at the commit of the

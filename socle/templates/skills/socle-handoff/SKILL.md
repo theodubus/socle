@@ -6,8 +6,8 @@ description: Passer la main à une session neuve, à la fin d'un lot, près d'un
 # Passer la main à une session neuve
 
 Une session enchaîne les lots que son budget permet (skill
-`socle-batch`). Quand elle s'arrête, elle écrit sa passation dans la
-mémoire, la commite et la pousse ; la session suivante la trouve et
+`socle-batch`). Quand elle s'arrête, elle écrit sa passation, la
+commite et la pousse ; la session suivante la trouve et
 juge sa garde. Les heures de la passation
 sont en UTC ; celles que lit l'humain, à son heure.
 
@@ -69,8 +69,8 @@ Rien ne se programme, et le récap dit de demander la reprise :
 La chaîne (`--chain`) compte ces lots : 0 si l'humain a écrit dans la
 session ; sinon, celle de sa passation, plus un. Son message relayé, ou
 écrit dans la précédente depuis la passation, compte. Le prompt à copier
-porte 0. Avec `--scheduled`, la commande refuse la passation aux deux
-premières bornes, en le disant.
+porte 0. Avec `--scheduled`, la commande la refuse aux deux premières
+bornes.
 
 ## Écrire la passation
 
@@ -96,20 +96,20 @@ python3 .socle/socle handoff check
 ```
 
 Plus rien ne se pousse ensuite ; un commit nécessaire après, avant la
-fusion, réécrit la passation (`write`) dans ce même commit, et la garde se
-relance.
+fusion, réécrit la passation (`write`, sans `--usage` avant son départ)
+dans ce même commit, et la garde se relance.
 
 ## Programmer
 
 La passation écrite avec `--scheduled` (plus haut, `socle-batch` rangé) :
 
 1. `create_session`, sans `prompt` : `source_url` l'adresse du dépôt ;
-   `source_revision` la branche de travail, ou la branche par défaut
-   quand la fusion l'a supprimée ; `outcome_branch` la branche de travail ;
-   `model` celui de
-   cette session ; `effort` le sien, qui ne s'hérite pas (refusé, l'appel
-   se refait sans lui) ; `title` et `append_system_prompt`, le `titre` et
-   la `consigne` que la garde imprime ; `tags` `["passation"]`.
+   `source_revision` la branche par défaut, toujours : la garde place la
+   session sur la passation ; `outcome_branch` la branche de travail ;
+   `model` celui de cette session ; `effort` le sien, qui ne s'hérite
+   pas (refusé, l'appel se refait sans lui) ; `title` et
+   `append_system_prompt`, le `titre` et la `consigne` que la garde
+   imprime ; `tags` `["passation"]`.
 2. `create_trigger` : `name` « Passation — <dépôt> » ;
    `persistent_session_id` la session créée ; `run_once_at` le `départ`
    que la garde imprime ;

@@ -3653,6 +3653,27 @@ MESSAGES: dict[str, str] = {
     "empreinte nouvelle, sur sa ligne":
         "with `request`: writes into “Cited elements” each protected file to approve, its path and its new "
         "fingerprint, on its own line",
+    "`--from` ne vaut qu'avec `--protected` : il dit d'où viennent les fichiers protégés à approuver":
+        "`--from` applies only with `--protected`: it says where the protected files to approve come from",
+    "refus : `--from {ref}` : ni une branche ni un commit que ce clone connaît ; `git fetch origin`, puis la nommer "
+    "`origin/<branche>`":
+        "refused: `--from {ref}`: neither a branch nor a commit this clone knows; `git fetch origin`, then name it "
+        "`origin/<branch>`",
+    "refus : `--from {ref}` : aucun ancêtre commun avec la tête dans ce clone (`git fetch --unshallow` s'il est "
+    "partiel)":
+        "refused: `--from {ref}`: no common ancestor with the head in this clone (`git fetch --unshallow` if it is "
+        "partial)",
+    "refus : `--from {ref}` : {liste} a changé aussi sur cette branche, et n'aurait pas, une fois fusionné, "
+    "l'empreinte qu'il a à cette référence ; l'humain refait son changement sur la version de cette branche, "
+    "poussée":
+        "refused: `--from {ref}`: {liste} has changed on this branch too, and would not have, once merged, the "
+        "fingerprint it has at that reference; the human makes their change again on this branch's version, pushed",
+    "refus : `--from {ref}` : cette référence ne change aucun fichier protégé à approuver":
+        "refused: `--from {ref}`: this reference changes no protected file to approve",
+    "avec `--protected` : les fichiers protégés que l'humain a commités lui-même sur cette branche ou ce commit, à "
+    "leur empreinte là-bas, avant de la fusionner":
+        "with `--protected`: the protected files the human committed themselves on this branch or commit, with "
+        "their fingerprint there, before merging it",
     "besoin d'une priorité ni haute ni basse":
         "need with a priority neither high nor low",
     "besoin fait alors que la demande qu'il attend est sans réponse":
@@ -4962,6 +4983,9 @@ MESSAGES: dict[str, str] = {
         "--start {heure}: the requested departure time is past (it is {maintenant}, in UTC)",
     "l'heure demandée par l'humain, écrite sans calcul":
         "the time the human asked for, written without computation",
+    "le départ de la passation écrite à {heure}, gardé avec ses chiffres : il est à venir, sur la même branche":
+        "the departure of the handoff written at {heure}, kept with its figures: it is still to come, on the same "
+        "branch",
     "--start {valeur} : l'heure de départ demandée, en secondes depuis 1970 ou en heure ISO, en UTC "
     "(`2026-12-17T03:25:00Z`)":
         "--start {valeur}: the requested departure time, in seconds since 1970 or as an ISO time, in UTC "

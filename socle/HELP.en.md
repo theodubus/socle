@@ -644,7 +644,10 @@ agent puts a request that cites each changed protected file with its
 fingerprint (`socle new request "<decision>" --protected` writes them), and
 the human approves it in the conversation; each file takes
 one line there, its path and its fingerprint with nothing else, which the
-request's budget does not count. Pushed alone first, the request is judged
+request's budget does not count. A protected file the human committed
+themselves on a branch of their own, from GitHub's web editor for instance,
+is requested before that branch is merged, with its fingerprint there:
+`--protected --from origin/<branch>`. Pushed alone first, the request is judged
 by the CI with the previous engine, which may still count these lines and
 refuse it: that refusal stops once the protected files are committed, with
 the new engine. If the default
