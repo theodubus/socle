@@ -1891,7 +1891,7 @@ def _settings(cible: Path) -> list[str]:
         avant = json.loads(p.read_text(encoding="utf-8"))
     else:
         conf = {"$schema": modele["$schema"]}
-    gardees = fenetres_de_compactage(conf, modele["modelSettings"])
+    gardees = fenetres_de_compactage(conf, modele["modelSettings"], modele["autoCompactWindow"])
     hooks = conf.setdefault("hooks", {})
     for evt, blocs in modele["hooks"].items():
         existants = hooks.setdefault(evt, [])
@@ -1929,16 +1929,23 @@ def _settings(cible: Path) -> list[str]:
     return res
 
 
-def fenetres_de_compactage(conf: dict, modeles: dict) -> list[str]:
+def fenetres_de_compactage(conf: dict, modeles: dict, generale: int | None = None) -> list[str]:
     """Pose dans les réglages de Claude Code `conf`, pour chaque modèle de
     `modeles` (ceux du gabarit), sa fenêtre de compactage automatique
     entière, sans toucher aux autres réglages du modèle (T-0265). Une
     fenêtre que le projet a choisie lui-même se garde : rend chacune,
-    « <modèle> : <fenêtre> »."""
+    « <modèle> : <fenêtre> ». `generale`, celle du gabarit pour tout modèle
+    que la liste ne nomme pas, se pose de même ; quand le projet a choisi la
+    sienne, aucun modèle absent ne se pose, qui l'emporterait sur elle
+    (T-0338, ADR-0156)."""
+    gardees = []
+    if generale is not None and conf.setdefault("autoCompactWindow", generale) != generale:
+        gardees.append(f"autoCompactWindow : {conf['autoCompactWindow']}")
+        poses = conf.get("modelSettings")
+        modeles = {nom: voulu for nom, voulu in modeles.items() if isinstance(poses, dict) and nom in poses}
     reglages = conf.setdefault("modelSettings", {})
     if not isinstance(reglages, dict):
-        return []
-    gardees = []
+        return gardees
     for nom, voulu in modeles.items():
         reglage = reglages.setdefault(nom, {})
         if not isinstance(reglage, dict):

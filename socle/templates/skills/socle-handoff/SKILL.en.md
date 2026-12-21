@@ -57,7 +57,7 @@ of the last three measured closed batches; without a measure, `--cost
 Nothing is scheduled, and the recap says to ask for the resumption:
 
 - when the next batch has no ready task in the state, nor the backlog
-  outside the human's, unless it awaits only its review and delivery; a
+  outside the human's, unless it awaits only its review and delivery, or the direction review is due; a
   request that does not block it does not stop it;
 - after two batches run without a message from the human, the current
   batch included;

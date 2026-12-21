@@ -15,6 +15,30 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-m — Une revue de cap due suffit à programmer la session suivante
+
+En session programmée, `socle handoff write --scheduled` refusait quand
+aucune tâche n'était prête, même quand la revue de cap était due : l'agent
+demandait à l'humain d'écrire « reprends » pour un travail qu'il mène
+seul. La commande l'accepte maintenant ; la borne des lots menés sans
+message de l'humain reste. Le skill `socle-handoff` le dit.
+
+À faire : rien.
+
+## 2026-12-21-l — La fenêtre de compactage entière vaut aussi pour la génération 5.6, et pour tout modèle à venir
+
+La liste des modèles que pose l'installeur s'arrêtait à la génération
+5.5 : une session sous Claude Opus 5.6 pouvait compacter à 380 000 jetons
+au lieu d'un million. Elle nomme maintenant Opus 5.6 et Sonnet 5.6. Pour
+qu'un modèle nouveau n'attende plus une version du socle, l'installeur
+pose aussi la clé générale `autoCompactWindow = 1000000`, que Claude Code
+borne à la fenêtre du modèle. Une fenêtre que le projet a choisie, générale
+ou d'un modèle, se garde, et l'installeur la nomme ; sous une fenêtre
+générale du projet, il n'ajoute aucun modèle, qui l'emporterait sur elle.
+
+À faire : `.claude/settings.json`, fichier protégé, change à cette mise
+à jour : le compter parmi les fichiers protégés que l'humain approuve.
+
 ## 2026-12-21-k — Le skill `socle-request` dit comment faire entrer un fichier protégé que l'humain a commité lui-même
 
 Rien ne disait à l'agent dans quel ordre s'y prendre : fusionner d'abord la

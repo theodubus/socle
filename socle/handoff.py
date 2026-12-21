@@ -456,7 +456,7 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     mémoire, et la rend. `chaine` : les lots menés sans message de
     l'humain, le lot en cours compris ; la passation que l'humain fait
     reprendre porte 0. `programmee` : refusé à la borne de la chaîne ou quand
-    rien n'avance sans l'humain (`lot_de_l_etat`) ; puis sans `utilisation` (celle de chaque
+    rien n'avance sans l'humain (`lot_de_l_etat`), sauf la revue de cap due ; puis sans `utilisation` (celle de chaque
     fenêtre et sa remise à zéro), sans `cout` ni lot clos qui le mesure, ou
     pour un coût qui ne tient dans aucune fenêtre ; sinon, la passation
     porte son heure de départ et ses chiffres (ADR-0120). `demande` :
@@ -485,7 +485,12 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
     if not outils.a_des_commits(racine):
         raise PassationRefusee(trad("aucun commit : rien à passer"))
     branche = branche_de_travail(racine)
-    if programmee and not lot_de_l_etat(racine)[2]:
+    from socle import state as etat
+
+    # La revue de cap due est un travail que l'agent mène seul, sans tâche
+    # (B-0488).
+    if programmee and not lot_de_l_etat(racine)[2] and \
+            etat.revue_de_cap_due(projet, memoire.Memoire.charger(racine)) is None:
         raise PassationRefusee(trad("le prochain lot n'a aucune tâche prête dans l'état (une décision revient à "
                                     "l'humain, ou rien n'est prêt) : ne rien programmer ; écrire la passation sans "
                                     "`--scheduled`, et le récap dit à l'humain de demander la reprise dans une "

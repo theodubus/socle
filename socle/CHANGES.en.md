@@ -14,6 +14,30 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-m — A due direction review is enough to schedule the next session
+
+In scheduled-session mode, `socle handoff write --scheduled` refused when
+no task was ready, even when the direction review was due: the agent asked
+the human to write “resume” for work it does alone. The command now
+accepts it; the bound on batches run without a message from the human
+stays. The `socle-handoff` skill says so.
+
+To do: nothing.
+
+## 2026-12-21-l — The whole compaction window also covers the 5.6 generation, and any model to come
+
+The list of models the installer sets stopped at the 5.5 generation: a
+session on Claude Opus 5.6 could compact at 380,000 tokens instead of a
+million. It now names Opus 5.6 and Sonnet 5.6. So that a new model no
+longer waits for a version of the socle, the installer also sets the
+general key `autoCompactWindow = 1000000`, which Claude Code caps at the
+model's window. A window the project chose, general or for one model, is
+kept, and the installer names it; under a general window of the project's
+own, it adds no model, which would override it.
+
+To do: `.claude/settings.json`, a protected file, changes at this update:
+count it among the protected files the human approves.
+
 ## 2026-12-21-k — The `socle-request` skill says how to bring in a protected file the human committed themselves
 
 Nothing told the agent in which order to go about it: merging the human's
