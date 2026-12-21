@@ -14,6 +14,22 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-g — The state warns of a canonical memory or directives file that its next entry would overflow
+
+The `memoire.budgets` refusal fell without warning, at the commit of the
+one fact or directive too many. The state now says, with what calls for
+action, the canonical memory or the directives file, public as well as
+private when it is readable here, that its next entry would push over its
+budget: its size, its budget, the next entry estimated at the longest of
+its last five, and its way out. For facts: archive in the journal those
+that no longer serve, or ask the human for a larger budget. For
+directives, whose text is never tightened: move the lifted ones with
+`socle archive`, otherwise ask for a larger budget, or to lift those that
+no longer hold.
+
+To do: if the state says so at start-up, follow the way out it gives
+before the layer's next entry; raising a budget goes through a request.
+
 ## 2026-12-21-f — The direction review's computed part says what is still open, and sees the needs that went through the reserve
 
 The dossier wrote “entries opened: N” for everything opened during the

@@ -246,6 +246,62 @@ def alerte_budget_actif(projet: config.Projet) -> list[str]:
                  "le chantier actif", chemin=projet.chemins.actif, budget=budget, permis=permis)]
 
 
+# L'entrée suivante d'une couche bornée qui s'accumule s'estime à la plus
+# longue de ses dernières, la ligne vide qui la sépare comprise ; sans entrée
+# à mesurer, à la moyenne des consignes de l'atelier (ADR-0154).
+ENTREES_MESUREES = 5
+ENTREE_SANS_MESURE = 600
+
+
+def _plus_bas_budget(projet: config.Projet, *chemins: str) -> int | None:
+    """Le plus bas des plafonds en octets qui couvrent l'un de ces chemins :
+    `memoire.budgets` les juge tous, le miroir public d'un fichier privé
+    compris."""
+    plafonds = [int(b["max_bytes"]) for motif, b in (projet.gf("budgets", defaut={}) or {}).items()
+                if isinstance(b, dict) and "max_bytes" in b and any(outils.correspond(c, [motif]) for c in chemins)]
+    return min(plafonds, default=None)
+
+
+def couches_presque_pleines(projet: config.Projet, mem: memoire.Memoire) -> list[str]:
+    """B-0405 : chaque couche bornée qui s'accumule, la mémoire canonique et
+    les consignes, publique puis privée quand elle se lit ici, que son entrée
+    suivante, estimée à la plus longue de ses dernières, ferait refuser par
+    `memoire.budgets`, sur une ligne qui dit sa voie (ADR-0154)."""
+    ch = projet.chemins
+    res = []
+    for lieu, type_ in ((ch.canonique, "F"), (ch.consignes, "C")):
+        for chemin in (lieu, ch.dans_prive(lieu)):
+            f = mem.fichiers.get(chemin)
+            budget = _plus_bas_budget(projet, chemin, lieu)
+            if f is None or budget is None:
+                continue
+            entrees = [e for e in f.entrees if e.type == type_ and not e.archivee]
+            mesurees = [len(e.texte.encode("utf-8")) + 2 for e in entrees][-ENTREES_MESUREES:]
+            estimee = max(mesurees, default=ENTREE_SANS_MESURE)
+            taille = len(f.texte.encode("utf-8"))
+            if taille + estimee <= budget:
+                continue
+            levees = sum(1 for e in entrees if e.statut == "levee")
+            if type_ == "F":
+                voie = trad("archiver dans le journal les faits qui ne servent plus, les réfutés d'abord, ou demander "
+                            "à l'humain un budget plus grand, par une demande : relever un budget assouplit un "
+                            "garde-fou")
+            elif levees:
+                voie = trad("ranger ses {n} consigne(s) levée(s) dans le journal (`python3 .socle/socle archive`), ou "
+                            "demander à l'humain un budget plus grand, par une demande : relever un budget assouplit "
+                            "un garde-fou", n=levees)
+            else:
+                voie = trad("le texte d'une consigne en vigueur ne se resserre pas : demander à l'humain un budget "
+                            "plus grand, ou de lever celles qui ne valent plus, par une demande : relever un budget "
+                            "assouplit un garde-fou")
+            mesure = trad("la plus longue de ses {n} dernière(s)", n=len(mesurees)) if mesurees else \
+                trad("faute d'entrée à mesurer")
+            res.append(trad("!! {chemin} : {taille} octets pour un budget de {budget} ; son entrée suivante, estimée à "
+                            "{estimee} octets ({mesure}), le ferait refuser par `memoire.budgets` : {voie}",
+                            chemin=chemin, taille=taille, budget=budget, estimee=estimee, mesure=mesure, voie=voie))
+    return res
+
+
 def _elements(entete: list[str], elements: list[list[str]], plafond: int | None) -> list[list[str]]:
     """Les blocs insécables d'une liste : chaque élément avec ses lignes (son
     lien), l'en-tête avec le premier, et, au-delà de `plafond`, le nombre des
@@ -465,6 +521,10 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
             ajouter(ACTION, _blocs(memoire.lots_trop_longs(mem, projet.taches_par_session())))
         except Exception as e:
             ajouter(ACTION, [[trad("lots trop longs : incalculables ({erreur})", erreur=erreur_(e))]])
+        try:
+            ajouter(ACTION, _blocs(couches_presque_pleines(projet, mem)))
+        except Exception as e:
+            ajouter(ACTION, [[trad("couches bornées : incalculables ({erreur})", erreur=erreur_(e))]])
     # Tant que le dernier passage complet des étapes rapides, sur cette
     # machine, dépasse le seuil des garde-fous (B-0258).
     try:

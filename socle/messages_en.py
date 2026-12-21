@@ -694,6 +694,28 @@ MESSAGES: dict[str, str] = {
         "!! the budget of {chemin} ({budget} bytes, public and private together) exceeds the active work's share of "
         "the start-up output ({permis} bytes, headers deducted): at its budget, it would be cut there in every "
         "session; lower it to {permis} at most, which tightens and stays free, and tighten the active work",
+    "!! {chemin} : {taille} octets pour un budget de {budget} ; son entrée suivante, estimée à {estimee} octets "
+    "({mesure}), le ferait refuser par `memoire.budgets` : {voie}":
+        "!! {chemin}: {taille} bytes for a budget of {budget}; its next entry, estimated at {estimee} bytes "
+        "({mesure}), would make `memoire.budgets` refuse it: {voie}",
+    "la plus longue de ses {n} dernière(s)":
+        "the longest of its last {n}",
+    "faute d'entrée à mesurer":
+        "no entry to measure",
+    "archiver dans le journal les faits qui ne servent plus, les réfutés d'abord, ou demander à l'humain un budget "
+    "plus grand, par une demande : relever un budget assouplit un garde-fou":
+        "archive in the journal the facts that no longer serve, the refuted ones first, or ask the human for a larger "
+        "budget, through a request: raising a budget loosens a guardrail",
+    "ranger ses {n} consigne(s) levée(s) dans le journal (`python3 .socle/socle archive`), ou demander à l'humain un "
+    "budget plus grand, par une demande : relever un budget assouplit un garde-fou":
+        "move its {n} lifted directive(s) to the journal (`python3 .socle/socle archive`), or ask the human for a "
+        "larger budget, through a request: raising a budget loosens a guardrail",
+    "le texte d'une consigne en vigueur ne se resserre pas : demander à l'humain un budget plus grand, ou de lever "
+    "celles qui ne valent plus, par une demande : relever un budget assouplit un garde-fou":
+        "the text of a directive in force is never tightened: ask the human for a larger budget, or to lift those "
+        "that no longer hold, through a request: raising a budget loosens a guardrail",
+    "couches bornées : incalculables ({erreur})":
+        "bounded layers: cannot be computed ({erreur})",
     "{nom} posé":
         "{nom} installed",
     "mémoire initiale posée, journal ouvert par {ident}":

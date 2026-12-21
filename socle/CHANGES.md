@@ -15,6 +15,23 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-g — L'état prévient d'une mémoire canonique ou de consignes que leur entrée suivante ferait déborder
+
+Le refus de `memoire.budgets` tombait sans prévenir, au commit du fait ou
+de la consigne de trop. L'état dit maintenant, avec ce qui demande
+d'agir, la mémoire canonique ou le fichier des consignes, public comme
+privé quand il se lit, que son entrée suivante ferait dépasser son
+budget : sa taille, son budget, l'entrée suivante estimée à la plus
+longue de ses cinq dernières, et sa voie. Pour les faits : archiver dans
+le journal ceux qui ne servent plus, ou demander à l'humain un budget plus
+grand. Pour les consignes, dont le texte ne se resserre pas : ranger les
+levées par `socle archive`, sinon demander un budget plus grand, ou de
+lever celles qui ne valent plus.
+
+À faire : si l'état le dit au démarrage, suivre la voie qu'il donne
+avant la prochaine entrée de la couche ; relever un budget passe par une
+demande.
+
 ## 2026-12-21-f — La part calculée de la revue de cap dit ce qui reste ouvert, et voit les besoins passés par la réserve
 
 Le dossier écrivait « entrées ouvertes : N » pour tout ce qui s'était
