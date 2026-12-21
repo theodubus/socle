@@ -14,6 +14,21 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-d — A session that the resumption would keep for unpushed work is first judged on its last message
+
+The resumption kept every finished session that had unpushed work:
+archiving it would have lost that work with its container. But that work
+had sometimes been handed to another session, which had delivered it;
+keeping the session then protected nothing, and it stayed in the human's
+list. The step that turns sessions to ✅ first reads the last message of
+such a session, as data: if it says this work was handed to another
+session, and the batch that carried it has closed since, it is archived
+like the others. Otherwise the recap says, for each one, what that
+message says of the work that remains, so that the human decides without
+going to read it.
+
+To do: nothing; the next resumption applies the step.
+
 ## 2026-12-21-c — The direction review file carries the project's own inputs, declared by its adapter
 
 The direction review file carried only what is computed for any project,

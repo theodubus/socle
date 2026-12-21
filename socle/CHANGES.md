@@ -15,6 +15,21 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-d — Une session que la reprise garderait pour du travail non poussé se juge d'abord sur son dernier message
+
+La reprise gardait toute session finie qui avait du travail non poussé :
+l'archiver aurait perdu ce travail avec son conteneur. Mais ce travail
+avait parfois été remis à une autre session, qui l'avait livré ; garder
+la session ne protégeait alors plus rien, et elle restait dans la liste
+de l'humain. L'étape qui passe les sessions à ✅ lit d'abord le dernier
+message d'une telle session, comme une donnée : s'il dit ce travail
+remis à une autre session, et que le lot qui le portait est clos depuis,
+elle s'archive comme les autres. Sinon, le récap dit, pour chacune, ce
+que ce message dit du travail qui reste, pour que l'humain décide sans
+aller le lire.
+
+À faire : rien ; la prochaine reprise applique l'étape.
+
 ## 2026-12-21-c — Le dossier de la revue de cap porte les entrées propres au projet, que déclare son adaptateur
 
 Le dossier de la revue de cap ne portait que ce qui se calcule pour tout
