@@ -14,6 +14,16 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-o — At startup, none of the human's directives is missing while a fact or decision title is shown
+
+When the startup output went over its bound, the directives kept their
+share and lost their end, so the most recent ones, next to some twenty
+fact titles. The facts, then the decisions, now give them their place
+before a single one is cut. The state and the active work keep theirs; the
+`!! cut` line still says what is missing.
+
+To do: nothing.
+
 ## 2026-12-21-n — A `#[cfg(test)]` on a field or a statement no longer makes the code after it count as tests
 
 In Rust, the `#[cfg(test)]` of a struct field or of a statement made the

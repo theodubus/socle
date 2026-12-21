@@ -198,6 +198,10 @@ def page_protection(projet: config.Projet) -> str | None:
 # (`budget_actif_permis`) : un chantier actif dans son budget n'est pas
 # coupé. Les consignes y sont par leur ligne de résumé, 120 octets au plus.
 PARTS = {"etat": 0.25, "actif": 0.18, "consignes": 0.25, "faits": 0.20, "decisions": 0.12}
+# Ce qui cède sa place aux consignes de l'humain, dans l'ordre, avant qu'une
+# seule soit coupée (B-0489) : un titre se relit à la demande, une règle
+# qu'on n'a pas vue ne se cherche pas.
+CEDENT_AUX_CONSIGNES = ("faits", "decisions")
 # Une ligne de l'état dérivé, en octets au plus (l'alerte des hooks non
 # chargés, la plus longue des lignes fixes, en fait 953) ; une ligne de
 # titre (un commit, un fait, une décision), bien moins ; le titre d'un sujet
@@ -713,7 +717,9 @@ def borner(parties: list[Partie], borne: int) -> list[str]:
     leur, dans l'ordre, jusqu'à ce que rien ne change. Un groupe au-delà de
     ce qui lui revient perd des blocs entiers dans l'ordre de ses parties
     (depuis la fin à défaut), un en-tête avec la dernière ligne qu'il
-    annonce : jamais une partie ne mange la part d'une autre. Une dernière
+    annonce : jamais une partie ne mange la part d'une autre, sauf les
+    consignes, à qui les faits puis les décisions cèdent la leur avant
+    qu'une seule soit coupée (`CEDENT_AUX_CONSIGNES`). Une dernière
     ligne dit ce qui est coupé, de quel groupe, sa taille pour sa part, et
     où lire le reste : jamais en silence, jamais au milieu d'une ligne. La
     place de cette ligne se prend sur les groupes coupés. Les tailles se
@@ -759,7 +765,7 @@ def borner(parties: list[Partie], borne: int) -> list[str]:
         return False
 
     def coupe(g: str) -> bool:
-        return any(retirees[i] for i in membres[g])
+        return any(retirees[i] for i in membres.get(g, ()))
 
     part = {g: int(borne * PARTS.get(g, 0)) for g in groupes}
     demande = {g: taille_groupe(g) for g in groupes}
@@ -790,10 +796,21 @@ def borner(parties: list[Partie], borne: int) -> list[str]:
     # leur, et ce qu'un groupe coupé n'emploie pas, va aux suivants qui
     # dépassent.
     reste = borne - sum(min(demande[g], part[g]) for g in groupes)
+    droit = dict(part)  # la part, moins ce qui en est cédé aux consignes
+
+    def cede(g: str) -> bool:
+        """Rien de ce groupe ne se montre tant qu'une consigne manque."""
+        return g in CEDENT_AUX_CONSIGNES and coupe("consignes")
+
     for g in groupes:
-        if demande[g] <= part[g]:
+        if g == "consignes":
+            for c in (c for c in CEDENT_AUX_CONSIGNES if c in groupes):
+                pris = max(0, min(demande[g] - part[g] - max(reste, 0), demande[c], droit[c]))
+                droit[c] = min(demande[c], droit[c]) - pris if pris else droit[c]
+                reste = max(reste, 0) + pris
+        if demande[g] <= droit[g]:
             continue
-        limite = part[g] + max(reste, 0)
+        limite = 0 if cede(g) else droit[g] + max(reste, 0)
         while place(g) > limite and retirer(g):
             pass
         reste = limite - place(g)
@@ -809,7 +826,7 @@ def borner(parties: list[Partie], borne: int) -> list[str]:
     while change:
         change = False
         for g in groupes:
-            while coupe(g):
+            while coupe(g) and not cede(g):
                 remettre(g)
                 if total() > borne:
                     retirer(g)

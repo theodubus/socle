@@ -15,6 +15,16 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-o — Au démarrage, aucune consigne de l'humain ne manque tant qu'un titre de fait ou de décision s'affiche
+
+Quand la sortie du démarrage passait sa borne, les consignes gardaient leur
+part et perdaient leur fin, donc les plus récentes, à côté d'une vingtaine
+de titres de faits. Les faits, puis les décisions, leur cèdent maintenant
+leur place avant qu'une seule soit coupée. L'état et le chantier actif
+gardent la leur ; la ligne `!! coupé` dit toujours ce qui manque.
+
+À faire : rien.
+
 ## 2026-12-21-n — Un `#[cfg(test)]` sur un champ ou une instruction ne fait plus passer le code qui suit pour du test
 
 En Rust, le `#[cfg(test)]` d'un champ de structure ou d'une instruction
