@@ -284,7 +284,13 @@ demandez. Un relecteur sans contexte reçoit son dossier
 (`python3 .socle/socle direction`) : la fenêtre depuis la dernière revue,
 ce qui a changé depuis dans le backlog (les entrées ouvertes et closes,
 les besoins rouverts, les lots repoussés, la réserve), les fichiers où le
-projet écrit son but, et les commandes du reste. Il
+projet écrit son but, ses entrées propres, et les commandes du reste. Les
+entrées propres sont des mesures du domaine du projet, la force d'un
+moteur de jeu ou la précision d'un modèle, que son adaptateur déclare,
+chacune une
+commande qui lit des mesures déjà faites ou un fichier à lire (la
+[spécification des adaptateurs](adapters/README.md), « Les entrées de la
+revue de cap ») : seul l'humain les écrit, comme tout l'adaptateur. Il
 juge si l'effort va vers ce but, et le fond : les boucles d'un lot à
 l'autre, les angles morts, les améliorations que personne ne propose. Il
 rend au plus trois suggestions, preuves à l'appui, que l'agent vérifie
@@ -356,7 +362,10 @@ passation dit sur quels chiffres elle part. Une heure que vous lui demandez
 vous, et le récap vous dit de demander la reprise, quand rien n'avance
 sans vous (une décision vous revient, par exemple), après
 deux lots menés sans message de votre part, ou si Claude Code refuse de
-créer la session. Le **prompt à copier** : vous ouvrez une session neuve
+créer la session. Une session qui finit son tour en attendant votre
+réponse prépare d'abord sa passation : vous répondez dans la session
+même, ou dans une session neuve, en y écrivant « reprends » puis votre
+réponse. Le **prompt à copier** : vous ouvrez une session neuve
 quand vous voulez, d'un compte comme d'un autre, et y demandez la
 reprise : « reprends », « continue », ou tout autre message qui le dise ;
 c'est le mode de qui a plusieurs comptes ou veut garder la main. Pour changer de mode, dites-le à l'agent (« passe au prompt à

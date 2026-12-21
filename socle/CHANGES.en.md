@@ -14,6 +14,57 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-c — The direction review file carries the project's own inputs, declared by its adapter
+
+The direction review file carried only what is computed for any project,
+the backlog's movement: nothing of the measures of its domain, the
+strength of a game engine or the accuracy of a model, which say whether
+it is getting closer to its goal. The adapter can now declare them, one
+`[[direction_review.inputs]]` table per input: `title`, `about`, what it
+measures and how to read it against the goal, then `command`, a command
+that reads measures already taken, whose output enters the file (4,000
+bytes at most, a 60-second timeout by default, set by `timeout`), or
+`path`, a file that the reviewer reads itself. The file gives them in a
+section "The project's own inputs", after "The written goal"; a
+malformed input appears there as such, without being run. With no input
+declared, the file is unchanged. The adapters specification details it,
+in its section on the direction review's inputs.
+
+To do: nothing; only the human can declare inputs, in the adapter, which
+then becomes an adapted copy that updates keep.
+
+## 2026-12-21-b — The resumption also archives the project's finished sessions that its chain does not reach
+
+The resumption archived the finished sessions by walking up its chain,
+from creator to creator, and from the session that wrote the handoff.
+When this walk broke, on a session not found or one the human opened,
+the older sessions stayed in the human's list: the step that turns them
+to ✅ did not archive them. It now archives them, those it renames and
+those of the project already at ✅, under the same conditions (not
+working, no scheduled task targeting them) and without unpushed work;
+the recap names those it keeps for unpushed work, which only the human
+decides to archive.
+
+To do: nothing; the next resumption applies the step.
+
+## 2026-12-21-a — Before ending a turn on waiting for the human's answer, the session prepares its handoff
+
+A session that ended its turn waiting for the human's answer, to a
+request or a question, left no handoff: they could only answer in it,
+heavy with its context. The `socle-request` skill says so in a new
+section, "Waiting for the answer": the handoff is written before this
+wait, without `--scheduled`, since it has no set time, and the recap
+tells the human to answer in the same session or in a new one, by
+writing "resume" there, then their answer. If they answer in the same
+session, it removes the handoff in its first commit and carries on. The
+`socle-batch` ("Changing sessions") and `socle-handoff` ("The moment")
+skills name the wait; to keep their margin, two sentences that another
+text already says leave them: the batch that leaves only once its
+blocking findings are fixed (the `socle-review` skill), and the batch
+too big for a whole window (the command refuses it, saying so).
+
+To do: nothing; the skills are refreshed by the update.
+
 ## 2026-12-20-h — The direction review: every five closed batches, a reviewer without context judges whether the project is heading for its goal
 
 Tracking the backlog says whether tasks move forward, not whether they

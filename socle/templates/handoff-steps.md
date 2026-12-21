@@ -98,8 +98,14 @@ archivées, qui ne travaillent pas (`status_bucket` autre que `working`,
 `blocked` compris) et qu'aucune tâche programmée ne vise
 (`list_triggers`), chacune une fois {adresse} lue
 dans ses sources (`session_context.sources` de `get_session`) : ✅ à la
-place du signe, le reste du nom inchangé (`set_session_title`) ; le
-récap le dit.
+place du signe, le reste du nom inchangé (`set_session_title`). Puis
+archiver (`archive_session`) chacune de ces sessions, et celles du
+projet déjà à ✅, non archivées, aux mêmes conditions et sans travail non
+poussé (`unpushed_work`), qu'archiver perdrait avec son conteneur : celles
+que la chaîne n'atteint pas, quand une session de la remontée est
+introuvable ou sans créatrice. Le récap nomme celles qu'elle a renommées
+et archivées, et chacune qu'elle garde pour du travail non poussé, que
+l'humain seul décide d'archiver.
 
 ## reveils
 

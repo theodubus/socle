@@ -67,8 +67,7 @@ findings. A blocking finding goes back to whoever implemented, if it
 still answers. A stopped subagent (a background check whose thread it
 did not pick up) is resumed from its isolated copy, by the orchestrating
 agent; likewise, without asking them, one that an interruption by the
-human stops, unless they say to stop. A batch leaves only once its
-blocking findings are fixed.
+human stops, unless they say to stop.
 
 ## Integrating, pushing, delivering
 
@@ -148,8 +147,8 @@ blocking findings are fixed.
 
 ## Changing sessions
 
-When the next batch does not fit, near a limit or before a wait of more
-than an hour. Tidy up first:
+When the next batch does not fit, near a limit, before a wait of more
+than an hour or the wait for the human's answer. Tidy up first:
 
 1. the active work gives the batch and what is waiting, the journal the
    handoff;

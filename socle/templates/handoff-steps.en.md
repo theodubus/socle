@@ -97,8 +97,14 @@ archived, not working (`status_bucket` other than `working`, `blocked`
 included) and that no scheduled task targets (`list_triggers`), each
 once {adresse} is read in its
 sources (`session_context.sources` of `get_session`): ✅ in place of the
-sign, the rest of the name unchanged (`set_session_title`); the recap
-says so.
+sign, the rest of the name unchanged (`set_session_title`). Then archive
+(`archive_session`) each of these sessions, and those of the project
+already at ✅, not archived, under the same conditions and without
+unpushed work (`unpushed_work`), which archiving would lose with its
+container: those the chain does not reach, when a session of the walk
+is not found or has no creator. The recap names those it renamed and
+archived, and each one it keeps for unpushed work, which only the human
+decides to archive.
 
 ## reveils
 

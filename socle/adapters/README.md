@@ -145,6 +145,55 @@ fournit).
   Le socle ne marche donc pas que pour Rust : il tourne en Python ici, à
   chaque commit.
 
+## Les entrées de la revue de cap
+
+La revue de cap fait juger par un relecteur sans contexte si l'effort va
+vers le but écrit du projet ; son dossier, que `socle direction` imprime,
+ne porte d'office que ce qui se calcule pour tout projet. Les mesures du
+domaine, que le moteur ne connaît pas (la force d'un moteur de jeu, la
+précision d'un modèle), le projet les déclare dans son adaptateur,
+une table par entrée :
+
+```toml
+[[direction_review.inputs]]
+title = "La trajectoire de l'Elo"
+about = "L'Elo du moteur à chaque mesure, contre la même référence ; le but écrit : 2200"
+command = "python3 tools/elo.py --history"
+
+[[direction_review.inputs]]
+title = "Le registre gain-coût"
+about = "Chaque chantier, son gain mesuré et son coût"
+path = "docs/gain-cout.md"
+```
+
+- `title` nomme l'entrée au dossier ; `about` dit au relecteur ce qu'elle
+  mesure et comment la lire contre le but, et il n'en sait rien d'autre.
+  Tous deux s'écrivent dans la langue du projet.
+- `command` ou `path`, l'un des deux :
+  - `command` se lance à la racine du projet quand le dossier s'imprime,
+    sans entrée standard ; sa sortie, ses deux flux mêlés, entre au
+    dossier, coupée au-delà de 4 000 octets avec une ligne qui le dit.
+    Elle lit des mesures déjà faites : la revue ne relance pas un banc.
+    Son délai, `timeout`, en secondes, est de 60 par défaut. Un échec, un
+    code non nul ou le délai dépassé, paraît au dossier avec ses dernières
+    lignes, sans l'empêcher ;
+  - `path`, un fichier ou un dossier du projet, relatif à sa racine, que
+    le relecteur lit lui-même : le dossier le nomme, ou dit qu'il manque.
+
+Les entrées paraissent dans l'ordre de leur adaptateur, le principal
+d'abord ; avec plusieurs adaptateurs, chacune nomme le sien. Une entrée
+mal formée (sans `title`, sans `command` ni `path` ou avec les deux, une
+valeur d'un mauvais type, un `path` qui sort du projet) paraît au dossier
+comme telle, avec le fichier qui la porte, et ne se lance pas : l'agent le
+dit à l'humain, seul à pouvoir corriger l'adaptateur. Aucun contrôle ne
+la juge ailleurs. Un projet qui ne déclare rien reçoit le dossier sans
+cette section.
+
+Aucun adaptateur maintenu ne déclare d'entrée : elles sont propres au
+projet. Une copie qui en ajoute est une copie adaptée, que les mises à
+jour gardent, comme celle qui ajoute une étape. Ce que la revue lance
+vient ainsi d'un fichier protégé, comme les étapes de `verify`.
+
 ## Un projet en plusieurs langages
 
 Un projet peut en écrire plusieurs, une app et ses outils, un serveur et son

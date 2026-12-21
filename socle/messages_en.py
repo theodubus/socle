@@ -5197,4 +5197,41 @@ MESSAGES: dict[str, str] = {
     "`socle-direction-review`":
         " (rhythm: {rythme}, `[direction_review] every_batches`); before the next batch, hold it with the "
         "`socle-direction-review` skill",
+    # Les entrées propres au projet (T-0327).
+    "ce n'est pas une table": "it is not a table",
+    "sans `title`": "without `title`",
+    "sans `command` ni `path`": "with neither `command` nor `path`",
+    "avec `command` et `path` à la fois": "with both `command` and `path`",
+    "`command` n'est pas un texte": "`command` is not a text",
+    "`path` n'est pas un texte": "`path` is not a text",
+    "`path` sort du projet": "`path` leaves the project",
+    "`about` n'est pas un texte": "`about` is not a text",
+    "`timeout` n'est pas un nombre de secondes positif": "`timeout` is not a positive number of seconds",
+    "`direction_review` n'est pas une table": "`direction_review` is not a table",
+    "`direction_review.inputs` n'est pas une liste de tables `[[direction_review.inputs]]`":
+        "`direction_review.inputs` is not a list of `[[direction_review.inputs]]` tables",
+    " (« {titre} »)": " (\"{titre}\")",
+    "### Une entrée mal formée": "### A malformed input",
+    "La table n° {rang} de `[[direction_review.inputs]]` dans `{chemin}`{nom} : {defauts}. Elle n'est pas lancée ; "
+    "seul l'humain corrige l'adaptateur, et l'agent le lui dit.":
+        "Table no. {rang} of `[[direction_review.inputs]]` in `{chemin}`{nom}: {defauts}. It is not run; only the "
+        "human corrects the adapter, and the agent tells them.",
+    "Déclarée par l'adaptateur `{nom}` (`{chemin}`).": "Declared by the `{nom}` adapter (`{chemin}`).",
+    "À lire : {chemin}, un dossier.": "To read: {chemin}, a folder.",
+    "À lire : {chemin}, un fichier.": "To read: {chemin}, a file.",
+    "{chemin} manque : l'entrée ne montre rien.": "{chemin} is missing: the input shows nothing.",
+    "{commande} n'a rien imprimé.": "{commande} printed nothing.",
+    "La sortie de {commande} :": "The output of {commande}:",
+    "Sortie coupée : ses {max} premiers octets sur {taille}.": "Output cut: its first {max} bytes out of {taille}.",
+    "{commande} a dépassé son délai de {delai} s": "{commande} exceeded its {delai} s timeout",
+    "{commande} a rendu {code}": "{commande} returned {code}",
+    "{echec}, sans rien imprimer.": "{echec}, without printing anything.",
+    "{echec} ; ses dernières lignes :": "{echec}; its last lines:",
+    "## Les entrées propres au projet": "## The project's own inputs",
+    "Des mesures du domaine du projet, que déclarent ses adaptateurs (`[[direction_review.inputs]]`) : chacune dit "
+    "ce qu'elle mesure, et se lit contre le but écrit.":
+        "Measures of the project's domain, declared by its adapters (`[[direction_review.inputs]]`): each says what "
+        "it measures, and is read against the written goal.",
+    "Une preuve peut citer une entrée propre au projet par son titre.":
+        "A piece of evidence may cite one of the project's own inputs by its title.",
 }

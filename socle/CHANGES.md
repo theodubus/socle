@@ -15,6 +15,61 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-c — Le dossier de la revue de cap porte les entrées propres au projet, que déclare son adaptateur
+
+Le dossier de la revue de cap ne portait que ce qui se calcule pour tout
+projet, le mouvement du backlog : rien des mesures de son domaine, la
+force d'un moteur de jeu ou la précision d'un modèle, qui disent s'il
+approche son but.
+L'adaptateur peut désormais les déclarer, une table
+`[[direction_review.inputs]]` par entrée : `title`, `about`, ce qu'elle
+mesure et comment la lire contre le but, puis `command`, une commande qui
+lit des mesures déjà faites, dont la sortie entre au dossier (4 000
+octets au plus, 60 secondes de délai par défaut, réglable par `timeout`),
+ou `path`, un fichier que le relecteur lit lui-même. Le dossier les donne
+dans une section « Les entrées propres au projet », après « Le but
+écrit » ; une entrée mal formée y paraît comme telle, sans se lancer.
+Sans entrée déclarée, le dossier est inchangé. La spécification des
+adaptateurs le détaille, section « Les entrées de la revue de cap ».
+
+À faire : rien ; l'humain seul peut déclarer des entrées, dans
+l'adaptateur, qui devient alors une copie adaptée que les mises à jour
+gardent.
+
+## 2026-12-21-b — La reprise archive aussi les sessions finies du projet que sa chaîne n'atteint pas
+
+La reprise archivait les sessions finies en remontant sa chaîne, de
+créatrice en créatrice, et depuis la session qui avait écrit la
+passation. Quand cette remontée cassait, une session introuvable ou
+ouverte par l'humain, les sessions plus anciennes restaient dans la
+liste de l'humain : l'étape qui les passe à ✅ ne les archivait pas.
+Elle les archive désormais, celles qu'elle renomme et celles du projet
+déjà à ✅, aux mêmes conditions (elles ne travaillent pas, aucune tâche
+programmée ne les vise) et sans travail non poussé ; le récap nomme
+celles qu'elle garde pour du travail non poussé, que l'humain seul
+décide d'archiver.
+
+À faire : rien ; la prochaine reprise applique l'étape.
+
+## 2026-12-21-a — Avant de finir un tour sur l'attente de la réponse de l'humain, la session prépare sa passation
+
+Une session qui finissait son tour en attendant la réponse de l'humain,
+à une demande ou à une question, ne laissait aucune passation : il ne
+pouvait répondre que dans elle, lourde de son contexte. Le skill
+`socle-request` le dit dans une section nouvelle, « Attendre la
+réponse » : la passation s'écrit avant cette attente, sans
+`--scheduled`, puisqu'elle n'a pas d'heure, et le récap dit à l'humain
+de répondre dans la session même ou dans une session neuve, en y
+écrivant « reprends » puis sa réponse. S'il répond dans la session même,
+elle retire la passation à son premier commit et continue. Les skills
+`socle-batch` (« Changer de session ») et `socle-handoff` (« Le moment »)
+nomment l'attente ; pour leur garder leur marge, deux phrases qu'un
+autre texte dit déjà en sortent : le lot qui ne part qu'une fois ses
+bloquants corrigés (le skill `socle-review`), et le lot trop gros pour
+une fenêtre entière (la commande le refuse en le disant).
+
+À faire : rien ; les skills sont rafraîchis par la mise à jour.
+
 ## 2026-12-20-h — La revue de cap : tous les cinq lots clos, un relecteur sans contexte juge si le projet va vers son but
 
 Le suivi du backlog dit si les tâches avancent, pas si elles servent le

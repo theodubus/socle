@@ -274,10 +274,16 @@ when a milestone closes, or when you ask for it. A reviewer without
 context receives its file (`python3 .socle/socle direction`): the window
 since the last review, what changed in the backlog since then (entries
 opened and closed, needs reopened, batches pushed back, the reserve), the
-files where the project writes its goal, and the commands for the rest.
-It judges whether the effort goes towards that goal, and the substance:
-loops from one batch to the next, blind spots, improvements nobody
-proposes. It returns at most three suggestions, with
+files where the project writes its goal, its own inputs, and the commands
+for the rest. Its own inputs are measures of the project's domain, the
+strength of a game engine or the accuracy of a model, that its adapter
+declares, each a command that reads measures already taken or a file to
+read (the [adapters specification](adapters/README.md), its section on
+the direction review's inputs): only the human writes them, like the
+whole adapter. It judges
+whether the effort goes towards that goal, and the substance: loops from
+one batch to the next, blind spots, improvements nobody proposes. It
+returns at most three suggestions, with
 their evidence, that the agent checks and then gives you: you keep or set
 aside each one, and nothing enters the backlog without your agreement.
 The review's journal entry carries the `direction-review` field, from
@@ -341,7 +347,10 @@ reset”) is written as is, in place of its own. The chain
 stops without you, and the recap tells you to ask for the resumption, when
 nothing moves without you (a decision is up to you, for example),
 after two batches run without a message from you, or if Claude Code
-refuses to create the session. The **prompt to copy**: you open a new
+refuses to create the session. A session that ends its turn waiting for
+your answer first prepares its handoff: you answer in the same session,
+or in a new one, by writing "resume" there, then your answer. The
+**prompt to copy**: you open a new
 session whenever you want, from one account or another, and ask there
 for the resumption: "resume", "continue", or any other message that says
 so; it is the mode of whoever has several accounts or wants to keep

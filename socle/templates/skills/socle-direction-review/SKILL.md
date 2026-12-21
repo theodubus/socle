@@ -34,9 +34,12 @@ python3 .socle/socle direction
 
 Il donne la fenêtre (depuis la dernière revue, ou tout l'historique pour
 la première), les fichiers où le projet écrit son but, la part calculée du
-backlog sur la fenêtre, les commandes du reste, ce que le relecteur rend,
-et la valeur du champ `revue-de-cap` de l'entrée du journal. Le relecteur
-reçoit le dossier en entier, rien d'autre de la conversation.
+backlog sur la fenêtre, les entrées propres au projet que déclarent ses
+adaptateurs (`[[direction_review.inputs]]`), les commandes du reste, ce
+que le relecteur rend, et la valeur du champ `revue-de-cap` de l'entrée
+du journal. Le relecteur reçoit le dossier en entier, rien d'autre de la
+conversation. Une entrée que le dossier dit mal formée, l'agent le dit à
+l'humain, seul à pouvoir corriger l'adaptateur.
 
 ## Sa consigne
 

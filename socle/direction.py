@@ -6,12 +6,16 @@ retient ou écarte. Le moteur ne lance aucun agent : il prépare ce que le
 relecteur reçoit ; la procédure vit dans le skill `socle-direction-review`.
 L'entrée du journal qui consigne une revue porte le champ `revue-de-cap`,
 le plus haut lot de chaque zone ; l'état compte les lots clos au-delà
-(`memory.lots_clos_depuis_la_revue_de_cap`).
+(`memory.lots_clos_depuis_la_revue_de_cap`). Les entrées propres au projet,
+des mesures de son domaine, se déclarent dans ses adaptateurs
+(`[[direction_review.inputs]]`, T-0327, D-0336).
 """
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -203,6 +207,198 @@ def lignes_de_la_part(part: Part) -> list[str]:
     ]
 
 
+# Les entrées propres au projet (T-0327) : la sortie d'une commande, au plus
+# tant d'octets ; son délai par défaut, en secondes ; les lignes d'un échec.
+SORTIE_MAX = 4000
+DELAI = 60
+LIGNES_D_ECHEC = 20
+
+
+@dataclass(frozen=True)
+class EntreePropre:
+    """Une table `[[direction_review.inputs]]` d'un adaptateur : l'adaptateur
+    qui la porte, son rang parmi les siennes (dès 1), ce qu'elle déclare, et
+    ce qui la rend mal formée, rien si elle est bien formée."""
+
+    adaptateur: config.Adaptateur
+    rang: int
+    table: object
+    defauts: tuple[str, ...]
+
+    def valeur(self, cle: str):
+        """La valeur d'une clé de la table, `None` si elle manque ou si ce
+        n'est pas une table."""
+        return self.table.get(cle) if isinstance(self.table, dict) else None
+
+
+def _texte(valeur) -> bool:
+    return isinstance(valeur, str) and bool(valeur.strip())
+
+
+def _dans_le_projet(chemin: str) -> bool:
+    """Vrai pour un chemin relatif qui ne sort pas de la racine du projet."""
+    parties = Path(os.path.normpath(chemin)).parts
+    return not Path(chemin).is_absolute() and (not parties or parties[0] != "..")
+
+
+def _delai(valeur) -> bool:
+    return (isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+            and 0 < valeur < float("inf"))
+
+
+def defauts_de_l_entree(table) -> list[str]:
+    """Ce qui rend une table d'entrée mal formée : un `title` absent, ni
+    `command` ni `path`, ou les deux, et toute valeur d'un mauvais type ;
+    rien si elle est bien formée."""
+    if not isinstance(table, dict):
+        return [trad("ce n'est pas une table")]
+    res = []
+    if not _texte(table.get("title")):
+        res.append(trad("sans `title`"))
+    commande, chemin = "command" in table, "path" in table
+    if not commande and not chemin:
+        res.append(trad("sans `command` ni `path`"))
+    elif commande and chemin:
+        res.append(trad("avec `command` et `path` à la fois"))
+    elif commande and not _texte(table["command"]):
+        res.append(trad("`command` n'est pas un texte"))
+    elif chemin and not _texte(table["path"]):
+        res.append(trad("`path` n'est pas un texte"))
+    elif chemin and not _dans_le_projet(table["path"]):
+        res.append(trad("`path` sort du projet"))
+    if "about" in table and not isinstance(table["about"], str):
+        res.append(trad("`about` n'est pas un texte"))
+    if "timeout" in table and not _delai(table["timeout"]):
+        res.append(trad("`timeout` n'est pas un nombre de secondes positif"))
+    return res
+
+
+def entrees_propres(projet: config.Projet) -> list[EntreePropre]:
+    """Les entrées propres au projet que déclarent ses adaptateurs, le
+    principal d'abord, chacune dans l'ordre de son fichier ; une table
+    `direction_review` qui n'a pas la forme attendue en est une, mal formée."""
+    res = []
+    for a in projet.adaptateurs:
+        revue = a.donnees.get("direction_review")
+        if revue is None:
+            continue
+        if not isinstance(revue, dict):
+            res.append(EntreePropre(a, 1, revue, (trad("`direction_review` n'est pas une table"),)))
+            continue
+        tables = revue.get("inputs")
+        if tables is None:
+            continue
+        if not isinstance(tables, list):
+            res.append(EntreePropre(a, 1, tables, (trad("`direction_review.inputs` n'est pas une liste de tables "
+                                                        "`[[direction_review.inputs]]`"),)))
+            continue
+        res += [EntreePropre(a, rang, t, tuple(defauts_de_l_entree(t))) for rang, t in enumerate(tables, 1)]
+    return res
+
+
+def borner(texte: str, maximum: int = SORTIE_MAX, fin: bool = False) -> str:
+    """Le texte tenu en `maximum` octets, son début, ou sa fin avec `fin`,
+    coupé sur un caractère entier."""
+    brut = texte.encode("utf-8")
+    if len(brut) <= maximum:
+        return texte
+    return (brut[-maximum:] if fin else brut[:maximum]).decode("utf-8", errors="ignore")
+
+
+def bloc_de_code(texte: str) -> list[str]:
+    """Un bloc de code Markdown qui montre le texte tel quel : sa clôture est
+    plus longue que toute suite d'accents graves du texte."""
+    cloture = "`" * max([3] + [len(m) + 1 for m in re.findall(r"`{3,}", texte)])
+    return [cloture + "text", *(texte.splitlines() or [""]), cloture]
+
+
+def code_en_ligne(texte: str) -> str:
+    """Un texte en code Markdown, sur une ligne : ses blancs réduits à une
+    espace, entre plus d'accents graves que n'en suit aucune de ses suites."""
+    texte = " ".join(texte.split())
+    bord = "`" * (max([0] + [len(m) for m in re.findall(r"`+", texte)]) + 1)
+    marge = " " if texte.startswith("`") or texte.endswith("`") else ""
+    return f"{bord}{marge}{texte}{marge}{bord}"
+
+
+def lancer_l_entree(racine: Path, commande: str, delai: float) -> tuple[int | None, str]:
+    """La commande d'une entrée, lancée à la racine du projet comme une étape
+    de l'adaptateur, sans entrée standard : son code, `None` au délai
+    dépassé, et sa sortie, les deux flux mêlés dans leur ordre."""
+    env = dict(os.environ)
+    env.setdefault("LC_ALL", "C.UTF-8")
+    try:
+        p = subprocess.run(commande, shell=True, cwd=racine, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, env=env, timeout=delai)
+    except subprocess.TimeoutExpired as e:
+        sortie = e.output or b""
+        return None, sortie.decode("utf-8", errors="replace") if isinstance(sortie, bytes) else sortie
+    except OSError as e:
+        return 127, str(e)
+    return p.returncode, p.stdout.decode("utf-8", errors="replace")
+
+
+def lignes_de_l_entree(projet: config.Projet, e: EntreePropre) -> list[str]:
+    """Une entrée telle que le dossier la donne : son titre, l'adaptateur qui
+    la porte quand le projet en a plusieurs, son `about`, puis la sortie de
+    sa commande ou son chemin ; mal formée, ce qui ne va pas, sans rien
+    lancer."""
+    a = e.adaptateur
+    if e.defauts:
+        titre = e.valeur("title")
+        nom = trad(" (« {titre} »)", titre=" ".join(titre.split())) if _texte(titre) else ""
+        return [trad("### Une entrée mal formée"), "",
+                trad("La table n° {rang} de `[[direction_review.inputs]]` dans `{chemin}`{nom} : {defauts}. Elle "
+                     "n'est pas lancée ; seul l'humain corrige l'adaptateur, et l'agent le lui dit.",
+                     rang=e.rang, chemin=a.chemin, nom=nom, defauts=" ; ".join(e.defauts))]
+    s = [f"### {' '.join(e.valeur('title').split())}", ""]
+    if projet.plusieurs_adaptateurs:
+        s += [trad("Déclarée par l'adaptateur `{nom}` (`{chemin}`).", nom=a.nom, chemin=a.chemin), ""]
+    if _texte(e.valeur("about")):
+        s += [e.valeur("about").strip(), ""]
+    if "path" in e.table:
+        chemin = e.valeur("path")
+        cible = projet.racine / chemin
+        if cible.is_dir():
+            s.append(trad("À lire : {chemin}, un dossier.", chemin=code_en_ligne(chemin)))
+        elif cible.exists():
+            s.append(trad("À lire : {chemin}, un fichier.", chemin=code_en_ligne(chemin)))
+        else:
+            s.append(trad("{chemin} manque : l'entrée ne montre rien.", chemin=code_en_ligne(chemin)))
+        return s
+    commande = e.valeur("command")
+    delai = e.valeur("timeout") if "timeout" in e.table else DELAI
+    code, sortie = lancer_l_entree(projet.racine, commande, delai)
+    montree = code_en_ligne(commande)
+    sortie = sortie.rstrip()
+    if code == 0:
+        taille = len(sortie.encode("utf-8"))
+        if not sortie:
+            return s + [trad("{commande} n'a rien imprimé.", commande=montree)]
+        s += [trad("La sortie de {commande} :", commande=montree), ""] + bloc_de_code(borner(sortie))
+        if taille > SORTIE_MAX:
+            s += ["", trad("Sortie coupée : ses {max} premiers octets sur {taille}.", max=SORTIE_MAX, taille=taille)]
+        return s
+    echec = (trad("{commande} a dépassé son délai de {delai} s", commande=montree, delai=delai) if code is None
+             else trad("{commande} a rendu {code}", commande=montree, code=code))
+    if not sortie:
+        return s + [trad("{echec}, sans rien imprimer.", echec=echec)]
+    queue = borner("\n".join(sortie.splitlines()[-LIGNES_D_ECHEC:]), fin=True)
+    return s + [trad("{echec} ; ses dernières lignes :", echec=echec), ""] + bloc_de_code(queue)
+
+
+def lignes_des_entrees_propres(projet: config.Projet, entrees: list[EntreePropre]) -> list[str]:
+    """La section des entrées propres au projet ; rien sans entrée."""
+    if not entrees:
+        return []
+    s = ["", trad("## Les entrées propres au projet"), "",
+         trad("Des mesures du domaine du projet, que déclarent ses adaptateurs (`[[direction_review.inputs]]`) : "
+              "chacune dit ce qu'elle mesure, et se lit contre le but écrit.")]
+    for e in entrees:
+        s += [""] + lignes_de_l_entree(projet, e)
+    return s
+
+
 def dossier(projet: config.Projet) -> str:
     """Ce que reçoit le relecteur de la revue de cap, qui n'a pas la
     conversation, en Markdown."""
@@ -242,6 +438,14 @@ def dossier(projet: config.Projet) -> str:
           trad("La mesure de tout le reste. Un projet qui ne l'a écrit nulle part reçoit d'abord cette suggestion : "
                "l'écrire."), ""]
     s += [f"- {x}" for x in sources_du_but(projet, mem)] or [trad("- rien : aucun de ces fichiers n'existe")]
+    entrees = entrees_propres(projet)
+    s += lignes_des_entrees_propres(projet, entrees)
+    rendre = trad("Au plus trois suggestions, la plus utile d'abord, chacune avec ce qu'elle propose, sa preuve "
+                  "(chiffrée, avec les identifiants, commits et commandes qui la redonnent) et ce qu'elle changerait. "
+                  "« Rien à suggérer » est une réponse. Puis, en quelques lignes, ce que tu as regardé sans rien "
+                  "trouver. Interdits : écrire dans le dépôt, ouvrir une entrée, une suggestion sans preuve.")
+    if entrees:
+        rendre += " " + trad("Une preuve peut citer une entrée propre au projet par son titre.")
     depuis = f"{revue.commit[:10]}..HEAD " if revue is not None and revue.commit else ""
     s += ["", trad("## Les commandes du reste"), "",
           trad("Le reste se lit par ses commandes, pas en entier :"), "",
@@ -253,11 +457,7 @@ def dossier(projet: config.Projet) -> str:
           trad("- le journal, par mot : `grep -rn \"<mot>\" {journal}/` ;", journal=projet.chemins.journal),
           trad("- les décisions : `python3 .socle/socle show --index decisions` ; une entrée : `python3 "
                ".socle/socle show <ID>`."),
-          "", trad("## Ce que tu rends"), "",
-          trad("Au plus trois suggestions, la plus utile d'abord, chacune avec ce qu'elle propose, sa preuve "
-               "(chiffrée, avec les identifiants, commits et commandes qui la redonnent) et ce qu'elle changerait. "
-               "« Rien à suggérer » est une réponse. Puis, en quelques lignes, ce que tu as regardé sans rien "
-               "trouver. Interdits : écrire dans le dépôt, ouvrir une entrée, une suggestion sans preuve."),
+          "", trad("## Ce que tu rends"), "", rendre,
           "", trad("## Le champ de l'entrée du journal"), ""]
     valeur = memoire.valeur_de_revue_de_cap(mem)
     if valeur:

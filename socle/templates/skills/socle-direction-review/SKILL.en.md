@@ -34,10 +34,12 @@ python3 .socle/socle direction
 
 It gives the window (since the last review, or the whole history for the
 first one), the files where the project writes its goal, the computed
-share of the backlog over the window, the commands for the rest, what the
-reviewer returns, and the value of the journal entry's `direction-review`
-field. The reviewer receives the whole file, nothing else from the
-conversation.
+share of the backlog over the window, the project's own inputs that its
+adapters declare (`[[direction_review.inputs]]`), the commands for the
+rest, what the reviewer returns, and the value of the journal entry's
+`direction-review` field. The reviewer receives the whole file, nothing
+else from the conversation. An input that the file says is malformed,
+the agent tells the human, who alone can correct the adapter.
 
 ## Its instructions
 

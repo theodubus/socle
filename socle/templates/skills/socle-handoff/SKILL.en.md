@@ -37,6 +37,7 @@ at a bound.
 | Batch delivered | right away: the next minute |
 | Tidying up ten points from a limit (`socle-batch`) | the reset of that window, plus five minutes |
 | Before a wait of more than an hour (a long CI, a given time) | the end of the wait |
+| Before waiting for the human's answer | none: without `--scheduled` |
 
 A shorter wait runs in the background, control handed back.
 
@@ -49,8 +50,7 @@ command computes this time, or takes the one the human asks for
 (`--start`): with `--scheduled`, `--usage <five hours>@<reset>,<week>@<reset>`, read as for
 the wake-ups (`--help`). The cost is the largest
 of the last three measured closed batches; without a measure, `--cost
-<five hours>,<week>` gives it. A batch that fits in no whole window is
-refused: split it.
+<five hours>,<week>` gives it.
 
 ## The bounds
 

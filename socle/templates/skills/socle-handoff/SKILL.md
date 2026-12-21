@@ -37,6 +37,7 @@ et à une borne.
 | Lot livré | tout de suite : la minute qui suit |
 | Rangement à dix points d'une limite (`socle-batch`) | la remise à zéro de cette fenêtre, plus cinq minutes |
 | Avant une attente de plus d'une heure (une CI longue, une heure donnée) | la fin de l'attente |
+| Avant d'attendre la réponse de l'humain | aucune : sans `--scheduled` |
 
 Une attente plus courte part en arrière-plan, la main rendue.
 
@@ -50,8 +51,7 @@ cette heure, ou prend celle que l'humain demande (`--start`) : avec `--scheduled
 zéro>,<semaine>@<remise à zéro>`, lues comme pour les réveils
 (`--help`). Le coût est le plus grand des trois
 derniers lots clos mesurés ; sans mesure, `--cost <cinq heures>,<semaine>`
-le donne. Un lot qui ne tient dans aucune fenêtre entière est refusé :
-le découper.
+le donne.
 
 ## Les bornes
 

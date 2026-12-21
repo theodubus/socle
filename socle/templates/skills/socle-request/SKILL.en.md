@@ -65,6 +65,15 @@ never choosing it.
    (`python3 .socle/socle url D-NNNN`) in the conversation. Work on
    something else while waiting for the answer (policy, point 8).
 
+## Waiting for the answer
+
+A request posed, or a question in the conversation: the turn that ends
+on waiting for the answer, which has no set time, first prepares the
+handoff (the `socle-handoff` skill), with no start time. The human
+answers here, or in a new session, where they write "resume", then
+their answer; the recap tells them both. If they answer here, the
+session removes the handoff in its first commit, and carries on.
+
 ## Relaying an answer
 
 1. Write the human's exact text into a file.
