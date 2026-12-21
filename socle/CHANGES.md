@@ -15,6 +15,31 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-f — La part calculée de la revue de cap dit ce qui reste ouvert, et voit les besoins passés par la réserve
+
+Le dossier écrivait « entrées ouvertes : N » pour tout ce qui s'était
+ouvert pendant la fenêtre, même clos depuis : à la première revue d'un
+projet, le nombre se lisait comme le backlog ouvert d'aujourd'hui. Une
+ligne le suit désormais, « dont encore ouvertes aujourd'hui ». La réserve
+ne se comparait qu'entre les deux bouts de la fenêtre : un besoin entré
+puis sorti entre eux ne comptait nulle part, et à la première revue,
+comparée à une mémoire vide, rien n'en sortait jamais. Les besoins dont
+un fichier du backlog a porté le champ `réserve` dans un commit de la
+fenêtre comptent maintenant parmi les entrés et les sortis.
+
+À faire : rien ; la prochaine revue de cap lit ces lignes.
+
+## 2026-12-21-e — Le dossier de la revue de cap mène aux consignes en vigueur, où l'humain écrit souvent le but
+
+Les sources du but, dans le dossier de la revue de cap, étaient le
+fichier d'instructions, la mémoire canonique, les jalons ouverts et les
+archives : jamais les consignes, alors que l'humain y dicte souvent le
+but du projet, mot pour mot. Le relecteur ne le recevait que si une
+entrée propre de l'adaptateur le citait. Le fichier des consignes y
+figure désormais, dès qu'une consigne est en vigueur.
+
+À faire : rien ; la prochaine revue de cap le lit.
+
 ## 2026-12-21-d — Une session que la reprise garderait pour du travail non poussé se juge d'abord sur son dernier message
 
 La reprise gardait toute session finie qui avait du travail non poussé :

@@ -2973,6 +2973,7 @@ MESSAGES: dict[str, str] = {
     "jalons": "milestones",
     ", et {n} autre(s)": ", and {n} other(s)",
     "- entrées ouvertes : {n}": "- entries opened: {n}",
+    "- dont encore ouvertes aujourd'hui : {n}": "- of which still open today: {n}",
     "- entrées closes : {faites} faites, {abandonnees} abandonnées":
         "- entries closed: {faites} done, {abandonnees} abandoned",
     "- besoins rouverts, clos alors et ouverts aujourd'hui : {ids}":
@@ -5177,6 +5178,8 @@ MESSAGES: dict[str, str] = {
         "repository, opening an entry, a suggestion without evidence.",
     "## Le champ de l'entrée du journal": "## The journal entry's field",
     "`{chemin}`, sa partie qui précède la section du socle": "`{chemin}`, its part before the socle's section",
+    "`{chemin}`, les consignes de l'humain en vigueur ({n}), sa parole mot pour mot":
+        "`{chemin}`, the human's directives in force ({n}), their words verbatim",
     "le jalon ouvert {id} — {titre}": "the open milestone {id} — {titre}",
     "Première revue : aucune entrée du journal ne porte le champ `{champ}` ; la fenêtre est tout l'historique.":
         "First review: no journal entry carries the `{champ}` field; the window is the whole history.",

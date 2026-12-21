@@ -85,8 +85,13 @@ def limites_superficielles(dossier: Path) -> set[str]:
 
 def sources_du_but(projet: config.Projet, mem: memoire.Memoire) -> list[str]:
     """Où le projet écrit son but, parmi ce qui existe : le fichier
-    d'instructions, la mémoire canonique, les jalons ouverts et ce que
-    garde `memory/archives/` (le document de cadrage)."""
+    d'instructions, la mémoire canonique, les consignes de l'humain en
+    vigueur, sa parole mot pour mot, où il dit souvent le but (B-0481), les
+    jalons ouverts et ce que garde `memory/archives/` (le document de
+    cadrage). Les consignes privées n'y sont pas : le dossier ne nomme que
+    la mémoire publique."""
+    from socle import state as etat
+
     racine, ch = projet.racine, projet.chemins
     res = []
     nom = next((n for n in (config.INSTRUCTIONS, "CLAUDE.md") if (racine / n).is_file()), None)
@@ -94,6 +99,10 @@ def sources_du_but(projet: config.Projet, mem: memoire.Memoire) -> list[str]:
         res.append(trad("`{chemin}`, sa partie qui précède la section du socle", chemin=nom))
     if (racine / ch.canonique).is_file():
         res.append(f"`{ch.canonique}`")
+    consignes = etat.consignes_en_vigueur(mem, ch.consignes)
+    if consignes:
+        res.append(trad("`{chemin}`, les consignes de l'humain en vigueur ({n}), sa parole mot pour mot",
+                        chemin=ch.consignes, n=len(consignes)))
     g = memoire.Graphe(mem)
     for j in memoire.jalons_ouverts(g):
         res.append(trad("le jalon ouvert {id} — {titre}", id=j, titre=g.entrees[j].titre))
@@ -118,6 +127,7 @@ class Part:
     d'aujourd'hui, chaque mesure par identifiants."""
 
     ouvertes: dict[str, list[str]]
+    restent_ouvertes: dict[str, list[str]]
     faites: dict[str, list[str]]
     abandonnees: dict[str, list[str]]
     rouverts: list[str]
@@ -125,14 +135,17 @@ class Part:
     taches_deplacees: list[tuple[str, str, str]]
     reserve_avant: list[str]
     reserve_apres: list[str]
+    # Les besoins passés par la réserve pendant la fenêtre, absents de ses
+    # deux bouts : entrés, puis sortis (B-0482).
+    traversees: tuple[str, ...] | list[str] = ()
 
     @property
     def entres_en_reserve(self) -> list[str]:
-        return [i for i in self.reserve_apres if i not in self.reserve_avant]
+        return sorted({i for i in self.reserve_apres if i not in self.reserve_avant} | set(self.traversees))
 
     @property
     def sortis_de_reserve(self) -> list[str]:
-        return [i for i in self.reserve_avant if i not in self.reserve_apres]
+        return sorted({i for i in self.reserve_avant if i not in self.reserve_apres} | set(self.traversees))
 
 
 def _backlog(mem: memoire.Memoire) -> dict[str, memoire.Entree]:
@@ -147,12 +160,48 @@ def _lot_des_taches(entrees: dict[str, memoire.Entree]) -> dict[str, str]:
             for d in memoire.dependances(e) if memoire.type_d_id(d) == "T"}
 
 
-def part_calculee(avant: memoire.Memoire, apres: memoire.Memoire) -> Part:
+# Un fichier du backlog dans un diff de `git log -p`, et l'identifiant que
+# son nom porte.
+FICHIER_DU_DIFF = re.compile(r"^(?:\+\+\+ b/|--- a/)(?P<chemin>\S+)$")
+ID_DU_FICHIER = re.compile(r"^(?P<id>B-\d+)(?:-|\.md$)")
+
+
+def passes_en_reserve(projet: config.Projet, depuis: str | None) -> set[str]:
+    """Les besoins dont un fichier du backlog public a porté le champ
+    `réserve` dans un commit de la fenêtre, depuis `depuis` (tout
+    l'historique sans lui) : passés par la réserve, même s'ils n'y sont ni
+    au début ni à la fin (B-0482). Un seul `git log`, sans recharger la
+    mémoire de chaque commit. Un besoin passé par la réserve sans ce champ,
+    à placer, n'y est pas : la ligne de la réserve le tait. Sans git, ou
+    sur une erreur, rien."""
+    dossier = projet.chemins.backlog
+    plage = [f"{depuis}..HEAD"] if depuis else ["HEAD"]
+    r = subprocess.run(["git", "log", "--format=", "-p", "-U0", "--no-color", "--no-ext-diff",
+                        "-G", "serve[[:space:]]*:", *plage, "--", dossier],
+                       cwd=projet.racine, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        return set()
+    vus, courant = set(), None
+    for ligne in r.stdout.splitlines():
+        m = FICHIER_DU_DIFF.match(ligne)
+        if m:
+            nom = ID_DU_FICHIER.match(m["chemin"].rsplit("/", 1)[-1])
+            courant = nom["id"] if nom else None
+            continue
+        if courant and ligne[:1] in "+-" and ligne[1:].lstrip().startswith(">"):
+            if "reserve" in memoire.parser_meta([ligne[1:]]):
+                vus.add(courant)
+    return vus
+
+
+def part_calculee(avant: memoire.Memoire, apres: memoire.Memoire, passes: set[str] | frozenset = frozenset()) -> Part:
     """Ce qui a changé dans le backlog entre deux mémoires, `avant` celle du
     commit de la dernière revue, vide pour la première : les entrées
-    ouvertes et closes, par forme ; les besoins rouverts ; les lots
-    repoussés, ouverts alors et toujours ouverts ; les tâches passées d'un
-    lot à un autre ; la réserve, alors et aujourd'hui."""
+    ouvertes pendant la fenêtre, et celles qui le restent, et les closes,
+    par forme ; les besoins rouverts ; les lots repoussés, ouverts alors et
+    toujours ouverts ; les tâches passées d'un lot à un autre ; la réserve,
+    alors et aujourd'hui, et les besoins que `passes` dit passés par elle
+    entre les deux (`passes_en_reserve`)."""
     a, b = _backlog(avant), _backlog(apres)
     clos = memoire.BACKLOG_CLOS
 
@@ -163,8 +212,11 @@ def part_calculee(avant: memoire.Memoire, apres: memoire.Memoire) -> Part:
     ouvertes = [i for i in b if i not in a]
     closes = [i for i in b if b[i].statut in clos and (i not in a or a[i].statut not in clos)]
     lots_a, lots_b = _lot_des_taches(a), _lot_des_taches(b)
+    reserve_a = sorted(e.id for e in memoire.reserve(memoire.Graphe(avant)))
+    reserve_b = sorted(e.id for e in memoire.reserve(memoire.Graphe(apres)))
     return Part(
         ouvertes=par_forme(ouvertes),
+        restent_ouvertes=par_forme(i for i in ouvertes if b[i].statut not in clos),
         faites=par_forme(i for i in closes if b[i].statut == "fait"),
         abandonnees=par_forme(i for i in closes if b[i].statut == "abandonne"),
         rouverts=sorted(i for i in b if memoire.est_besoin(b[i]) and b[i].statut not in clos
@@ -172,8 +224,10 @@ def part_calculee(avant: memoire.Memoire, apres: memoire.Memoire) -> Part:
         lots_repousses=sorted(i for i in b if memoire.est_lot(b[i]) and b[i].statut not in clos
                               and i in a and a[i].statut not in clos),
         taches_deplacees=sorted((t, lots_a[t], lots_b[t]) for t in lots_b if t in lots_a and lots_a[t] != lots_b[t]),
-        reserve_avant=sorted(e.id for e in memoire.reserve(memoire.Graphe(avant))),
-        reserve_apres=sorted(e.id for e in memoire.reserve(memoire.Graphe(apres))),
+        reserve_avant=reserve_a,
+        reserve_apres=reserve_b,
+        traversees=sorted(i for i in passes if memoire.type_d_id(i) == "B"
+                          and i not in reserve_a and i not in reserve_b),
     )
 
 
@@ -195,6 +249,7 @@ def lignes_de_la_part(part: Part) -> list[str]:
     """La part calculée telle que le dossier la donne, une mesure par ligne."""
     return [
         trad("- entrées ouvertes : {n}", n=_par_forme(part.ouvertes)),
+        trad("- dont encore ouvertes aujourd'hui : {n}", n=_par_forme(part.restent_ouvertes)),
         trad("- entrées closes : {faites} faites, {abandonnees} abandonnées", faites=_par_forme(part.faites),
              abandonnees=_par_forme(part.abandonnees)),
         trad("- besoins rouverts, clos alors et ouverts aujourd'hui : {ids}", ids=_ids(part.rouverts)),
@@ -433,7 +488,8 @@ def dossier(projet: config.Projet) -> str:
         avant = memoire.Memoire.charger(projet.racine, rev=revue.commit)
         s.append(trad("Le backlog d'aujourd'hui, comparé à celui du commit de la dernière revue ({commit}). Si les "
                       "ouvertures rattrapent les fermetures, c'est la première suggestion.", commit=revue.commit[:10]))
-    s += [""] + lignes_de_la_part(part_calculee(avant, mem))
+    passes = passes_en_reserve(projet, revue.commit if revue else None)
+    s += [""] + lignes_de_la_part(part_calculee(avant, mem, passes))
     s += ["", trad("## Le but écrit"), "",
           trad("La mesure de tout le reste. Un projet qui ne l'a écrit nulle part reçoit d'abord cette suggestion : "
                "l'écrire."), ""]
