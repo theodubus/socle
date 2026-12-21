@@ -15,6 +15,18 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-21-n — Un `#[cfg(test)]` sur un champ ou une instruction ne fait plus passer le code qui suit pour du test
+
+En Rust, le `#[cfg(test)]` d'un champ de structure ou d'une instruction
+faisait lire le bloc suivant entier, un `impl` par exemple, comme un module
+de tests : `tests.regression` posait ce code sur le commit parent, où il ne
+compilait pas, et refusait un correctif juste. L'attribut ne couvre plus que
+l'item qu'il marque : un module, une fonction ou un `impl` en entier ; un
+champ, une instruction ou un `use`, seuls. De même, `tests.creux` ne prend
+plus un `assert!` du code de production pour celui d'une aide de test.
+
+À faire : rien.
+
 ## 2026-12-21-m — Une revue de cap due suffit à programmer la session suivante
 
 En session programmée, `socle handoff write --scheduled` refusait quand

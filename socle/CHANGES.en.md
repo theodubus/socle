@@ -14,6 +14,18 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-21-n — A `#[cfg(test)]` on a field or a statement no longer makes the code after it count as tests
+
+In Rust, the `#[cfg(test)]` of a struct field or of a statement made the
+whole next block, an `impl` for instance, read as a test module:
+`tests.regression` put that code on the parent commit, where it did not
+compile, and refused a correct fix. The attribute now covers only the item
+it marks: a module, a function or an `impl` as a whole; a field, a statement
+or a `use`, alone. Likewise, `tests.creux` no longer takes an `assert!` in
+production code for one in a test helper.
+
+To do: nothing.
+
 ## 2026-12-21-m — A due direction review is enough to schedule the next session
 
 In scheduled-session mode, `socle handoff write --scheduled` refused when
