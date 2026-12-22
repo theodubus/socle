@@ -2114,6 +2114,10 @@ def irreversible(racine: Path, c: commandes.Commande, environnement: dict | None
 FUSION_OUTIL = "mcp__github__merge_pull_request"
 # La fusion d'une pull request par l'API de GitHub (ADR-0126).
 FUSION_API = re.compile(r"/?repos/([^/\s]+)/([^/\s]+)/pulls/\d+/merge")
+# Une pull request elle-même, et les seuls champs que l'agent y corrige
+# (ADR-0160) : `state` la fermerait, `base` changerait où elle fusionne.
+PULL_API = re.compile(r"/?repos/([^/\s]+)/([^/\s]+)/pulls/\d+")
+CHAMPS_CORRIGES = {"title", "body"}
 # Les options de `gh api` qui prennent une valeur, séparée ou collée.
 GH_API_A_VALEUR = {"-X": "methode", "--method": "methode", "-f": "champ", "--raw-field": "champ", "-F": "champ",
                    "--field": "champ", "-H": "", "--header": "", "--input": "input", "--hostname": "", "-q": "",
@@ -2162,6 +2166,29 @@ def _depot_de_l_origine(racine: Path) -> tuple[str, str] | None:
     url = outils.git(racine, "remote", "get-url", "origin", check=False).strip()
     m = re.search(r"[/:]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$", url)
     return (m.group(1).lower(), m.group(2).lower()) if m else None
+
+
+def correction_par_l_api(projet: config.Projet, c: commandes.Commande) -> str | None:
+    """La correction du titre ou de la description d'une pull request par
+    `gh api` en `PATCH` (ADR-0160) : `""` si elle passe, la condition qui
+    manque sinon, `None` pour toute autre commande. L'agent a le droit
+    d'ouvrir la pull request avec ces deux textes ; GitHub garde
+    l'historique de la description."""
+    if c.programme != "gh" or c.argv[1:2] != ["api"]:
+        return None
+    methode, args, champs, entree = _gh_api(c.argv)
+    if methode != "PATCH" or len(args) != 1:
+        return None
+    chemin = PULL_API.fullmatch(args[0])
+    if not chemin:
+        return None
+    if (chemin.group(1).lower(), chemin.group(2).lower()) != _depot_de_l_origine(projet.racine):
+        return trad("le propriétaire et le dépôt du chemin, en toutes lettres, sont ceux de l'origine du clone "
+                    "(`git remote get-url origin`)")
+    if entree or not champs or any("=" not in x or x.split("=", 1)[0] not in CHAMPS_CORRIGES for x in champs):
+        return trad("les seuls champs `title` et `body`, chacun par `-f` ou `-F` (`-F body=@<fichier>` pour un texte "
+                    "long), sans corps lu d'un fichier (`--input`)")
+    return ""
 
 
 def fusion_par_l_api(projet: config.Projet, c: commandes.Commande) -> str | None:
@@ -2423,7 +2450,15 @@ def refus_bash(projet: config.Projet, cmd: str, cwd: str | None = None) -> str |
             return trad("fusion par `gh api` refusée (politique, point 4) : {condition}. La politique permet la fusion de sa propre pull "
                         "request, par `gh api -X PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f sha=<tête>` ; "
                         "`gh pr merge` reste refusé.", condition=fusion)
-        if fusion == "":
+        # Le titre et la description d'une pull request, que l'agent a le
+        # droit d'écrire en l'ouvrant (ADR-0160).
+        correction = correction_par_l_api(projet, c) if action else None
+        if correction:
+            return trad("`gh api -X PATCH` sur une pull request refusé (politique, point 4) : {condition}. L'agent "
+                        "en corrige le titre et la description, par `gh api -X PATCH "
+                        "repos/<propriétaire>/<dépôt>/pulls/<n> -f title=<titre> -F body=@<fichier>` ; la fermer, "
+                        "la rouvrir ou changer sa base revient à l'humain.", condition=correction)
+        if "" in (fusion, correction):
             action = None
         action = action or next(
             (" ".join(c.argv)[:120] for m in en_plus if re.search(m, " ".join(c.argv))), None)
@@ -3547,9 +3582,9 @@ def juger_avant_commit(projet: config.Projet, etage: str) -> int:
     base = base_du_commit(projet.racine)
     # On juge ce qui sera commité : l'index, figé en arbre par `write-tree`,
     # et non les fichiers sur disque, qui peuvent cacher un défaut indexé ou
-    # en montrer un qui ne sera pas commité.
+    # en montrer un qui ne sera pas commité ; ses garde-fous avec (ADR-0161).
     index = outils.arbre_de_l_index(projet.racine)
-    ctx = contexte.Contexte(projet, etage="git", base=base, tete=index, rapide=True)
+    ctx = contexte.Contexte(projet.juge_a(index), etage="git", base=base, tete=index, rapide=True)
     rapport = contexte.executer(ctx)
     if not rapport.reussi and mise_a_jour_en_cours(projet):
         # Une mise à jour pas encore commitée : le moteur neuf de l'arbre
@@ -3557,8 +3592,8 @@ def juger_avant_commit(projet: config.Projet, etage: str) -> int:
         # à la CI (ADR-0115).
         depart = outils.git(projet.racine, "rev-parse", "--verify", "-q", "HEAD", check=False).strip()
         if depart:
-            reference = contexte.executer(contexte.Contexte(projet, etage="git", base=base, tete=depart,
-                                                            rapide=True))
+            reference = contexte.executer(contexte.Contexte(projet.juge_a(depart), etage="git", base=base,
+                                                            tete=depart, rapide=True))
             _dire_mise_a_jour(ecarter_deja_commites(rapport, reference))
     if not rapport.reussi:
         tracer_refus(projet.racine, etage, ",".join(rapport.controles_en_echec()))
@@ -3945,7 +3980,7 @@ def code_sans_test(projet: config.Projet, message: str) -> str | None:
 
     base = outils.base_de_travail(projet.racine)
     index = outils.arbre_de_l_index(projet.racine)
-    ctx = contexte.Contexte(projet, etage="git", base=base, tete=index, rapide=True, message=message)
+    ctx = contexte.Contexte(projet.juge_a(index), etage="git", base=base, tete=index, rapide=True, message=message)
     r = Rapport()
     try:
         controles_tests.code_teste(ctx, r)
@@ -4057,8 +4092,8 @@ def plage_poussee(projet: config.Projet, lignes: list[str], arbre: bool = False)
     contexte.charger_controles()
     ids = [c.id for c in contexte.selectionner("ci", rapide=True) if c.base]
     for _, base, local, _ in _plages_qui_partent(projet, lignes):
-        ctx = contexte.Contexte(projet, etage="ci", base=base, tete=None if arbre else local, rapide=True,
-                                avant_push=True)
+        ctx = contexte.Contexte(projet if arbre else projet.juge_a(local), etage="ci", base=base,
+                                tete=None if arbre else local, rapide=True, avant_push=True)
         rapport.fusionner(contexte.executer(ctx, ids))
     return rapport
 
@@ -4173,19 +4208,20 @@ def git_pre_push(projet: config.Projet) -> int:
     # On juge ce qui part : le dernier commit, et non l'arbre, dont un
     # changement non commité ne part pas. Une mise à jour en session cloud y
     # laisse ses fichiers protégés en attendant la validation de l'humain,
-    # que la demande poussée ici lui permet de lire (B-0115).
+    # que la demande poussée ici lui permet de lire (B-0115). Les garde-fous
+    # qui jugent sont ceux de ce commit, pas ceux de l'arbre (ADR-0161).
     tete = outils.git(projet.racine, "rev-parse", "HEAD", check=False).strip() or None
     # Ce qui part se juge pour les branches qui le reçoivent : une branche
     # jetable extraite qu'on pousse ailleurs ne relâche rien (D-0087).
-    ctx = contexte.Contexte(projet, etage="git", base=base, tete=tete, rapide=True,
+    ctx = contexte.Contexte(projet.juge_a(tete), etage="git", base=base, tete=tete, rapide=True,
                             branches=branches_envoyees(lignes))
     rapport = contexte.executer(ctx)
     if not rapport.reussi and base and tete and mise_a_jour_en_cours(projet):
         # Une mise à jour pas encore commitée : le moteur neuf de l'arbre
         # juge aussi la base, et ce qu'il y trouve déjà est laissé à la CI
         # (ADR-0115).
-        reference = contexte.executer(contexte.Contexte(projet, etage="git", base=base, tete=base, rapide=True,
-                                                        branches=branches_envoyees(lignes)))
+        reference = contexte.executer(contexte.Contexte(projet.juge_a(base), etage="git", base=base, tete=base,
+                                                        rapide=True, branches=branches_envoyees(lignes)))
         _dire_mise_a_jour(ecarter_deja_commites(rapport, reference))
     for constat in plage_poussee(projet, lignes).constats:
         if constat not in rapport.constats:

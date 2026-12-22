@@ -199,6 +199,24 @@ class Projet:
             p.autres_adaptateurs.append(Adaptateur(Path(chemin).stem, chemin, donnees))
         return p
 
+    def juge_a(self, rev: str | None) -> "Projet":
+        """Le projet avec les garde-fous et les adaptateurs de la révision
+        `rev`, un commit ou l'arbre de l'index : un hook git juge ce qui part
+        avec les réglages qui partent, et non ceux que l'arbre de travail
+        garde sans les commiter (ADR-0161). Les deux ensemble : un langage
+        que l'installeur ajoute pose son adaptateur, et ses modules « à
+        mesurer » dans les garde-fous. Le projet tel quel sans révision, ou
+        si elle n'a pas de garde-fous."""
+        if not rev or outils.lire_a(self.racine, rev, self.chemins.garde_fous) is None:
+            return self
+        la = Projet.charger(self.racine, rev)
+        de_l_arbre = (self.chemins.lock, self.chemins.politique)
+        return dataclasses.replace(
+            self, garde_fous=la.garde_fous, adaptateur=la.adaptateur or self.adaptateur,
+            autres_adaptateurs=la.autres_adaptateurs,
+            erreurs_config=[e for e in self.erreurs_config if e[0] in de_l_arbre]
+            + [e for e in la.erreurs_config if e[0] not in de_l_arbre])
+
     # --- adaptateurs ----------------------------------------------------
 
     @property

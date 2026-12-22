@@ -472,6 +472,13 @@ def protege_en_attente(a: Atelier, c: Path) -> None:
     (c / ".github/CODEOWNERS").write_text(nouveau)
 
 
+def _relever_un_budget(c: Path, defaire: bool = False) -> None:
+    """Le budget du chantier actif relevé dans les garde-fous de l'arbre, ou
+    remis comme avant."""
+    avant, apres = (f'"memory/active.md" = {{ max_bytes = {n} }}' for n in (1600, 60000))
+    remplacer(c, ".socle/guardrails.toml", *((apres, avant) if defaire else (avant, apres)))
+
+
 def _valeur_en_attente(a: Atelier, c: Path) -> None:
     """La valeur attendue de `test_double` changée dans l'arbre, sous la
     demande poussée qui nomme le test (D-0147)."""
@@ -777,6 +784,14 @@ def _demande_nommant_la_cle(a: "Atelier", c: Path) -> str:
     return demande_bonne(a, c).replace(
         "## Où regarder", "- `staleness.active_days` — la péremption du chantier actif, de 7 à 14 jours.\n\n"
                           "## Où regarder", 1)
+
+
+def _cle_en_attente(a: "Atelier", c: Path) -> None:
+    """La clé `staleness.active_days` assouplie dans l'arbre, sous la demande
+    poussée qui la cite (ADR-0162)."""
+    (c / "memory/requests/D-0001-refactor.md").write_text(_demande_nommant_la_cle(a, c))
+    pousser(a, c, "La demande")
+    remplacer(c, ".socle/guardrails.toml", "active_days = 7", "active_days = 14")
 
 
 def _pousser_la_reponse(a: "Atelier", c: Path, avec_le_test: bool, cle: bool = False) -> tuple[int, str]:
@@ -1536,6 +1551,16 @@ def _cas() -> list[Cas]:
         remplacer(c, ".socle/guardrails.toml", '"memory/active.md" = { max_bytes = 1600 }', '"memory/active.md" = { max_bytes = 60000 }')
         return etage_ci(a, c)
 
+    @defaut("budget-releve-puis-defait-dans-l-arbre", "budget de mémoire relevé dans l'index, l'arbre remis comme avant",
+            "git", "cliquet.garde-fous")
+    def _(a, c):
+        # Les garde-fous qui jugent sont ceux qui partent (ADR-0161).
+        _relever_un_budget(c)
+        a.git(c, "add", ".socle/guardrails.toml")
+        _relever_un_budget(c, defaire=True)
+        r = a.run(c, "git", "commit", "-q", "-m", "essai")
+        return "" if r.returncode == 0 else r.stdout + r.stderr
+
     @defaut("seuil-rapide-releve", "seuil de durée des étapes rapides relevé", "ci", "cliquet.garde-fous")
     def _(a, c):
         remplacer(c, ".socle/guardrails.toml", "fast_max_seconds = 300", "fast_max_seconds = 900")
@@ -1709,6 +1734,23 @@ def _cas() -> list[Cas]:
         a.commit(c, "Le test suit")
         r = a.socle(c, "check", "--stage", "ci", "--base", "origin/main", env=ci_exigee(a, c))
         return "" if r.returncode == 0 else r.stdout + r.stderr
+
+    @defaut("garde-fou-en-attente-a-la-ci", "garde-fou assoupli et commité sous une demande en attente, la CI du "
+            "socle exigée", "ci", "cliquet.garde-fous")
+    def _(a, c):
+        # ADR-0162 : il se commite et se pousse, mais la CI le refuse
+        # jusqu'à la réponse de l'humain.
+        _cle_en_attente(a, c)
+        a.commit(c, "Le seuil suit")
+        r = a.socle(c, "check", "--stage", "ci", "--base", "origin/main", env=ci_exigee(a, c))
+        return "" if r.returncode == 0 else r.stdout + r.stderr
+
+    @defaut("garde-fou-sans-demande-ci-exigee", "garde-fou assoupli sans demande, la CI du socle exigée", "git",
+            "cliquet.garde-fous")
+    def _(a, c):
+        # La tolérance d'ADR-0162 ne vaut que sous une demande poussée.
+        _relever_un_budget(c)
+        return etage_git(a, c, env=ci_exigee(a, c))
 
     @defaut("valeur-attendue-sans-demande-ci-exigee", "valeur attendue commitée sans demande, la CI du socle "
             "exigée", "git", "tests.attendus")
@@ -4771,6 +4813,22 @@ def _temoins() -> list[tuple[str, Callable]]:
         env = ci_exigee(a, c)
         return (etage_push(a, c, hooks=False, env=env) or etage_git(a, c, env=env)
                 or etage_push(a, c, env=env))
+
+    @temoin("un garde-fou assoupli sous une demande en attente, poussée, la CI du socle exigée : il se commite et se "
+            "pousse")
+    def _(a, c):
+        _cle_en_attente(a, c)
+        env = ci_exigee(a, c)
+        return (etage_push(a, c, hooks=False, env=env) or etage_git(a, c, env=env)
+                or etage_push(a, c, env=env))
+
+    @temoin("des garde-fous assouplis dans l'arbre, non commités : un commit sain se commite et se pousse")
+    def _(a, c):
+        maj_memoire(c)
+        a.git(c, "add", "memory/active.md")
+        _relever_un_budget(c)
+        r = a.run(c, "git", "commit", "-q", "-m", "essai")
+        return (r.stdout + r.stderr if r.returncode else "") or etage_push(a, c)
 
     @temoin("un push relu par l'humain, son accord relayé avec son texte exact, passe le hook de l'agent")
     def _(a, c):

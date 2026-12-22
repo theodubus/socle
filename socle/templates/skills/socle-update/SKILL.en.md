@@ -47,9 +47,9 @@ directives.
 5. Follow the installer's "What now" steps, in their order, and the
    project's case: in a cloud session, the request that cites each
    changed protected file (`python3 .socle/socle new request
-   "<decision>" --protected`), pushed alone, then those files committed
-   and pushed, so that the human reads them in the pull request before
-   answering.
+   "<decision>" --protected`), and the key of each guardrail that has to be
+   loosened, pushed alone, then those files committed and pushed, so that
+   the human reads them in the pull request before answering.
 6. Open the pull request if there is none, and give the human the
    request's link.
 7. Once the answer is recorded and pushed: `python3 .socle/socle ci`

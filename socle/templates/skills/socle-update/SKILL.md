@@ -49,9 +49,9 @@ ne s'en écrit dans les consignes du projet.
 5. Suivre les étapes « Et maintenant » de l'installeur, dans leur
    ordre, et le cas du projet : en session cloud, la demande qui cite
    chaque fichier protégé changé (`python3 .socle/socle new request
-   "<décision>" --protected`), poussée seule, puis ces fichiers commités
-   et poussés, pour que l'humain les lise dans la pull request avant de
-   répondre.
+   "<décision>" --protected`), et la clé de chaque garde-fou qu'il faut
+   assouplir, poussée seule, puis ces fichiers commités et poussés, pour
+   que l'humain les lise dans la pull request avant de répondre.
 6. Ouvrir la pull request s'il n'y en a pas, et donner à l'humain le
    lien de la demande.
 7. Sa réponse consignée et poussée : `python3 .socle/socle ci` passe ;

@@ -316,7 +316,10 @@ repos/<owner>/<repo>/pulls/<n>/merge -f sha=<its head>`: the origin's
 repository, written out, and its head commit, which it has pushed;
 GitHub then merges only the pull request whose head it is.
 `gh pr merge`, any other `PUT`, `PATCH` or `DELETE` through `gh api`,
-force push and push to the default branch stay refused. The line freezes the list: a tool the
+force push and push to the default branch stay refused, except correcting
+the title and description of one of the repository's pull requests,
+allowed under any policy: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`,
+with only the `title` and `body` fields. The line freezes the list: a tool the
 engine later adds to its own is not refused in the project until you have
 copied it into the line, which the release note that adds it will say.
 Removing the line gives the merge back to the human.
@@ -452,11 +455,12 @@ word for word.
   its options.
 - `approve` is the only answer that authorises an action reserved to the
   human.
-- A test it names, deleted or whose expected value changes, or a protected
-  file it cites, may come before your answer: if the default branch
-  requires the socle's CI, it is committed and pushed under the request
-  pushed as is, the CI refusing it until your answer, and you read it in
-  the pull request; otherwise, it waits in the agent's working tree.
+- A test it names, deleted or whose expected value changes, a protected
+  file it cites, or a loosened guardrail whose key it cites, may come
+  before your answer: if the default branch requires
+  the socle's CI, it is committed and pushed under the request pushed as
+  is, the CI refusing it until your answer, and you read it in the pull
+  request; otherwise, it waits in the agent's working tree.
 - `insufficient-context` sends the request back to the agent, which
   rewrites it.
 - From a terminal:
@@ -607,8 +611,9 @@ refused, the commit leaves its changes in the index, and `git commit`
 resumes it. A merge commit is judged against the base it will have once
 made. During a `git rebase`, prepare-commit-msg judges nothing, and `git
 am` runs none of these hooks: their commits are judged at push, by the pre-push hook, which judges the
-range being sent, then in CI. The human's commits go only through the
-hooks git runs.
+range being sent, then in CI. Each judges with the guardrails and the
+adapters of what it judges, the index or the commit being sent, not with those the working tree
+keeps uncommitted. The human's commits go only through the hooks git runs.
 
 **Measuring what a session cost.** When a Claude Code session used up
 its usage limits faster than expected, or before changing the way a
@@ -660,7 +665,9 @@ refuse it: that refusal stops once the protected files are committed, with
 the new engine. If the default
 branch requires the socle CI, the agent commits and pushes these files as
 soon as the request is pushed: the CI stays red until the approval, and the
-human reads them in the pull request before answering. The engine's
+human reads them in the pull request before answering. A guardrail the
+update forces to loosen, a budget for instance, goes the same way if the
+request cites its key. The engine's
 public repository is cloned without being added to the session. An update
 keeps the project's guardrails as they are, and names the settings that
 have appeared in the template since: the agent declares there the ones the

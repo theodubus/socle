@@ -327,7 +327,10 @@ def cle_intacte(ctx, parent: str, cle: str) -> bool:
 @controle("cliquet.garde-fous", base=True)
 def cliquet(ctx, r):
     """Durcir un garde-fou est libre ; l'assouplir exige une demande validée
-    qui cite la clé (politique, point 1)."""
+    qui cite la clé (politique, point 1). Sous une demande poussée qui la
+    cite et attend sa réponse, il se commite et se pousse comme un fichier
+    protégé, si la branche par défaut exige la CI du socle : l'humain le lit
+    dans la pull request, et la CI le refuse jusqu'à sa réponse (ADR-0162)."""
     avant = ctx.projet_base.garde_fous if ctx.projet_base else {}
     if not avant:
         return  # installation : rien à comparer
@@ -342,6 +345,17 @@ def cliquet(ctx, r):
             r.avertir("cliquet.garde-fous", trad("assouplissement validé par {id} : {cle} — {pourquoi}",
                                                  id=d.id, cle=cle, pourquoi=pourquoi),
                       ctx.projet.chemins.garde_fous)
+        elif attente := _en_attente(ctx, cle, au_commit=True):
+            if fusion_gardee(ctx.projet):
+                r.avertir("cliquet.garde-fous", trad("assouplissement en attente de {id} : {cle} — {pourquoi} ; il se "
+                                                     "commite et se pousse, la CI le refuse jusqu'à la réponse de "
+                                                     "l'humain, qui le lit dans la pull request", id=attente.id,
+                                                     cle=cle, pourquoi=pourquoi), ctx.projet.chemins.garde_fous)
+            else:
+                r.avertir("cliquet.garde-fous", trad("assouplissement en attente de {id} : {cle} — {pourquoi} ; le "
+                                                     "tour peut finir, le commit et la CI attendent la réponse de "
+                                                     "l'humain", id=attente.id, cle=cle, pourquoi=pourquoi),
+                          ctx.projet.chemins.garde_fous)
         else:
             faute = trad("assouplissement sans validation humaine : {cle} — {pourquoi}. Émettre une demande qui "
                          "cite `{cle}` ; elle couvrira ce changement une fois validée", cle=cle, pourquoi=pourquoi)

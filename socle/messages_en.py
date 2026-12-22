@@ -158,6 +158,16 @@ MESSAGES: dict[str, str] = {
     "origin`)":
         "the owner and repository of the path, written out, are those of the clone's origin (`git remote get-url "
         "origin`)",
+    "`gh api -X PATCH` sur une pull request refusé (politique, point 4) : {condition}. L'agent en corrige le titre et la "
+    "description, par `gh api -X PATCH repos/<propriétaire>/<dépôt>/pulls/<n> -f title=<titre> -F body=@<fichier>` ; la "
+    "fermer, la rouvrir ou changer sa base revient à l'humain.":
+        "`gh api -X PATCH` on a pull request refused (policy, rule 4): {condition}. The agent corrects its title and "
+        "description, with `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f title=<title> -F body=@<file>`; closing "
+        "it, reopening it or changing its base is up to the human.",
+    "les seuls champs `title` et `body`, chacun par `-f` ou `-F` (`-F body=@<fichier>` pour un texte long), sans corps lu "
+    "d'un fichier (`--input`)":
+        "only the `title` and `body` fields, each with `-f` or `-F` (`-F body=@<file>` for a long text), with no body "
+        "read from a file (`--input`)",
     "un seul champ `sha`, en toutes lettres (`-f sha=<tête>`), sans corps lu d'un fichier (`--input`)":
         "a single `sha` field, written out (`-f sha=<head>`), with no body read from a file (`--input`)",
     "le champ `sha` est le commit de tête du projet (`git rev-parse HEAD`), en entier : GitHub ne fusionne alors que "
@@ -3796,6 +3806,24 @@ MESSAGES: dict[str, str] = {
     "l'humain, qui le lit dans la pull request":
         "{quoi}, awaiting {attente}: it is committed and pushed, the CI refuses it until the human's answer, who "
         "reads it in the pull request",
+    "assouplissement en attente de {id} : {cle} — {pourquoi} ; il se commite et se pousse, la CI le refuse jusqu'à la "
+    "réponse de l'humain, qui le lit dans la pull request":
+        "loosening awaiting {id}: {cle} — {pourquoi}; it is committed and pushed, the CI refuses it until the human's "
+        "answer, who reads it in the pull request",
+    "assouplissement en attente de {id} : {cle} — {pourquoi} ; le tour peut finir, le commit et la CI attendent la "
+    "réponse de l'humain":
+        "loosening awaiting {id}: {cle} — {pourquoi}; the turn may end, the commit and the CI wait for the human's "
+        "answer",
+    "garde-fou assoupli et commité sous une demande en attente, la CI du socle exigée":
+        "guardrail loosened and committed under a pending request, the socle's CI required",
+    "garde-fou assoupli sans demande, la CI du socle exigée":
+        "guardrail loosened without a request, the socle's CI required",
+    "un garde-fou assoupli sous une demande en attente, poussée, la CI du socle exigée : il se commite et se pousse":
+        "a guardrail loosened under a pending request, pushed, the socle's CI required: it is committed and pushed",
+    "budget de mémoire relevé dans l'index, l'arbre remis comme avant":
+        "memory budget raised in the index, the working tree put back as before",
+    "des garde-fous assouplis dans l'arbre, non commités : un commit sain se commite et se pousse":
+        "guardrails loosened in the working tree, not committed: a sound commit is committed and pushed",
     "valeur attendue commitée sous une demande en attente, la CI du socle exigée":
         "expected value committed under a pending request, the socle's CI required",
     "valeur attendue commitée sans demande, la CI du socle exigée":

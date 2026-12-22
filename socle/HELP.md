@@ -328,7 +328,10 @@ dépôt de l'origine, en toutes lettres, et son commit de tête, qu'il a
 poussé ; GitHub ne fusionne alors que la pull request dont c'est la
 tête. `gh pr merge`, tout autre `PUT`, `PATCH` ou `DELETE` par
 `gh api`, le push forcé et le push sur la branche par défaut restent
-refusés. La ligne fige la
+refusés, sauf la correction du titre et de la description d'une pull
+request du dépôt, permise sous toute politique : `gh api -X PATCH
+repos/<propriétaire>/<dépôt>/pulls/<n>`, avec les seuls champs `title` et
+`body`. La ligne fige la
 liste : un outil que le moteur ajoutera à la sienne n'est pas refusé au
 projet tant que vous ne l'avez pas recopié dans la ligne, ce que dira la
 note de version qui l'ajoute. Retirer la ligne rend la fusion à
@@ -465,12 +468,12 @@ conversation ; l'agent consigne la réponse mot pour mot.
   recommandation), `refuser`, `contexte-insuffisant` ; une demande de choix
   y ajoute ses options.
 - `valider` est la seule réponse qui autorise un geste réservé à l'humain.
-- Un test qu'elle nomme, supprimé ou dont la valeur attendue change, ou un
-  fichier protégé qu'elle cite, peut précéder votre réponse : si la
-  branche par défaut exige la CI du socle, il se commite et se pousse sous
-  la demande poussée telle quelle, la CI le refusant jusqu'à votre
-  réponse, et vous le lisez dans la pull request ; sinon, il l'attend dans
-  l'arbre de l'agent.
+- Un test qu'elle nomme, supprimé ou dont la valeur attendue change, un
+  fichier protégé qu'elle cite, ou un garde-fou assoupli dont elle cite la
+  clé, peut précéder votre réponse : si la branche par défaut
+  exige la CI du socle, il se commite et se pousse sous la demande poussée
+  telle quelle, la CI le refusant jusqu'à votre réponse, et vous le lisez
+  dans la pull request ; sinon, il l'attend dans l'arbre de l'agent.
 - `contexte-insuffisant` renvoie la demande à l'agent, qui la réécrit.
 - Depuis un terminal :
   `python3 .socle/socle answer D-NNNN <réponse> --text "<texte>"`.
@@ -624,7 +627,9 @@ message ; refusé, le commit laisse ses changements dans l'index, et `git
 commit` le reprend. Un commit de fusion se juge contre la base qu'il aura
 une fois fait. Pendant un `git rebase`, prepare-commit-msg ne juge rien,
 et `git am` ne lance aucun de ces hooks : leurs commits se jugent au push, par le hook avant envoi, qui
-juge la plage qui part, puis en CI. Les commits de l'humain ne passent
+juge la plage qui part, puis en CI. Chacun juge avec les garde-fous et les
+adaptateurs de ce qu'il juge, l'index ou le commit qui part, et non avec ceux que le dossier
+de travail garde sans les commiter. Les commits de l'humain ne passent
 que par les hooks que git lance.
 
 **Mesurer ce qu'une session a coûté.** Quand une session de Claude Code
@@ -678,7 +683,9 @@ et la refuser : ce refus cesse une fois les fichiers protégés commités,
 avec le moteur nouveau. Si la branche par
 défaut exige la CI du socle, l'agent commite et pousse ces fichiers dès la
 demande poussée : la CI reste rouge jusqu'à la validation, et l'humain les
-lit dans la pull request avant de répondre. Le dépôt public du
+lit dans la pull request avant de répondre. Un garde-fou que la mise à jour
+oblige à assouplir, un budget par exemple, part de même si la demande cite
+sa clé. Le dépôt public du
 moteur se clone sans être ajouté à la session. Une mise à jour garde les
 garde-fous du projet tels quels, et nomme les réglages apparus depuis dans
 le gabarit : l'agent y déclare ceux qui servent au projet, comme ses

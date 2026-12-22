@@ -14,6 +14,44 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-22-f — A loosened guardrail is pushed under its pending request, the CI refusing it until the answer
+
+A protected file and an expected value that wait for the human's answer are
+already committed and pushed under their request; a loosened guardrail was
+not: during an update that required raising a budget, the key and the files
+that depended on it stayed in the agent's container, and the human answered
+without reading them. It now follows the same rule: a request pushed as is
+that cites its key (`budgets."AGENTS.md".max_bytes`, for instance) lets it
+go, if the default branch requires the socle's CI; the CI stays red until
+the answer. Without that CI, it waits in the working tree, and the turn may
+end.
+
+To do: nothing.
+
+## 2026-12-22-e — The git hooks judge with the guardrails of what leaves, not those of the working tree
+
+The pre-commit and pre-push hooks judged the index or the last commit, but
+with the guardrails present in the working tree: during an update, a
+threshold raised and not yet committed got the push of the request alone
+refused, although it did not carry it; the other way round, a loosening
+committed then undone in the tree passed the hooks, and only the CI refused
+it. They now read `.socle/guardrails.toml` and the adapters in the index or
+in the commit they judge. The end of turn and `verify` still judge the working tree, with
+its guardrails.
+
+To do: nothing.
+
+## 2026-12-22-d — The agent corrects the title and description of its pull request itself
+
+The hook refused any `PATCH` through `gh api`, the only GitHub tool of a
+cloud session: the agent opened its pull request, then could no longer
+correct its description, which still asked the human for an answer already
+given. `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>` now passes, on the
+origin's repository and with only the `title` and `body` fields; closing
+it, reopening it or changing its base stays refused.
+
+To do: nothing.
+
 ## 2026-12-22-c — A cloud session opened without a handoff also archives the finished sessions of the project
 
 The archiving of finished sessions lived only in the steps of taking over
