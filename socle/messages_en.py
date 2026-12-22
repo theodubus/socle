@@ -811,6 +811,12 @@ MESSAGES: dict[str, str] = {
         "!! .claude/settings.json unreadable: hooks NOT declared",
     "hooks de Claude Code déclarés dans .claude/settings.json":
         "Claude Code hooks declared in .claude/settings.json",
+    "la fusion par l'agent, que la politique permet, est autorisée d'avance dans .claude/settings.json, pour que le "
+    "mode automatique de Claude Code ne la redemande pas à l'humain (`{regle}`)":
+        "merging by the agent, which the policy permits, is allowed in advance in .claude/settings.json, so that "
+        "Claude Code's auto mode does not ask the human for it again (`{regle}`)",
+    "la politique ne permet pas la fusion par l'agent : son autorisation est retirée de .claude/settings.json":
+        "the policy does not permit merging by the agent: its permission is removed from .claude/settings.json",
     "!! aucun propriétaire (--owner) : CODEOWNERS non posé — la politique n'est protégée que par la CI":
         "!! no owner (--owner): CODEOWNERS not installed — the policy is only protected by the CI",
     "CODEOWNERS : {proprietaire} sur la politique, les hooks et la CI":

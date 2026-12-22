@@ -331,8 +331,11 @@ tête. `gh pr merge`, tout autre `PUT`, `PATCH` ou `DELETE` par
 refusés, sauf la correction du titre et de la description d'une pull
 request du dépôt, permise sous toute politique : `gh api -X PATCH
 repos/<propriétaire>/<dépôt>/pulls/<n>`, avec les seuls champs `title` et
-`body`. La ligne fige la
-liste : un outil que le moteur ajoutera à la sienne n'est pas refusé au
+`body`. Sous cette politique, l'installeur autorise aussi cette seule
+commande de fusion, pour ce dépôt, dans les réglages de Claude Code, dont le
+mode automatique la redemanderait parfois à l'humain ; la politique changée
+après l'installation, la mise à jour suivante l'ajoute ou la retire. La ligne
+fige la liste : un outil que le moteur ajoutera à la sienne n'est pas refusé au
 projet tant que vous ne l'avez pas recopié dans la ligne, ce que dira la
 note de version qui l'ajoute. Retirer la ligne rend la fusion à
 l'humain.

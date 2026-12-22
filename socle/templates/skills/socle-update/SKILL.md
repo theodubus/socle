@@ -44,7 +44,10 @@ ne s'en écrit dans les consignes du projet.
    Puis vérifier ce qu'une mise à jour garde : rien de changé dans la
    politique, l'adaptateur ni les garde-fous du projet, hors de ce
    qu'une note demande ; `python3 .socle/socle state` sans ligne
-   « !! coupé ». Ce que l'installeur dit d'autre, un budget dépassé par
+   « !! coupé » nouvelle : celle qu'il imprimait déjà avant la mise à
+   jour n'est pas une faute. Le texte des autres notes se lit par l'outil
+   de lecture ou `sed`, jamais par un script en ligne, que le hook
+   refuse. Ce que l'installeur dit d'autre, un budget dépassé par
    exemple, se traite comme il le dit.
 5. Suivre les étapes « Et maintenant » de l'installeur, dans leur
    ordre, et le cas du projet : en session cloud, la demande qui cite
@@ -57,11 +60,14 @@ ne s'en écrit dans les consignes du projet.
 7. Sa réponse consignée et poussée : `python3 .socle/socle ci` passe ;
    avant elle, il échoue sur `protege.fichiers`, par construction. La
    fusion suit la règle du projet (skill `socle-batch`).
+8. Finir par le compte rendu, dans le message qui clôt la mise à jour,
+   sans que l'humain ait à le demander : entier, en un seul bloc à
+   copier, même si des morceaux en ont déjà été dits en route.
 
 ## Le compte rendu
 
-Court : la ligne « mise à jour : moteur … », mot pour mot ; les notes
-reçues en entier, et ce que chacune a fait faire ; les fichiers
-protégés changés ; chaque refus du hook pendant la mise à jour, avec sa
-commande ; ce qui a gêné. Ce que l'humain attend de plus, son message
-le dit.
+Un seul bloc de code, court : la ligne « mise à jour : moteur … », mot
+pour mot ; les notes reçues en entier, et ce que chacune a fait faire ;
+les fichiers protégés changés ; chaque refus du hook pendant la mise à
+jour, avec sa commande ; ce qui a gêné. Ce que l'humain attend de plus,
+son message le dit.

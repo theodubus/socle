@@ -19,6 +19,35 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.3.1 — 2026-12-22
+
+## 2026-12-22-l — The update of the socle ends with its whole report, in a single block
+
+The `socle-update` skill said what the report contains, not when to give it: it
+came in pieces, turn after turn, and the human had to ask for it. A last step
+asks for it, whole, in a single block to copy. The skill no longer takes for a
+fault a "!! cut" line that the state already printed before the update, and says
+to read the notes with the reading tool or `sed`, an inline script being refused
+by the hook.
+
+To do: nothing.
+
+## 2026-12-22-k — The merge the policy permits the agent is allowed in advance in Claude Code's settings
+
+Under a policy that lets the agent merge its pull request, Claude Code's auto
+mode sometimes blocked that merge and asked the human to allow it; a scheduled
+session would have waited for them. On installation and update, the installer
+adds a narrow permission to the project's Claude Code settings: the guide's
+merge command, in the origin's repository. The hook still judges the pull
+request and its head. Under a policy that does not permit the merge, nothing is
+added, and the permission laid down earlier is removed; the project's own do
+not change. Tried on a local session, with a fake `gh`. Claude Code ignores it in
+a folder it has not been told to trust: in a cloud session, a request that
+comes back is worth reporting.
+
+To do: nothing; Claude Code's settings are a protected file, which the update's
+request already cites.
+
 # 0.3.0 — 2026-12-22
 
 ## 2026-12-22-j — The socle has numbered versions, and the state says when the next one is worth it

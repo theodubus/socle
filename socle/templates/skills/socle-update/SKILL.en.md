@@ -42,7 +42,10 @@ directives.
 4. Read the notes printed in full, and do what each asks. Then check
    what an update keeps: nothing changed in the project's policy,
    adapter or guardrails, beyond what a note asks; `python3 .socle/socle
-   state` without a "!! cut" line. Whatever else the installer says, an
+   state` without a new "!! cut" line: one it already printed before the
+   update is not a fault. The text of the other notes is read with the
+   reading tool or `sed`, never with an inline script, which the hook
+   refuses. Whatever else the installer says, an
    exceeded budget for instance, is handled as it says.
 5. Follow the installer's "What now" steps, in their order, and the
    project's case: in a cloud session, the request that cites each
@@ -55,10 +58,14 @@ directives.
 7. Once the answer is recorded and pushed: `python3 .socle/socle ci`
    passes; before it, it fails on `protege.fichiers`, by construction.
    The merge follows the project's rule (skill `socle-batch`).
+8. End with the report, in the message that closes the update, without
+   the human having to ask for it: whole, in a single block to copy, even
+   if parts of it have already been said along the way.
 
 ## The report
 
-Short: the "update: engine …" line, word for word; the notes received
-in full, and what each one had done; the changed protected files; each
-refusal of the hook during the update, with its command; what got in
-the way. What else the human expects, their message says.
+A single code block, short: the "update: engine …" line, word for word;
+the notes received in full, and what each one had done; the changed
+protected files; each refusal of the hook during the update, with its
+command; what got in the way. What else the human expects, their message
+says.

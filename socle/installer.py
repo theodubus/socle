@@ -1906,12 +1906,15 @@ def _settings(cible: Path) -> list[str]:
         # ne tombe que s'il ne lui reste rien (B-0328).
         existants[:] = [b for b in map(_sans_le_socle, existants) if b is not None]
         existants.extend(blocs)
+    fusion = autoriser_la_fusion(conf, *_fusion_et_origine(cible))
     # À contenu égal, le fichier reste tel que l'humain l'a écrit : réécrit
     # dans une autre forme, ce fichier protégé demanderait son approbation
     # pour rien (T-0265).
     if conf != avant:
         outils.ecrire(p, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
     res = [trad("hooks de Claude Code déclarés dans .claude/settings.json")]
+    if fusion:
+        res.append(fusion)
     if gardees:
         res.append(trad("!! le projet règle lui-même la fenêtre de compactage automatique de Claude Code ({fenetres}) : "
                         "l'installeur la garde, et une session y compacte avant la fenêtre entière de son modèle",
@@ -1933,6 +1936,55 @@ def _settings(cible: Path) -> list[str]:
                         "deux fois. Pour n'en garder qu'un, l'humain retire le sien de .claude/settings.json, ou "
                         "n'y laisse que ce qui est propre au projet", commandes=", ".join(fins)))
     return res
+
+
+# La seule autorisation que l'installeur pose : la commande de fusion du guide
+# (« La fusion par l'agent »), pour le dépôt de l'origine. Le hook juge
+# toujours la pull request et sa tête (ADR-0166).
+AUTORISATION_FUSION = "Bash(gh api -X PUT repos/{depot}/pulls/*/merge -f sha=*)"
+AUTORISATION_DU_SOCLE = re.compile(re.escape(AUTORISATION_FUSION).replace(r"\{depot\}", r"[^/\s]+/[^/\s]+"))
+ORIGINE_EN_LIGNE = re.compile(r"(?:(?:https?|ssh|git)://|[\w.-]+@[\w.-]+:)(?:\S*[/:])?([^/:\s]+/[^/:\s]+?)(?:\.git)?/?")
+
+
+def _fusion_et_origine(cible: Path) -> tuple[bool, str | None]:
+    """La politique de `cible` permet-elle à l'agent de fusionner sa pull
+    request, et le dépôt de son origine, « <propriétaire>/<dépôt> » dans sa
+    casse, que Claude Code compare ; `None` sans origine, ou quand elle n'est
+    qu'un dossier."""
+    from socle import hooks
+
+    origine = ORIGINE_EN_LIGNE.fullmatch(outils.git(cible, "remote", "get-url", "origin", check=False).strip())
+    return hooks.fusion_permise(config.Projet.charger(cible)), origine.group(1) if origine else None
+
+
+def autoriser_la_fusion(conf: dict, permise: bool, depot: str | None) -> str | None:
+    """Pose dans les réglages de Claude Code `conf` l'autorisation de la seule
+    commande de fusion, pour `depot`, sous une politique qui la permet, et
+    retire la sienne sous une autre. Sans elle, le mode automatique de Claude
+    Code peut redemander à l'humain une fusion que sa politique permet déjà
+    (B-0502). Les autorisations du projet restent telles quelles ; celle du
+    socle aussi, quand l'origine ne dit pas le dépôt. Rend la ligne qui le dit
+    à l'installation, `None` quand rien ne change."""
+    permissions = conf.get("permissions", {})
+    accordees = permissions.get("allow", []) if isinstance(permissions, dict) else None
+    if not isinstance(accordees, list) or (permise and not depot):
+        return None
+    voulue = [AUTORISATION_FUSION.format(depot=depot)] if permise else []
+    en_place = [r for r in accordees if isinstance(r, str) and AUTORISATION_DU_SOCLE.fullmatch(r)]
+    if en_place == voulue:
+        return None
+    conf["permissions"] = {**permissions, "allow": [r for r in accordees if r not in en_place] + voulue}
+    if voulue:
+        return trad("la fusion par l'agent, que la politique permet, est autorisée d'avance dans "
+                    ".claude/settings.json, pour que le mode automatique de Claude Code ne la redemande pas à "
+                    "l'humain (`{regle}`)", regle=voulue[0])
+    # Rien ne reste d'une liste que l'installeur avait ouverte.
+    if not conf["permissions"]["allow"]:
+        del conf["permissions"]["allow"]
+    if not conf["permissions"]:
+        del conf["permissions"]
+    return trad("la politique ne permet pas la fusion par l'agent : son autorisation est retirée de "
+                ".claude/settings.json")
 
 
 def fenetres_de_compactage(conf: dict, modeles: dict, generale: int | None = None) -> list[str]:

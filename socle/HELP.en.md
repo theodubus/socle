@@ -319,8 +319,11 @@ GitHub then merges only the pull request whose head it is.
 force push and push to the default branch stay refused, except correcting
 the title and description of one of the repository's pull requests,
 allowed under any policy: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`,
-with only the `title` and `body` fields. The line freezes the list: a tool the
-engine later adds to its own is not refused in the project until you have
+with only the `title` and `body` fields. Under this policy, the installer
+also allows this one merge command, for this repository, in Claude Code's
+settings, whose auto mode would sometimes ask the human for it again; when the
+policy changes after the installation, the next update adds or removes it. The
+line freezes the list: a tool the engine later adds to its own is not refused in the project until you have
 copied it into the line, which the release note that adds it will say.
 Removing the line gives the merge back to the human.
 
