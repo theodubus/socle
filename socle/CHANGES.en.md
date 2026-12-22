@@ -7,12 +7,50 @@ letter. On an update, the installer gives the entries that the project's
 engine copy did not have, and the commit message it proposes names their
 identifiers.
 
+The entries are filed under the version that published them. Its number
+says whether to update: the last digit goes up for fixes that ask nothing,
+and can wait; the second one, when the update is worth it or asks for
+something. Those under “Unreleased” are not published yet.
+
 Each entry says, in a paragraph that starts with “To do:”, what the
 project's agent must do. When it has nothing to do, that paragraph is
 written “To do: nothing.”, or “To do: nothing;” followed by a detail that
 asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
+
+# 0.3.0 — 2026-12-22
+
+## 2026-12-22-j — The socle has numbered versions, and the state says when the next one is worth it
+
+The engine kept the same number at each publication: neither the human nor
+the agent knew, without comparing the notes, whether a project was behind,
+nor whether it mattered. A version is now published under its number, whose
+first two digits say that the update is worth it. At startup, the state of a
+project whose origin is online reads the published numbers, through a single
+request to the socle's public repository; behind on a version that is worth
+it, it asks the agent to tell the human in one line. Behind on fixes only, it
+informs the agent alone; up to date, or offline, it says nothing. From this
+version on, “update the socle” is enough wherever the project starts from.
+
+To do: nothing.
+
+## 2026-12-22-i — The template placeholder of an entry already pushed can be filled in or removed
+
+`memoire.gabarit` refused an entry left at the template of `socle new` as
+long as the default branch did not know it, and `memoire.ajout-seul` forbade
+correcting it as soon as its branch was pushed: a project that had one could
+no longer push anything. In a journal entry, a decision, a directive or a
+fact, what the template had left to fill in can now be replaced or removed
+afterwards; any other text stays append-only.
+
+To do: in an entry that `memoire.gabarit` refuses, even already pushed, fill
+in this placeholder, or remove it if the real text is next to it.
+
+# 0.2.0 — 2026-11-09
+
+The same number for each publication until the next version: only the
+identifier of the last entry tells two copies apart.
 
 ## 2026-12-22-h — A new memory entry left at the template of `socle new` is refused
 

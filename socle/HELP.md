@@ -653,6 +653,15 @@ de la limite. Le rapport ne porte que des agrégats, jamais un texte de
 la conversation. Sous un autre agent que Claude Code, la commande ne
 trouve rien à lire.
 
+**Savoir s'il faut mettre à jour.** Le numéro de la version le dit : le
+dernier chiffre monte pour des corrections qui ne demandent rien, et peuvent
+attendre ; le deuxième, quand la mise à jour vaut la peine ou demande un
+geste. Au démarrage d'une session, l'état lit les versions publiées ; quand
+l'une d'elles vaut la peine, l'agent vous le dit en une ligne, et ne la pose
+que si vous le demandez : « mets à jour le socle ». Rien ne s'affiche à jour,
+sans réseau, ou dans un projet dont l'origine n'est pas en ligne. La version
+d'un projet se lit dans `.socle/engine.lock`, sur GitHub aussi.
+
 **Mettre à jour le socle.** Relancer la commande d'installation depuis un
 clone à jour du moteur (`git clone --depth 1
 https://github.com/theodubus/socle /tmp/socle`). Les fichiers du projet ne sont jamais écrasés ; le

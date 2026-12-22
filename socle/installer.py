@@ -746,6 +746,9 @@ def _refus_cible(cible: Path) -> str | None:
 # porte son identifiant, la date du changement et une lettre (ADR-0078).
 NOTES = "CHANGES.md"
 TITRE_DE_NOTE = re.compile(r"^## (?P<id>\d{4}-\d{2}-\d{2}-[a-z]) — (?P<titre>\S.*?)\s*$")
+# La version qui a publié les entrées qui suivent, ou celles qui attendent la
+# prochaine (ADR-0164) : un titre de niveau 1.
+TITRE_DE_VERSION = re.compile(r"^# (?:(?P<version>\d+\.\d+\.\d+) — (?P<date>\d{4}-\d{2}-\d{2})|À venir|Unreleased)\s*$")
 # Le paragraphe d'une entrée qui dit ce que l'agent du projet doit faire, et
 # les deux seules formes qui ne demandent rien : « rien. », le paragraphe
 # entier, ou « rien ; » suivi d'une précision (« nothing » en anglais).
@@ -767,7 +770,8 @@ def fichier_des_notes(paquet: Path, lg: str = "fr") -> Path:
 def entrees_des_notes(texte: str) -> list[tuple[str, str]]:
     """Les entrées des notes de version, dans l'ordre du texte : leur
     identifiant, et leur texte entier, titre compris. Un titre de niveau 2
-    qui n'a pas la forme d'une entrée clôt la précédente sans en être une."""
+    qui n'a pas la forme d'une entrée clôt la précédente sans en être une ;
+    un titre de version aussi."""
     entrees: list[tuple[str, list[str]]] = []
     courante = None
     for ligne in texte.splitlines():
@@ -776,6 +780,8 @@ def entrees_des_notes(texte: str) -> list[tuple[str, str]]:
             courante = (m.group("id"), [ligne]) if m else None
             if courante:
                 entrees.append(courante)
+        elif TITRE_DE_VERSION.match(ligne):
+            courante = None
         elif courante:
             courante[1].append(ligne)
     return [(ident, "\n".join(lignes).strip()) for ident, lignes in entrees]
@@ -824,9 +830,9 @@ def ligne_de_mise_a_jour(avant: str, lues: set[str] | None, paquet: Path) -> str
     la nouvelle, puis, quand le projet a une copie du moteur (`lues`, ses
     notes d'avant, n'est pas `None`), la dernière note de version de chaque
     copie, celle d'avant et celle de `paquet`, le dossier `socle` de la
-    nouvelle : la version ne bouge pas d'une distribution à l'autre tant que
-    le socle est en chantier, et « 0.2.0 → 0.2.0 » ne disait pas ce que
-    la mise à jour apportait (B-0435)."""
+    nouvelle : toutes les copies d'avant les versions numérotées (ADR-0164) se
+    disent de la même version, que seule leur dernière note distingue
+    (B-0435)."""
     if lues is None:
         return trad("mise à jour : moteur {avant} → {version}", avant=avant, version=VERSION)
     nouvelle = derniere_note(identifiants_des_notes(paquet))

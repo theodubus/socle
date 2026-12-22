@@ -247,7 +247,9 @@ Un fichier par mois (`AAAA-MM.md`), une entrée par événement, datée par son
 identifiant. Un titre qui commence comme une entrée sans en être une
 lisible (`## J-2026-10-10 sans sa lettre`) est refusé : l'entrée ne serait lue
 nulle part. Ajout seul : une entrée publiée ne change plus, sauf pour
-recevoir à sa suite, sur une ligne nouvelle, une archive. Un mois dont le fichier atteindrait son
+recevoir à sa suite, sur une ligne nouvelle, une archive. Dans une entrée du
+journal comme dans tout type en ajout seul, ce que `socle new` avait laissé à
+remplir peut encore se remplir ou se retirer, et rien d'autre (ADR-0165). Un mois dont le fichier atteindrait son
 budget continue dans `AAAA-MM-2.md`, puis `AAAA-MM-3.md`.
 
 L'entrée qui consigne une revue de cap porte, sur sa ligne de

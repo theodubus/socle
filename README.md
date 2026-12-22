@@ -199,9 +199,13 @@ hooks git et la CI le contrôlent alors.
 
 ## État
 
-Version <!-- valeur:version -->0.2.0<!-- /valeur -->, en développement.
+Version <!-- valeur:version -->0.3.0<!-- /valeur -->, en développement.
+Le numéro dit s'il faut mettre à jour : le dernier chiffre monte pour des
+corrections qui peuvent attendre, le deuxième quand la mise à jour vaut la
+peine ; un projet en retard le dit au démarrage d'une session.
 L'étage de l'agent n'existe que pour Claude Code. Ce dépôt ne contient que
-le produit, publié depuis son atelier à chaque changement du moteur.
+le produit, publié depuis son atelier à chaque version, sous une étiquette
+à son numéro.
 
 ## Documentation
 

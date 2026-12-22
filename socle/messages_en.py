@@ -768,6 +768,19 @@ MESSAGES: dict[str, str] = {
         "engine   : {version}, {note}",
     "moteur   : illisible ({erreur})":
         "engine   : unreadable ({erreur})",
+    # Le retard sur la dernière version publiée (ADR-0164).
+    "mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place}, et elle vaut la peine — le "
+    "dire à l'humain en une ligne, une fois dans la session, sous « Ensuite : » et jamais sous « Pour toi : », avec "
+    "la phrase qui la lance quand il le voudra : « mets à jour le socle » ; ne pas la lancer sans lui":
+        "socle update: version {publiee} is out, this project has {en_place}, and it is worth it — tell the human in "
+        "one line, once in the session, under “Next:” and never under “For you:”, with the sentence that starts it "
+        "whenever they want: “update the socle”; do not start it without them",
+    "mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place} ; des corrections seulement, "
+    "rien à en dire à l'humain":
+        "socle update: version {publiee} is out, this project has {en_place}; fixes only, nothing to tell the human "
+        "about it",
+    "mise à jour du socle : retard incalculable ({erreur})":
+        "socle update: how far behind cannot be computed ({erreur})",
     "socle {version} installé dans {cible}":
         "socle {version} installed in {cible}",
     "\nAudit :":
@@ -4097,6 +4110,9 @@ MESSAGES: dict[str, str] = {
         'writing may have been refused, or have aimed at another file',
     "entrée de journal laissée telle que `socle new` l'écrit":
         'journal entry left as `socle new` writes it',
+    "une entrée du journal poussée avec son trou devant le vrai texte, le trou retiré ensuite, passe le commit et la CI":
+        "a journal entry pushed with its placeholder before the real text, the placeholder removed later, passes the "
+        "commit and CI",
     "une entrée d'avant la base restée à son gabarit, et une entrée nouvelle qui le cite dans une phrase, passent le "
     "commit et la CI":
         'an entry from before the base left at its template, and a new entry that quotes it in a sentence, pass the '

@@ -7,6 +7,12 @@ une lettre. À la mise à jour, l'installeur donne les entrées que la copie du
 moteur du projet n'avait pas, et le message de commit qu'il propose nomme
 leurs identifiants.
 
+Les entrées se rangent sous la version qui les a publiées. Son numéro dit
+s'il faut mettre à jour : le dernier chiffre monte pour des corrections qui
+ne demandent rien, et peuvent attendre ; le deuxième, quand la mise à jour
+vaut la peine ou demande un geste. Celles d'« À venir » ne sont pas encore
+publiées.
+
 Chaque entrée dit, en un paragraphe qui commence par « À faire : », ce que
 l'agent du projet doit faire. Quand il n'a rien à faire, ce paragraphe
 s'écrit « À faire : rien. », ou « À faire : rien ; » suivi d'une précision
@@ -14,6 +20,41 @@ qui ne demande rien : de cette entrée, l'installeur n'imprime que le
 titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
+
+# 0.3.0 — 2026-12-22
+
+## 2026-12-22-j — Le socle a des versions numérotées, et l'état dit quand la suivante vaut la peine
+
+Le moteur gardait le même numéro à chaque publication : ni l'humain ni
+l'agent ne savaient, sans comparer les notes, si un projet était en retard,
+ni si cela comptait. Une version se publie maintenant sous son numéro, dont
+les deux premiers chiffres disent que la mise à jour vaut la peine. Au
+démarrage, l'état d'un projet dont l'origine est en ligne lit les numéros
+publiés, par une seule requête au dépôt public du socle ; en retard sur une
+version qui vaut la peine, il demande à l'agent de le dire à l'humain en une
+ligne. En retard de corrections seulement, il n'en informe que l'agent ; à
+jour, ou sans réseau, il se tait. À partir de cette version, « mets à jour
+le socle » suffit d'où que parte le projet.
+
+À faire : rien.
+
+## 2026-12-22-i — Le trou de gabarit d'une entrée déjà poussée se remplit ou se retire
+
+`memoire.gabarit` refusait une entrée laissée au gabarit de `socle new` tant
+que la branche par défaut ne la connaissait pas, et `memoire.ajout-seul`
+interdisait de la corriger dès que sa branche était poussée : un projet qui
+en avait une ne pouvait plus rien pousser. Dans une entrée du journal, une
+décision, une consigne ou un fait, ce que le gabarit avait laissé à remplir
+peut maintenant se remplacer ou se retirer après coup ; tout autre texte
+reste en ajout seul.
+
+À faire : dans une entrée que `memoire.gabarit` refuse, même déjà poussée,
+remplir ce trou, ou le retirer si le vrai texte est à côté.
+
+# 0.2.0 — 2026-11-09
+
+Le même numéro pour chaque publication jusqu'à la version suivante : seul
+l'identifiant de la dernière entrée distingue deux copies.
 
 ## 2026-12-22-h — Une entrée nouvelle de la mémoire laissée au gabarit de `socle new` est refusée
 

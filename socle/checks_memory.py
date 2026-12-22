@@ -1147,8 +1147,8 @@ def _gabarits() -> dict[str, tuple[frozenset[str], frozenset[str]]]:
 def gabarit(ctx, r):
     """Une entrée nouvelle ne garde rien du gabarit de `socle new` : ni un
     paragraphe à remplir, ni un champ. Une phrase qui cite le gabarit passe,
-    et une entrée d'avant la base, que l'ajout seul peut interdire de
-    corriger, ne se juge pas."""
+    et une entrée d'avant la base ne se juge pas : son reste de gabarit peut
+    encore se remplir (`_seulement_rempli`), sans que rien l'exige."""
     from socle import private as prive
 
     defs, defs_base = ctx.memoire.definitions(), ctx.memoire_base.definitions()
@@ -1431,7 +1431,8 @@ def _comparer(ctx, r, avant: dict, apres: dict):
             if b is None:
                 r.erreur("memoire.ajout-seul", trad("entrée de journal `{ident}` supprimée (le journal est en "
                                                     "ajout seul)", ident=ident), a.fichier, a.ligne)
-            elif _norm(a.texte) != _norm(b.texte) and not _seulement_ajouts(a.texte, b.texte):
+            elif _norm(a.texte) != _norm(b.texte) and not _seulement_ajouts(a.texte, b.texte) \
+                    and not _seulement_rempli(a, b):
                 r.erreur("memoire.ajout-seul", trad("entrée de journal `{ident}` modifiée (le journal est en "
                                                     "ajout seul)", ident=ident), b.fichier, b.ligne)
         elif a.type == "ADR":
@@ -1439,7 +1440,8 @@ def _comparer(ctx, r, avant: dict, apres: dict):
                 r.erreur("memoire.ajout-seul", trad("décision `{ident}` supprimée (une décision se remplace, "
                                                     "elle ne s'efface pas)", ident=ident), a.fichier, a.ligne)
                 continue
-            if _norm(_corps_sans_meta(a)) != _norm(_corps_sans_meta(b)) or a.titre != b.titre:
+            if (_norm(_corps_sans_meta(a)) != _norm(_corps_sans_meta(b)) or a.titre != b.titre) \
+                    and not _seulement_rempli(a, b):
                 r.erreur("memoire.ajout-seul", trad("décision `{ident}` réécrite : seul son statut peut "
                                                     "changer, une décision nouvelle la remplace", ident=ident), b.fichier, b.ligne)
             if a.statut != b.statut and (a.statut, b.statut) not in TRANSITIONS_ADR:
@@ -1459,7 +1461,7 @@ def _comparer(ctx, r, avant: dict, apres: dict):
             if _norm(a.texte) == _norm(b.texte):
                 continue
             nouvelles = set(b.refs("preuve", "refutation", "validation")) - set(a.refs("preuve", "refutation", "validation"))
-            if not nouvelles:
+            if not nouvelles and not _seulement_rempli(a, b):
                 r.erreur("memoire.ajout-seul", trad("fait `{ident}` modifié sans référence de preuve nouvelle",
                                                     ident=ident), b.fichier, b.ligne)
             if b.statut == "refute" and a.statut != "refute":
@@ -1487,7 +1489,8 @@ def _comparer(ctx, r, avant: dict, apres: dict):
                 r.erreur("memoire.ajout-seul", trad("consigne `{ident}` rangée dans le journal sans être levée : "
                                                     "seule une consigne levée quitte les consignes", ident=ident),
                          b.fichier, b.ligne)
-            if _norm(_titres_a_plat(_corps_sans_meta(a))) != _norm(_titres_a_plat(_corps_sans_meta(b))):
+            if _norm(_titres_a_plat(_corps_sans_meta(a))) != _norm(_titres_a_plat(_corps_sans_meta(b))) \
+                    and not _seulement_rempli(a, b):
                 r.erreur("memoire.ajout-seul", trad("consigne `{ident}` : son texte exact a changé ; il ne change "
                                                     "jamais. Une consigne que l'humain modifie est une consigne "
                                                     "nouvelle, et sa parole lève l'ancienne", ident=ident),
@@ -1514,6 +1517,28 @@ def _bascule(ctx, r, a: memoire.Entree, b: memoire.Entree):
         r.erreur("memoire.ajout-seul", trad("`{id}` basculée : sa copie privée n'en reprend ni le titre ni le "
                                             "texte", id=a.id),
                  b.fichier, b.ligne)
+
+
+def _seulement_rempli(a: memoire.Entree, b: memoire.Entree) -> bool:
+    """L'entrée `a` gardait à la base un reste du gabarit de `socle new`, et
+    `b` n'a fait que le remplacer, ou le retirer : un trou n'est la parole de
+    personne, et l'ajout seul interdisait de corriger ce que
+    `memoire.gabarit` refuse sur une branche déjà poussée (ADR-0165). Tout ce
+    qui était écrit d'autre y est encore, à sa place. Rien ne s'y ajoute, hors
+    du trou, sauf à la suite d'une entrée du journal, comme sans trou."""
+    paragraphes, trous = _gabarits().get(a.type, (frozenset(), frozenset()))
+    motif, reste = "", False
+    for i, bloc in enumerate(re.split(r"\n\s*\n", _norm(a.texte))):
+        if i and " ".join(bloc.split()) in paragraphes and not (bloc.startswith(">") and " · " in bloc):
+            motif, reste = motif + r"(?:\n\n.+)?", True
+            continue
+        ecrit = re.escape(bloc)
+        for trou in trous if bloc.startswith(">") else ():
+            if trou in bloc:
+                ecrit, reste = ecrit.replace(re.escape(trou), r"[^\n]+"), True
+        motif += (r"\n\n" if i else "") + ecrit
+    suite = r"(?:\n.*)?" if a.type == "J" else ""
+    return reste and re.fullmatch(motif + suite, re.sub(r"\n\s*\n", "\n\n", _norm(b.texte)), re.S) is not None
 
 
 def _seulement_ajouts(avant: str, apres: str) -> bool:

@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from socle import versions
 from socle.messages import trad
 from socle.report import Rapport, en_echec_dans
 
@@ -230,10 +231,14 @@ class Atelier:
             # un commit ou une réception, n'a rien à faire dans des dépôts
             # jetables. Ce qui faisait échouer les clones parallèles de
             # l'origine était la quarantaine d'un push : voir `clone`.
-            "GIT_CONFIG_COUNT": "3",
+            "GIT_CONFIG_COUNT": "4",
             "GIT_CONFIG_KEY_0": "gc.auto", "GIT_CONFIG_VALUE_0": "0",
             "GIT_CONFIG_KEY_1": "maintenance.auto", "GIT_CONFIG_VALUE_1": "false",
             "GIT_CONFIG_KEY_2": "receive.autogc", "GIT_CONFIG_VALUE_2": "false",
+            # Le dépôt public du socle, que l'état d'un projet en ligne
+            # interroge (ADR-0164), mène à un dossier absent.
+            "GIT_CONFIG_KEY_3": f"url.{self.dossier / 'socle-public-absent'}.insteadOf",
+            "GIT_CONFIG_VALUE_3": versions.DEPOT,
         })
         self.n = 0
         # Les cas tournent sur plusieurs fils (L6) : le compteur des clones
@@ -3608,8 +3613,8 @@ def _temoins() -> list[tuple[str, Callable]]:
     @temoin("une entrée d'avant la base restée à son gabarit, et une entrée nouvelle qui le cite dans une phrase, "
             "passent le commit et la CI")
     def _(a, c):
-        # Le pendant sain de `entree-restee-au-gabarit` : l'ajout seul interdit
-        # de corriger la première.
+        # Le pendant sain de `entree-restee-au-gabarit` : rien n'exige de
+        # remplir la première.
         from socle import language as langue
 
         a.socle(c, "new", "journal", "Une entrée vide")
@@ -3618,6 +3623,21 @@ def _temoins() -> list[tuple[str, Callable]]:
         ajouter(c, "memory/journal/" + a.journal[2:9] + ".md",
                 f"\n## {a.journal[:-1]}Y — Constat\n\nUne entrée est partie avec le seul corps\n"
                 f"« {langue.SQUELETTES['fr']['J']} », son texte perdu.\n")
+        return etage_git(a, c) or etage_ci(a, c)
+
+    @temoin("une entrée du journal poussée avec son trou devant le vrai texte, le trou retiré ensuite, passe le commit "
+            "et la CI")
+    def _(a, c):
+        # ADR-0165 : `memoire.gabarit` la refusait contre la branche par
+        # défaut, et l'ajout seul interdisait d'y toucher.
+        from socle import language as langue
+
+        trou = langue.SQUELETTES["fr"]["J"]
+        a.socle(c, "new", "journal", "Une entrée au trou oublié")
+        ajouter(c, "memory/journal/" + a.journal[2:9] + ".md", "\nLe vrai texte, écrit à la suite.\n")
+        a.commit(c, "une entrée au trou oublié")
+        a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
+        remplacer(c, "memory/journal/" + a.journal[2:9] + ".md", trou + "\n\n", "")
         return etage_git(a, c) or etage_ci(a, c)
 
     @temoin("un correctif avec son test de régression passe la CI")

@@ -635,6 +635,15 @@ report carries only aggregates, never a text of the conversation.
 Under another agent than Claude Code, the command finds nothing to
 read.
 
+**Knowing whether to update.** The version number says so: the last digit
+goes up for fixes that ask nothing, and can wait; the second one, when the
+update is worth it or asks for something. At the start of a session, the
+state reads the published versions; when one of them is worth it, the agent
+tells you in one line, and installs it only if you ask: "update the socle".
+Nothing shows when up to date, offline, or in a project whose origin is not
+online. A project's version can be read in `.socle/engine.lock`, on GitHub
+too.
+
 **Updating the socle.** Run the installation command again from an
 up-to-date clone of the engine (`git clone --depth 1
 https://github.com/theodubus/socle /tmp/socle`). The project's files are never overwritten;
