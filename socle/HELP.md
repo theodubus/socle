@@ -373,10 +373,14 @@ réponse. Le **prompt à copier** : vous ouvrez une session neuve
 quand vous voulez, d'un compte comme d'un autre, et y demandez la
 reprise : « reprends », « continue », ou tout autre message qui le dise ;
 c'est le mode de qui a plusieurs comptes ou veut garder la main. Pour changer de mode, dites-le à l'agent (« passe au prompt à
-copier », « reprends la session programmée ») : il l'écrit au chantier
-actif, et passer au prompt à copier annule ce qui est programmé, en vous
-donnant le lien de chaque session annulée. Pour arrêter une session
-programmée sans changer de mode : écrire « arrête » dans la session qui
+copier », « reprends la session programmée ») : il l'écrit dans les
+consignes, et passer au prompt à copier annule ce qui est programmé, en vous
+donnant le lien de chaque session annulée. Pour demander l'autre mode une
+seule fois, dites « manuel » ou « auto », et votre mode ne change pas :
+« manuel » annule la session programmée, dont la passation se reprend telle
+quelle, depuis un autre compte par exemple ; « auto » fait enchaîner les
+sessions jusqu'à votre prochain message, deux lots au plus. Pour arrêter
+vous-même une session programmée : écrire « arrête » dans la session qui
 l'a programmée, ou supprimer sa tâche de la liste des tâches programmées
 de votre compte et archiver la session. Dans les deux modes, l'agent
 écrit sa passation dans la mémoire (`python3 .socle/socle handoff write`),

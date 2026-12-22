@@ -26,6 +26,14 @@ task deleted (`delete_trigger`) and the created session archived
 (`archive_session`), and says so, with the link of each cancelled
 session.
 
+**For this once.** "Manual" or "auto", said without speaking of the
+default ("from now on", "by default"), asks for the other mode this once:
+the mode does not change, no directive is lifted or written, and nothing is
+committed for it. "Manual" cancels what is scheduled, as above, or
+schedules nothing; the handoff already written is resumed as is. "Auto"
+schedules the next session, and a session that its scheduled task woke does
+the same, within the bounds, until the human's next message.
+
 The prompt to copy also applies, the recap saying why, outside a Claude
 Code cloud session (without `create_session` or `create_trigger`), and
 at a bound.
@@ -148,20 +156,10 @@ the conditions of `socle-batch`; otherwise the human merges it.
 
 Carried by another session's branch, where the new session does not push
 (a cloud session pushes only to its own), the pull request becomes its
-own all the same, without its pushing there. The session places itself
-on that branch, starts its own from it, and removes the handoff there in
-its first commit, pushed at once. Merging through `gh api` remains
-refused on a head this clone did not push, the other's. If the policy
-allows the agent to merge, the session therefore opens its own pull
-request, which carries the other's commits, and merges it under the
-conditions of `socle-batch`: CI green on its head, which it gives, the
-last batch's review done, no request pending on its content; GitHub then
-counts the other as merged, and its recap says so. Otherwise, it opens
-no pull request, and runs no `prune-branches`, until the other is
-merged: "For you" asks the human to merge it, with its link. With no
-open pull request on the other branch, no merge is awaited: the session
-opens its own, which also carries the other branch's commits, and runs
-`prune-branches` after its merge.
+own all the same, without its pushing there. The guard's steps say how: if
+the policy allows the agent to merge, the session opens its own pull
+request, which carries the other's commits, and merges it; GitHub then counts
+the other as merged. Otherwise, the human merges the other first.
 
 ## Seeing and stopping
 
@@ -169,8 +167,8 @@ The last message of the created session says what it did, why the chain stops or
 refused, and what is up to the human.
 
 The human stops it by writing "stop" in the session that scheduled it,
-while it runs; afterwards, by changing the mode in a session of the
-project, or by deleting its task from the list of scheduled tasks of
+while it runs; afterwards, by saying "manual" in a session of
+the project, or by deleting its task from the list of scheduled tasks of
 their account and archiving the session. A session they open while a
 handoff is waiting tells them at the first turn (the `socle-resume`
 skill), and cancels it only at their request.

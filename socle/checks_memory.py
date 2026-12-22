@@ -1111,6 +1111,66 @@ def formes(ctx, r):
 SANS_PLACE = {"nouveau": a_traduire("un besoin nouveau"), "sorti": a_traduire("un besoin sorti d'un jalon ouvert")}
 
 
+def _est_nouvelle(e: memoire.Entree, connus: dict | None, defs: dict) -> bool:
+    """Une entrée que la base ne connaît pas. Renumérotée (ADR-0083), ou
+    copie privée d'une entrée basculée, elle n'est pas nouvelle : son autre
+    numéro était à la base. `connus` à `None`, une base illisible ici : rien
+    n'y est nouveau."""
+    return connus is not None and e.id not in connus and not any(a in connus for a in e.anciens) \
+        and not (e.depuis and all(d in defs and defs[d][0].basculee for d in e.depuis))
+
+
+def _paragraphes(texte: str) -> list[str]:
+    """Les paragraphes d'un texte, leurs blancs réduits ; chaque case d'une
+    liste (`- [ ]`) est le sien."""
+    res: list[list[str]] = [[]]
+    for ligne in texte.splitlines():
+        if not ligne.strip() or ligne.lstrip().startswith("- ["):
+            res.append([])
+        res[-1] += ligne.split()
+    return [" ".join(mots) for mots in res if mots]
+
+
+@lru_cache(maxsize=1)
+def _gabarits() -> dict[str, tuple[frozenset[str], frozenset[str]]]:
+    """Par type d'entrée, ce que `socle new` laisse à remplir, dans les deux
+    langues : les paragraphes qui portent un trou, et les trous eux-mêmes."""
+    paragraphes: dict[str, set[str]] = {}
+    for squelettes in langue.SQUELETTES.values():
+        for type_, squelette in squelettes.items():
+            paragraphes.setdefault(type_, set()).update(p for p in _paragraphes(squelette) if demandes.TROU.search(p))
+    return {type_: (frozenset(ps), frozenset(m for p in ps for m in demandes.TROU.findall(p)))
+            for type_, ps in paragraphes.items()}
+
+
+@controle("memoire.gabarit", base=True)
+def gabarit(ctx, r):
+    """Une entrée nouvelle ne garde rien du gabarit de `socle new` : ni un
+    paragraphe à remplir, ni un champ. Une phrase qui cite le gabarit passe,
+    et une entrée d'avant la base, que l'ajout seul peut interdire de
+    corriger, ne se juge pas."""
+    from socle import private as prive
+
+    defs, defs_base = ctx.memoire.definitions(), ctx.memoire_base.definitions()
+    defs_privees = None
+    if any(d[0].prive for d in defs.values()):
+        # Comme `memoire.reserve` : une zone privée illisible à la base n'a
+        # rien de nouveau.
+        privee_base = prive.memoire_privee_a(ctx.projet, ctx.base)
+        defs_privees = {**defs_base, **privee_base.definitions()} if privee_base is not None else None
+    for _, (e, *_) in sorted(defs.items()):
+        if e.archivee or e.type not in _gabarits() or not _est_nouvelle(e, defs_privees if e.prive else defs_base, defs):
+            continue
+        paragraphes, trous = _gabarits()[e.type]
+        reste = next((p for p in _paragraphes(e.corps) if p in paragraphes), None) \
+            or next((v for v in map(str.strip, e.meta.values()) if v in trous), None)
+        if reste:
+            r.erreur("memoire.gabarit", trad("`{id}` garde le gabarit de `socle new`, « {reste} » : écrire son texte "
+                                             "maintenant, tant qu'il est dans la conversation ; son écriture a pu "
+                                             "être refusée, ou viser un autre fichier", id=e.id, reste=reste),
+                     e.fichier, e.ligne)
+
+
 @controle("memoire.reserve", base=True)
 def reserve(ctx, r):
     """Un besoin de la réserve a sa raison quand il y entre, et la réserve
@@ -1164,11 +1224,7 @@ def reserve(ctx, r):
     for e in a_trier:
         if e.id in dits or memoire.raison_de_reserve(e):
             continue
-        connus = defs_privees if e.prive else defs_base
-        # Une entrée renumérotée (ADR-0083), ou la copie privée d'une entrée
-        # basculée, n'est pas nouvelle : son autre numéro était à la base.
-        nouveau = connus is not None and e.id not in connus and not any(a in connus for a in e.anciens) \
-            and not (e.depuis and all(d in defs and defs[d][0].basculee for d in e.depuis))
+        nouveau = _est_nouvelle(e, defs_privees if e.prive else defs_base, defs)
         if nouveau or e.id in sortis or any(d in sortis for d in e.depuis):
             r.erreur("memoire.reserve", trad("`{id}`, {quoi}, n'a pas de place : {ranger} ; à sa création, `socle new "
                                              "need \"…\" --milestone JA-NNNN` ou `--reserve \"<raison>\"`", id=e.id,

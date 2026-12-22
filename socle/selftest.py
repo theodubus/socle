@@ -1071,6 +1071,14 @@ def _clore(c: Path, ident: str):
                         lambda m: "> statut : fait" + (m[1] or "") + " · ref : fichier:calc.py", p.read_text(), count=1))
 
 
+def _remplir(a: Atelier, c: Path, ident: str, critere: str):
+    """Une entrée du backlog que `socle new` vient de poser, remplie comme
+    l'agent la remplit : rien n'y reste du gabarit (`memoire.gabarit`)."""
+    p = c / _sujet(c, ident)
+    texte = re.sub(r"- \[ \] <[^>]*>", f"- [ ] {critere}", p.read_text())
+    p.write_text(re.sub(r"<[^>!]*>", "Pour l'essai.", re.sub(r"<J-…[^>]*>", a.journal, texte)))
+
+
 def _consigne(a: Atelier, ident: str = "C-0001", statut: str = "en vigueur") -> str:
     return CONSIGNE_ESSAI.format(ident=ident, statut=statut, journal=a.journal)
 
@@ -3512,6 +3520,13 @@ def _cas() -> list[Cas]:
                 + _consigne(a).replace("## C-0001", "### C-0001"))
         return etage_git(a, c)
 
+    @defaut("entree-restee-au-gabarit", "entrée de journal laissée telle que `socle new` l'écrit", "git",
+            "memoire.gabarit")
+    def _(a, c):
+        # B-0475 : la parole de l'humain qu'elle devait garder s'y perdait.
+        a.socle(c, "new", "journal", "Ce que l'humain a dit")
+        return etage_git(a, c)
+
     @defaut("backlog-sans-lecture", "besoin ajouté au backlog sans l'avoir consulté", "git", "memoire.lectures")
     def _(a, c):
         ajouter_sujet(c, "\n## B-0002 — Ajouter une fonction quadruple\n\n"
@@ -3589,6 +3604,21 @@ def _temoins() -> list[tuple[str, Callable]]:
         remplacer(c, "docs/calc.md", "la\nconstante", "la constante\nnommée")
         maj_memoire(c)
         return etage_stop(a, c) or etage_git(a, c) or etage_ci(a, c)
+
+    @temoin("une entrée d'avant la base restée à son gabarit, et une entrée nouvelle qui le cite dans une phrase, "
+            "passent le commit et la CI")
+    def _(a, c):
+        # Le pendant sain de `entree-restee-au-gabarit` : l'ajout seul interdit
+        # de corriger la première.
+        from socle import language as langue
+
+        a.socle(c, "new", "journal", "Une entrée vide")
+        a.commit(c, "une entrée vide")
+        a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
+        ajouter(c, "memory/journal/" + a.journal[2:9] + ".md",
+                f"\n## {a.journal[:-1]}Y — Constat\n\nUne entrée est partie avec le seul corps\n"
+                f"« {langue.SQUELETTES['fr']['J']} », son texte perdu.\n")
+        return etage_git(a, c) or etage_ci(a, c)
 
     @temoin("un correctif avec son test de régression passe la CI")
     def _(a, c):
@@ -3998,9 +4028,7 @@ def _temoins() -> list[tuple[str, Callable]]:
         if r.returncode != 0 or "T-0001" not in r.stdout:
             return r.stdout + r.stderr
         for ident in ("B-0002", "T-0001"):
-            p = c / _sujet(c, ident)
-            p.write_text(re.sub(r"<J-…[^>]*>", a.journal, re.sub(r"- \[ \] <[^>]*>", "- [ ] quadruple existe",
-                                                                     p.read_text())))
+            _remplir(a, c, ident, "quadruple existe")
         ajouter_sujet(c, lot_essai(a, c, "L-0001", "T-0001"))
         ajouter_sujet(c, "\n## JA-0001 — Le module complet\n\n"
                          f"> statut : ouvert · origine : {a.journal} · après : B-0001, B-0002 · "
@@ -4018,9 +4046,7 @@ def _temoins() -> list[tuple[str, Callable]]:
             if r.returncode != 0:
                 return r.stdout + r.stderr
         for ident in ("B-0002", "B-0003"):
-            p = c / _sujet(c, ident)
-            p.write_text(re.sub(r"<J-…[^>]*>", a.journal, re.sub(r"- \[ \] <[^>]*>", "- [ ] elle existe",
-                                                                     p.read_text())))
+            _remplir(a, c, ident, "elle existe")
         maj_memoire(c, "Deux besoins rangés.")
         return etage_git(a, c) or etage_ci(a, c)
 

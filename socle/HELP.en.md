@@ -360,10 +360,13 @@ for the resumption: "resume", "continue", or any other message that says
 so; it is the mode of whoever has several accounts or wants to keep
 control. To change the mode, tell the agent (“switch to the
 prompt to copy”, “go back to the scheduled session”): it writes it in the
-active work, and switching to the prompt to copy cancels what is
-scheduled, giving you the link of each cancelled session. To stop a
-scheduled session without changing the mode: write "stop" in the session
-that scheduled it, or delete its task from the list of scheduled tasks
+directives, and switching to the prompt to copy cancels what is
+scheduled, giving you the link of each cancelled session. To ask for the
+other mode just once, say “manual” or “auto”, and your mode does not
+change: “manual” cancels the scheduled session, whose handoff is resumed as
+is, from another account for instance; “auto” makes the sessions chain until
+your next message, two batches at most. To stop a scheduled session
+yourself: write "stop" in the session that scheduled it, or delete its task from the list of scheduled tasks
 of your account and archive the session. In both modes, the agent
 writes its handoff in the memory (`python3 .socle/socle handoff write`),
 commits and pushes it, before any merge: when it merges its pull request

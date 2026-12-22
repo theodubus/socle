@@ -14,6 +14,29 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-22-h — A new memory entry left at the template of `socle new` is refused
+
+The agent creates an entry, then writes its text. When that writing was
+refused, or aimed at another file, the entry left with the template alone,
+“<what happened, with its references>” in the journal for instance, and the
+CI stayed green: the human's words were lost that way twice. The new check
+`memoire.gabarit` refuses it at the end of the turn, at the commit and in the
+CI, whatever the type of entry. An entry from before the update is not
+judged, and a sentence that quotes the template passes.
+
+To do: nothing.
+
+## 2026-12-22-g — “Manual” or “auto”, asked for once, no longer changes the handoff mode
+
+The `socle-handoff` skill knew only the change of mode: a human who said
+“manual” to resume once from another account saw the agent lift their
+directive, write a decision and rewrite the handoff. Said without speaking
+of the default, the other mode now holds for this once: “manual” cancels the
+scheduled session, and the handoff already written is resumed as is; “auto”
+chains the sessions until the human's next message, two batches at most.
+
+To do: nothing.
+
 ## 2026-12-22-f — A loosened guardrail is pushed under its pending request, the CI refusing it until the answer
 
 A protected file and an expected value that wait for the human's answer are

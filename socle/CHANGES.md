@@ -15,6 +15,30 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-22-h — Une entrée nouvelle de la mémoire laissée au gabarit de `socle new` est refusée
+
+L'agent crée une entrée, puis en écrit le texte. Quand cette écriture était
+refusée, ou visait un autre fichier, l'entrée partait avec le seul gabarit,
+« <ce qui s'est passé, avec ses références> » au journal par exemple, et la
+CI restait verte : une parole de l'humain s'y est perdue deux fois. Le
+contrôle nouveau `memoire.gabarit` la refuse à la fin du tour, au commit et
+en CI, quel que soit le type d'entrée. Une entrée d'avant la mise à jour ne
+se juge pas, et une phrase qui cite le gabarit passe.
+
+À faire : rien.
+
+## 2026-12-22-g — « Manuel » ou « auto », demandé une fois, ne change plus le mode de passation
+
+Le skill `socle-handoff` ne connaissait que le changement de mode : un
+humain qui disait « manuel » pour reprendre une fois depuis un autre compte
+voyait l'agent lever sa consigne, écrire une décision et récrire la
+passation. Dit sans parler du défaut, l'autre mode vaut maintenant pour cette
+fois : « manuel » annule la session programmée, et la passation déjà écrite
+se reprend telle quelle ; « auto » enchaîne les sessions jusqu'au message
+suivant de l'humain, deux lots au plus.
+
+À faire : rien.
+
 ## 2026-12-22-f — Un garde-fou assoupli se pousse sous sa demande en attente, la CI le refusant jusqu'à la réponse
 
 Un fichier protégé et une valeur attendue qui attendent la réponse de

@@ -4089,6 +4089,18 @@ MESSAGES: dict[str, str] = {
         '`reserve : <reason>`',
     "l'ajouter à l'`après` d'un jalon ouvert{jalons}, ou écrire sur sa ligne de métadonnées {champs}":
         'add it to the `after` of an open milestone{jalons}, or write on its metadata line {champs}',
+    "Une entrée nouvelle ne garde rien du gabarit de `socle new` : ni un paragraphe à remplir, ni un champ.":
+        'A new entry keeps nothing of the template of `socle new`: neither a paragraph to fill in nor a field.',
+    "`{id}` garde le gabarit de `socle new`, « {reste} » : écrire son texte maintenant, tant qu'il est dans la "
+    "conversation ; son écriture a pu être refusée, ou viser un autre fichier":
+        '`{id}` keeps the template of `socle new`, "{reste}": write its text now, while it is in the conversation; its '
+        'writing may have been refused, or have aimed at another file',
+    "entrée de journal laissée telle que `socle new` l'écrit":
+        'journal entry left as `socle new` writes it',
+    "une entrée d'avant la base restée à son gabarit, et une entrée nouvelle qui le cite dans une phrase, passent le "
+    "commit et la CI":
+        'an entry from before the base left at its template, and a new entry that quotes it in a sentence, pass the '
+        'commit and the CI',
     'Un besoin de la réserve a sa raison quand il y entre, et la réserve est triée quand un jalon se clôt.':
         'A need of the reserve has its reason when it enters it, and the reserve is sorted when a milestone closes.',
     "`{jalon}` se clôt sur une réserve non triée : {ids} ; avant de clore un jalon, chaque besoin de la réserve "

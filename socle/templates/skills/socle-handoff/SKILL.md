@@ -26,6 +26,15 @@ prompt à copier annule ce qui est programmé, la tâche supprimée
 (`delete_trigger`) et la session créée archivée (`archive_session`), et
 le dit, avec le lien de chaque session annulée.
 
+**Pour cette fois.** « Manuel » ou « auto », dit sans parler du défaut
+(« désormais », « par défaut »), demande l'autre mode pour cette fois : le
+mode ne change pas, aucune consigne ne se lève ni ne s'écrit, et rien ne se
+commite pour cela. « Manuel » annule ce qui est programmé, comme ci-dessus, ou
+n'y programme rien ; la passation déjà écrite se reprend telle quelle.
+« Auto » programme la session suivante, et une session que sa tâche
+programmée a réveillée fait de même, sous les bornes, jusqu'au message
+suivant de l'humain.
+
 Le prompt à copier s'applique aussi, le récap disant pourquoi, hors d'une
 session cloud de Claude Code (sans `create_session` ni `create_trigger`),
 et à une borne.
@@ -153,20 +162,11 @@ fusionne.
 
 Portée par la branche d'une autre session, où la session neuve ne pousse
 pas (une session cloud ne pousse que sur la sienne), la pull request
-devient la sienne de même, sans qu'elle y pousse. La session se place
-sur cette branche, part la sienne d'elle, et y retire la passation au
-premier commit, poussé aussitôt. La fusion par `gh api` reste refusée
-sur une tête que ce clone n'a pas poussée, celle de l'autre. Si la
-politique permet à l'agent de fusionner, la session ouvre donc sa
-propre pull request, qui porte les commits de l'autre, et la fusionne
-aux conditions de `socle-batch` : CI verte sur sa tête, qu'elle donne,
-revue du dernier lot faite, aucune demande en attente sur son contenu ;
-GitHub tient alors l'autre pour fusionnée, et son récap le dit. Sinon,
-elle n'ouvre aucune pull request, et ne lance `prune-branches`, qu'après
-la fusion de l'autre : « Pour toi » demande à l'humain de la fusionner,
-avec son lien. Sans pull request ouverte sur l'autre branche, rien
-n'attend de fusion : la session ouvre la sienne, qui porte aussi les
-commits de l'autre branche, et lance `prune-branches` après sa fusion.
+devient la sienne de même, sans qu'elle y pousse. Les étapes de la
+garde disent comment : si la politique permet à l'agent de fusionner, la
+session ouvre sa propre pull request, qui porte les commits de l'autre, et la
+fusionne ; GitHub tient alors l'autre pour fusionnée. Sinon, l'humain
+fusionne d'abord l'autre.
 
 ## Voir et arrêter
 
@@ -174,7 +174,7 @@ Le dernier message de la session créée dit ce qu'elle a fait, pourquoi la cha�
 ou ce que la garde a refusé, et ce qui revient à l'humain.
 
 L'humain l'arrête en écrivant « arrête » dans la session qui l'a
-programmée, tant qu'elle tourne ; ensuite, en changeant de mode dans une
+programmée, tant qu'elle tourne ; ensuite, en disant « manuel » dans une
 session du projet, ou en supprimant sa tâche de la liste des tâches
 programmées de son compte et en archivant la session. Une session qu'il
 ouvre pendant qu'une passation attend la lui dit au premier tour (skill
