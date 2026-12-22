@@ -411,7 +411,10 @@ vous-même la reprise (« reprends »), la session neuve archive la chaîne
 qui a écrit la passation, celle qui attendait votre geste comprise. Dans
 les deux cas, elle archive ensuite les autres sessions finies du projet,
 même si une question vous y attendait : la session qui reprend vous la
-redonne.
+redonne. Une session que vous ouvrez sans passation à reprendre, en y
+collant un compte rendu par exemple, archive elle aussi les sessions
+terminées du projet, à son premier tour qui agit ; elle laisse celles où
+une réponse de votre part est attendue.
 
 Un prototype qu'on ne compte pas fusionner se fait sur une branche
 jetable, nommée `proto/…` (ou d'un autre préfixe déclaré dans

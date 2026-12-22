@@ -14,6 +14,20 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+## 2026-12-22-c — A cloud session opened without a handoff also archives the finished sessions of the project
+
+The archiving of finished sessions lived only in the steps of taking over
+a handoff: a session the human opened otherwise, by pasting a report into
+it for example, left the previous one in their list. `socle session-title
+running`, which the agent runs on the first turn to name the session, now
+tells it, once and on its error output, to archive the sessions of the
+project the platform calls `completed`, without unpushed work and that no
+scheduled task targets. A session where the human has an answer to give
+stays. When a handoff is waiting, or the session has just taken one over,
+the command says nothing: the steps of the resumption already say it.
+
+To do: nothing; the next session opened without a handoff gets the rule.
+
 ## 2026-12-22-b — A scheduled resumption also archives the previous session when it was waiting for the human's answer
 
 At a scheduled resumption, the step of the chain archives only the

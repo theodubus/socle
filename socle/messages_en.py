@@ -5138,6 +5138,18 @@ MESSAGES: dict[str, str] = {
     "mémoire et dans ton récap.":
         "Do not report back to the session that created you, by a message or otherwise: your work is read in the "
         "memory and in your recap.",
+    "socle — cette session n'a repris aucune passation : archiver maintenant, une seule fois, les sessions "
+    "terminées du projet {depot} (`archive_session`), parmi celles du compte (`list_sessions`, `mine`, `limit` 10), "
+    "autres qu'elle-même et non archivées : seulement celles dont `status_bucket` est `completed`, sans travail non "
+    "poussé (`unpushed_work`), qu'aucune tâche programmée ne vise (`list_triggers`), chacune une fois {adresse} lue "
+    "dans ses sources (`session_context.sources` de `get_session`). Une session `blocked` ou `review_ready` reste : "
+    "l'humain y a peut-être une réponse à donner. Le récap nomme celles qu'elle a archivées.":
+        "socle — this session took over no handoff: archive now, once only, the finished sessions of the project "
+        "{depot} (`archive_session`), among those of the account (`list_sessions`, `mine`, `limit` 10), other than "
+        "itself and not archived: only those whose `status_bucket` is `completed`, without unpushed work "
+        "(`unpushed_work`), that no scheduled task targets (`list_triggers`), each once {adresse} is read in its "
+        "sources (`session_context.sources` of `get_session`). A `blocked` or `review_ready` session stays: the "
+        "human may have an answer to give there. The recap names those it archived.",
     # B-0438 : la fin de tour refuse un message écrit surtout dans une autre
     # langue que celle du projet.
     "récap de fin d'intervention écrit surtout en anglais dans un projet français, seules ses lignes « Pour toi » "

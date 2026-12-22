@@ -15,6 +15,21 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-22-c — Une session cloud ouverte sans passation archive aussi les sessions terminées du projet
+
+L'archivage des sessions finies ne vivait que dans les étapes de la reprise
+d'une passation : une session que l'humain ouvrait autrement, en y collant
+un compte rendu par exemple, laissait celle d'avant dans sa liste.
+`socle session-title running`, que l'agent lance au premier tour pour nommer
+la session, lui dit maintenant, une fois et sur sa sortie d'erreur,
+d'archiver les sessions du projet que la plateforme dit `completed`, sans
+travail non poussé et qu'aucune tâche programmée ne vise. Une session où
+l'humain a une réponse à donner reste. Quand une passation attend, ou que la
+session vient d'en reprendre une, la commande se tait : les étapes de la
+reprise le disent déjà.
+
+À faire : rien ; la prochaine session ouverte sans passation reçoit la règle.
+
 ## 2026-12-22-b — Une reprise programmée archive aussi la session d'avant quand elle attendait une réponse de l'humain
 
 À une reprise programmée, l'étape de la chaîne n'archive que les sessions

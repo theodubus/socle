@@ -1158,8 +1158,10 @@ def cmd_handoff(args) -> int:
 def cmd_session_title(args) -> int:
     """Le nom d'une session cloud (B-0442, module `sessions`) : l'agent le
     pose par `set_session_title`, à la fin de chaque tour qui agit (skill
-    `socle-resume`)."""
-    from socle import sessions
+    `socle-resume`). Avec `running`, le statut du premier tour, une session
+    cloud ouverte sans passation reçoit en plus, une fois et sur la sortie
+    d'erreur, la règle qui archive les sessions terminées (ADR-0159)."""
+    from socle import handoff as passation, sessions
 
     projet = _projet(args)
     try:
@@ -1170,6 +1172,9 @@ def cmd_session_title(args) -> int:
     except sessions.NomRefuse as refus:
         print(trad("`socle session-title` : {raison}", raison=refus), file=sys.stderr)
         return 2
+    consigne = passation.archivage_sans_passation(projet) if args.status == "running" else None
+    if consigne:
+        print(consigne, file=sys.stderr)
     return 0
 
 

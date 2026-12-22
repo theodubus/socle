@@ -396,7 +396,10 @@ resumption yourself (“reprends”), the new session archives the chain
 that wrote the handoff, including the one that was waiting for you. In
 both cases, it then archives the other finished sessions of the project,
 even if a question was waiting for you there: the session that resumes
-gives it to you again.
+gives it to you again. A session you open with no handoff to take over, by
+pasting a report into it for example, also archives the finished sessions
+of the project, on its first turn that acts; it leaves those where an
+answer from you is awaited.
 
 A prototype not meant to be merged is done on a disposable branch, named
 `proto/…` (or with another prefix declared in `[branches] disposable` of the

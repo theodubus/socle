@@ -42,6 +42,7 @@ message de l'humain.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -913,6 +914,55 @@ def consigne_de_la_session_creee() -> str:
     session se lit dans la mémoire et dans son récap."""
     return trad("Ne rends pas compte à la session qui t'a créée, ni par un message ni autrement : ton travail se "
                 "lit dans la mémoire et dans ton récap.")
+
+
+def _marque_d_archivage(racine: Path) -> Path:
+    """La session à qui `archivage_sans_passation` s'est déjà dit, par son
+    identifiant : à côté de la trace des hooks, non versionnée."""
+    return config.chemin_trace(racine).with_name("archiving-session.txt")
+
+
+def archivage_sans_passation(projet: config.Projet, environnement: dict | None = None) -> str | None:
+    """Ce que `socle session-title running` dit, une fois, à une session cloud
+    qui n'a repris aucune passation : archiver les sessions terminées du
+    projet (B-0493, ADR-0159), que seules les étapes de la garde font
+    archiver sinon. `None` hors du cloud, sans adresse du dépôt, quand la
+    session l'a déjà reçu, et quand une passation attend, sauf caduque, ou a
+    été retirée depuis le départ de la session : la garde donne ses étapes à
+    celle qui la reprend."""
+    from socle import hooks
+
+    environnement = os.environ if environnement is None else environnement
+    racine, adresse = projet.racine, liens.url_depot(projet)
+    if environnement.get(hooks.SESSION_CLOUD) != "true" or not adresse:
+        return None
+    session, marque = environnement.get("CLAUDE_CODE_SESSION_ID", ""), _marque_d_archivage(racine)
+    try:
+        if session and marque.read_text(encoding="utf-8").strip() == session:
+            return None
+    except (OSError, UnicodeDecodeError):
+        pass  # jamais dit dans ce clone, ou marque illisible : le redire ne coûte qu'une lecture
+    toutes = connues(projet)
+    derniere = _derniere(toutes)
+    if derniere is not None and derniere.retraits:
+        depart = sessions.depart_de_la_session(racine, environnement)
+        if depart and any(date >= int(depart.timestamp()) for _, date in derniere.retraits):
+            return None
+    elif derniere is not None and caduque(projet, toutes) is None:
+        return None
+    if session:
+        try:
+            marque.parent.mkdir(parents=True, exist_ok=True)
+            marque.write_text(session + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    return trad("socle — cette session n'a repris aucune passation : archiver maintenant, une seule fois, les sessions "
+                "terminées du projet {depot} (`archive_session`), parmi celles du compte (`list_sessions`, `mine`, "
+                "`limit` 10), autres qu'elle-même et non archivées : seulement celles dont `status_bucket` est "
+                "`completed`, sans travail non poussé (`unpushed_work`), qu'aucune tâche programmée ne vise "
+                "(`list_triggers`), chacune une fois {adresse} lue dans ses sources (`session_context.sources` de "
+                "`get_session`). Une session `blocked` ou `review_ready` reste : l'humain y a peut-être une réponse à "
+                "donner. Le récap nomme celles qu'elle a archivées.", depot=sessions.depot(projet), adresse=adresse)
 
 
 def reveils_de_reprise(p: memoire.Passation, maintenant: datetime | None = None) -> list[tuple[str, datetime]]:
