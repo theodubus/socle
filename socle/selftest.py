@@ -2351,6 +2351,19 @@ def _cas() -> list[Cas]:
         r = a.socle(clone, "prune-branches")
         return _elagage_vu(a, clone, r)
 
+    @defaut("elagage-pull-request-ouverte", "branche de l'agent contenue dans la branche de travail poussée, d'où part "
+            "une pull request pas encore fusionnée, que la commande supprimerait", "elagage",
+            "pull request pas fusionnée")
+    def _(a, c):
+        clone = _branche_a_elaguer(a, c, agent=True, fusionner=False)
+        a.git(clone, "push", "-q", "--no-verify", "origin", f"{BRANCHE_ELAGUEE}:refs/pull/7/head")
+        a.git(clone, "switch", "-q", "-c", "session-suivante", BRANCHE_ELAGUEE)
+        ajouter(clone, "calc.py", "\n# suite\n")
+        a.commit(clone, "La suite" + MARQUE_AGENT)
+        a.git(clone, "push", "-q", "--no-verify", "origin", "session-suivante")
+        r = a.socle(clone, "prune-branches")
+        return _elagage_vu(a, clone, r)
+
     @defaut("elagage-coupe", "branche de l'agent supprimée alors que la politique coupe la suppression", "elagage",
             "suppression coupée")
     def _(a, c):
@@ -4035,6 +4048,15 @@ def _temoins() -> list[tuple[str, Callable]]:
         restee = a.git(clone, "ls-remote", "--heads", "origin", f"refs/heads/{BRANCHE_ELAGUEE}").strip()
         return r.stdout + r.stderr if r.returncode or restee or "supprimée : " not in r.stdout else ""
 
+    @temoin("une branche de l'agent dont la pull request est fusionnée dans la branche par défaut se supprime par sa "
+            "commande")
+    def _(a, c):
+        clone = _branche_a_elaguer(a, c, agent=True)
+        a.git(clone, "push", "-q", "--no-verify", "origin", f"{BRANCHE_ELAGUEE}:refs/pull/7/head")
+        r = a.socle(clone, "prune-branches")
+        restee = a.git(clone, "ls-remote", "--heads", "origin", f"refs/heads/{BRANCHE_ELAGUEE}").strip()
+        return r.stdout + r.stderr if r.returncode or restee or "supprimée : " not in r.stdout else ""
+
     @temoin("la session qui part, sa passation commitée et poussée, la retrouve en attente après son push")
     def _(a, c):
         _ecrire_la_passation(a, c)
@@ -5150,6 +5172,7 @@ RAISONS_AGENT = {
     # `socle prune-branches` laisse la branche, en disant pourquoi.
     "branche de l'humain": "son dernier commit ne porte pas la marque d'un agent",
     "branche non contenue": "aucune branche de l'agent à supprimer",
+    "pull request pas fusionnée": "la pull request #7, qui en part, n'est pas fusionnée",
     "suppression coupée": "`prune_branches = false`",
 }
 

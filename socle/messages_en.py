@@ -88,6 +88,14 @@ MESSAGES: dict[str, str] = {
         "the origin refused to delete it ({raison}): it is the human's, until a fetch shows it changed",
     "`{garde}` ne la contient plus sur l'origine":
         "`{garde}` no longer contains it on the origin",
+    "l'origine ne dit pas ses pull requests (`git ls-remote origin 'refs/pull/*/head'`) : une pull request ouverte "
+    "qui en part se fermerait avec elle":
+        "the origin does not list its pull requests (`git ls-remote origin 'refs/pull/*/head'`): an open pull request "
+        "from it would close with it",
+    "la pull request #{numero}, qui en part, n'est pas fusionnée et se fermerait avec elle : à supprimer une fois son "
+    "contenu dans `{defaut}`":
+        "pull request #{numero}, which starts from it, is not merged and would close with it: to delete once its "
+        "content is in `{defaut}`",
     "elle a bougé sur l'origine depuis la vérification : laissée":
         "it moved on the origin since the check: left alone",
     "sans raison dite":
@@ -4773,6 +4781,12 @@ MESSAGES: dict[str, str] = {
         "human branch contained in the default branch, which the agent's command would delete",
     "branche de l'agent qu'aucune branche poussée ne contient, que la commande supprimerait":
         "agent branch that no pushed branch contains, which the command would delete",
+    "branche de l'agent contenue dans la branche de travail poussée, d'où part une pull request pas encore fusionnée, "
+    "que la commande supprimerait":
+        "agent branch contained in the pushed working branch, from which a pull request not merged yet starts, which "
+        "the command would delete",
+    "une branche de l'agent dont la pull request est fusionnée dans la branche par défaut se supprime par sa commande":
+        "an agent branch whose pull request is merged into the default branch is deleted by its command",
     "branche de l'agent supprimée alors que la politique coupe la suppression":
         "agent branch deleted while the policy turns the deletion off",
     "une session programmée, une tâche prête et un lot mené sans message de l'humain, écrit sa passation":

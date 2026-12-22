@@ -8,7 +8,9 @@ markers` de la politique, se suppriment sans geste de l'humain : la commande
 vérifie sur l'origine, au moment même, que chacune y est encore à la tête
 que le fetch connaît et que sa branche de garde la contient, puis la
 supprime sous bail (`--force-with-lease`), qui échoue si elle a bougé entre
-la vérification et le push. Les autres restent à l'humain, comme avant.
+la vérification et le push. Les autres restent à l'humain, comme avant. Une
+branche que seule la branche de travail contient, et d'où part une pull
+request pas encore fusionnée, reste : elle se fermerait avec elle (ADR-0157).
 
 La suppression vaut par défaut ; `prune_branches = false`, dans
 `[irreversible]` de la politique, la coupe. Un refus de l'origine (un proxy,
@@ -71,6 +73,14 @@ def tetes_de_l_origine(projet: config.Projet, delai: float = DELAI) -> dict[str,
     from socle import human as humain
 
     return humain.tetes_de_l_origine(projet, delai)
+
+
+def pull_requests_de_l_origine(projet: config.Projet, delai: float = DELAI) -> dict[str, int] | None:
+    """La tête de chaque pull request que l'origine montre, avec son numéro ;
+    `None` sans sa réponse."""
+    from socle import human as humain
+
+    return humain.pull_requests_de_l_origine(projet, delai)
 
 
 # --------------------------------------------------------------------------
@@ -222,6 +232,8 @@ def elaguer(projet: config.Projet, essai: bool = False) -> Bilan:
     """Supprime sur l'origine les branches de l'agent déjà contenues
     ailleurs, après les avoir vérifiées sur elle au moment même ; avec
     `essai`, dit seulement ce qu'elle supprimerait."""
+    from socle import human as humain
+
     if not active(projet):
         raise SuppressionRefusee(trad(
             "la politique coupe la suppression des branches par l'agent (`prune_branches = false`, section "
@@ -235,6 +247,9 @@ def elaguer(projet: config.Projet, essai: bool = False) -> Bilan:
         raise SuppressionRefusee(trad("l'origine ne dit pas ses branches (`git ls-remote --heads origin`) : rien "
                                       "n'est supprimé"))
     bilan = Bilan()
+    defaut = outils.branche_par_defaut(projet.racine)
+    demandees = False
+    portees: dict[str, int] | None = None
     refuses = refus(projet.racine)
     change = False
     for nom, garde in candidates(projet):
@@ -247,6 +262,19 @@ def elaguer(projet: config.Projet, essai: bool = False) -> Bilan:
         if not tete or tetes[nom] != tete:
             bilan.laissees.append((nom, trad("l'origine ne l'a plus à la tête que le fetch connaît")))
             continue
+        if garde != defaut:
+            # La branche par défaut ne la contient pas : une pull request qui
+            # en part n'est pas fusionnée, et se fermerait avec elle. Dit
+            # avant tout ce qui rend la branche à l'humain, qui n'a pas non
+            # plus à la supprimer (la revue de L-0104).
+            if not demandees:
+                demandees, portees = True, pull_requests_de_l_origine(projet)
+            numero = humain.pull_request_pas_fusionnee(projet, nom, portees or {})
+            if numero is not None:
+                bilan.laissees.append((nom, trad("la pull request #{numero}, qui en part, n'est pas fusionnée et se "
+                                                 "fermerait avec elle : à supprimer une fois son contenu dans "
+                                                 "`{defaut}`", numero=numero, defaut=defaut)))
+                continue
         if not de_l_agent(projet, tete):
             bilan.laissees.append((nom, trad("son dernier commit ne porte pas la marque d'un agent : elle revient "
                                              "à l'humain")))
@@ -260,6 +288,11 @@ def elaguer(projet: config.Projet, essai: bool = False) -> Bilan:
         nom_garde = garde.removeprefix(f"{DISTANT}/")
         if not _contenue(projet, tete, tetes.get(nom_garde)):
             bilan.laissees.append((nom, trad("`{garde}` ne la contient plus sur l'origine", garde=garde)))
+            continue
+        if garde != defaut and portees is None:
+            bilan.laissees.append((nom, trad("l'origine ne dit pas ses pull requests (`git ls-remote origin "
+                                             "'refs/pull/*/head'`) : une pull request ouverte qui en part se "
+                                             "fermerait avec elle")))
             continue
         if essai:
             bilan.a_supprimer.append((nom, tete))

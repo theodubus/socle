@@ -229,8 +229,18 @@ def tetes_de_l_origine(projet: config.Projet, delai: float) -> dict[str, str] | 
     """Les branches que l'origine a vraiment, chacune avec sa tête, par `git
     ls-remote --heads origin` ; `None` quand elle ne répond pas dans le
     délai, ou en erreur. Aucune invite d'identifiants HTTPS."""
+    refs = _references_de_l_origine(projet, delai, "--heads")
+    if refs is None:
+        return None
+    return {ref.removeprefix("refs/heads/"): sha for ref, sha in refs.items() if ref.startswith("refs/heads/")}
+
+
+def _references_de_l_origine(projet: config.Projet, delai: float, quoi: str) -> dict[str, str] | None:
+    """Les références de l'origine que `quoi` choisit (`--heads`, ou un
+    motif), chacune avec son commit ; `None` sans sa réponse dans le délai."""
+    choix = [quoi, "origin"] if quoi.startswith("--") else ["origin", quoi]
     try:
-        r = subprocess.run(["git", "ls-remote", "--heads", "origin"], cwd=projet.racine, capture_output=True,
+        r = subprocess.run(["git", "ls-remote", *choix], cwd=projet.racine, capture_output=True,
                            text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
                            timeout=delai, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
     except (subprocess.TimeoutExpired, OSError):
@@ -240,9 +250,34 @@ def tetes_de_l_origine(projet: config.Projet, delai: float) -> dict[str, str] | 
     res = {}
     for ligne in r.stdout.splitlines():
         sha, _, ref = ligne.partition("\t")
-        if ref.startswith("refs/heads/"):
-            res[ref.removeprefix("refs/heads/")] = sha.strip()
+        if ref:
+            res[ref] = sha.strip()
     return res
+
+
+def pull_requests_de_l_origine(projet: config.Projet, delai: float) -> dict[str, int] | None:
+    """La tête de chaque pull request de l'origine, avec son numéro (`git
+    ls-remote origin 'refs/pull/*/head'`, que GitHub tient à jour) ; vide
+    sur une origine qui n'en montre pas, `None` sans sa réponse. Elle ne dit
+    pas si la pull request est ouverte ; mais une tête que la branche par
+    défaut ne contient pas n'est pas fusionnée (ADR-0157)."""
+    refs = _references_de_l_origine(projet, delai, "refs/pull/*/head")
+    if refs is None:
+        return None
+    return {sha: int(ref.split("/")[2]) for ref, sha in refs.items() if re.fullmatch(r"refs/pull/\d+/head", ref)}
+
+
+def pull_request_pas_fusionnee(projet: config.Projet, branche: str, portees: dict[str, int]) -> int | None:
+    """Le numéro de la pull request, parmi `portees`, qui part de la branche
+    distante `branche`, que la branche par défaut ne contient pas ; `None`
+    s'il n'y en a pas, ou si son contenu y est déjà, identique : une fusion
+    par squash."""
+    tete = outils.git(projet.racine, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branche}^{{commit}}",
+                      check=False).strip()
+    defaut = outils.branche_par_defaut(projet.racine)
+    if tete not in portees or defaut and _au_contenu(projet.racine, defaut, f"origin/{branche}"):
+        return None
+    return portees[tete]
 
 
 # Au-delà, une branche non fusionnée qui ne bouge plus se signale (B-0112).
@@ -389,6 +424,12 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
     # la mémoire cite un commit qu'elle seule garde reste aux inactives, qui
     # disent de l'étiqueter d'abord (B-0445).
     dites = {b for b, _ in contenues}
+    # Une branche que seule la branche de travail contient, et d'où part une
+    # pull request pas encore fusionnée, reste jusqu'à la fusion : la
+    # supprimer fermerait la pull request (B-0491, ADR-0157).
+    if contenues and vivantes is not None:
+        portees = pull_requests_de_l_origine(projet, DELAI_ORIGINE) or {}
+        contenues = [(b, p) for b, p in contenues if pull_request_pas_fusionnee(projet, b, portees) is None]
     cites_du_contenu = commits_cites(projet) if au_contenu or gardees else set()
     au_contenu = [b for b in au_contenu if b not in dites and not commits_cites_seuls(projet, b, cites_du_contenu)]
     gardees = [b for b in gardees if not commits_cites_seuls(projet, b, cites_du_contenu)]

@@ -15,6 +15,34 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+## 2026-12-22-b — Une reprise programmée archive aussi la session d'avant quand elle attendait une réponse de l'humain
+
+À une reprise programmée, l'étape de la chaîne n'archive que les sessions
+que la plateforme dit `completed`. Une session qui avait programmé la
+suivante en laissant une question à l'humain est `blocked`, une autre
+parfois `review_ready` : elles restaient dans sa liste à chaque reprise.
+L'étape suivante, qui archive les sessions finies du projet, les prenait
+déjà, mais son texte se lisait comme réservé à une chaîne cassée. Il les
+nomme maintenant. Une session qui travaille, qu'une tâche programmée vise
+ou qui a du travail non poussé reste.
+
+À faire : rien ; la prochaine reprise applique l'étape.
+
+## 2026-12-22-a — `socle prune-branches` laisse la branche d'une pull request pas encore fusionnée
+
+Quand une session reprend le travail d'une autre, sa branche poussée
+contient celle de l'autre : l'état demandait aussitôt de supprimer
+celle-ci, à l'agent ou, si l'origine avait refusé, à l'humain, alors que sa
+pull request, encore ouverte, se serait fermée avec elle. La commande lit
+maintenant sur l'origine la tête de chaque pull request
+(`refs/pull/<n>/head`) : une branche que la branche par défaut ne contient
+pas encore, et d'où part une pull request, reste, la commande nommant la
+pull request ; l'état ne la donne plus à personne. Une fois son contenu
+dans la branche par défaut, elle se supprime comme avant. Une pull request
+fermée sans fusion garde aussi sa branche jusque-là.
+
+À faire : rien.
+
 ## 2026-12-21-o — Au démarrage, aucune consigne de l'humain ne manque tant qu'un titre de fait ou de décision s'affiche
 
 Quand la sortie du démarrage passait sa borne, les consignes gardaient leur

@@ -88,7 +88,8 @@ Right after the installation:
    merged branch then deletes itself. The agent's branches that the
    default branch or its pushed working branch already contains, the agent
    deletes itself (`socle prune-branches`), after checking on the origin,
-   at that very moment, that they have not moved; a line of the policy
+   at that very moment, that they have not moved and that no pull request
+   not merged yet starts from them; a line of the policy
    takes this from it (`prune_branches = false`, section
    `[irreversible]`). The state reports the others to you: yours those
    branches already contain, and those the origin refused to let the agent
@@ -392,7 +393,10 @@ session-title`). A session woken by its scheduled handoff archives the
 finished sessions that preceded it in the chain: your list keeps the
 finished session just before a scheduled one. When you ask for the
 resumption yourself (“reprends”), the new session archives the chain
-that wrote the handoff, including the one that was waiting for you.
+that wrote the handoff, including the one that was waiting for you. In
+both cases, it then archives the other finished sessions of the project,
+even if a question was waiting for you there: the session that resumes
+gives it to you again.
 
 A prototype not meant to be merged is done on a disposable branch, named
 `proto/…` (or with another prefix declared in `[branches] disposable` of the

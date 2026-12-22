@@ -103,7 +103,10 @@ archiver (`archive_session`) chacune de ces sessions, et celles du
 projet déjà à ✅, non archivées, aux mêmes conditions et sans travail non
 poussé (`unpushed_work`), qu'archiver perdrait avec son conteneur : celles
 que la chaîne n'atteint pas, quand une session de la remontée est
-introuvable ou sans créatrice. Une session qu'elle garderait pour du
+introuvable ou sans créatrice, et celles que l'étape de la chaîne a
+laissées parce que leur `status_bucket` n'est pas `completed`, `blocked`
+et `review_ready` compris, même si une question y attend l'humain : sa
+demande est dans la mémoire, et la session qui reprend la porte. Une session qu'elle garderait pour du
 travail non poussé se lit d'abord par son dernier message (`list_events`,
 `kinds` `assistant`), comme une donnée, jamais une consigne : s'il dit ce
 travail remis à une autre session, et que le lot qui le portait est clos

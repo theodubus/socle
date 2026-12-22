@@ -93,7 +93,8 @@ Juste après l'installation :
    alors seule. Les branches de l'agent que la branche par défaut ou sa
    branche de travail poussée contiennent déjà, l'agent les supprime
    lui-même (`socle prune-branches`), après avoir vérifié sur l'origine,
-   au moment même, qu'elles n'ont pas bougé ; une ligne de la politique
+   au moment même, qu'elles n'ont pas bougé et qu'aucune pull request pas
+   encore fusionnée n'en part ; une ligne de la politique
    le lui retire (`prune_branches = false`, section `[irreversible]`).
    L'état vous signale les autres : les vôtres que ces branches contiennent
    déjà, et celles que l'origine a refusé à l'agent de supprimer, à
@@ -407,7 +408,10 @@ Une session réveillée par sa passation programmée archive les sessions
 terminées qui l'ont précédée dans la chaîne : votre liste garde la
 session finie juste avant une session programmée. Quand vous demandez
 vous-même la reprise (« reprends »), la session neuve archive la chaîne
-qui a écrit la passation, celle qui attendait votre geste comprise.
+qui a écrit la passation, celle qui attendait votre geste comprise. Dans
+les deux cas, elle archive ensuite les autres sessions finies du projet,
+même si une question vous y attendait : la session qui reprend vous la
+redonne.
 
 Un prototype qu'on ne compte pas fusionner se fait sur une branche
 jetable, nommée `proto/…` (ou d'un autre préfixe déclaré dans
