@@ -193,13 +193,15 @@ def decouper_sections(texte: str) -> dict[str, str]:
     return {k: "\n".join(v).strip() for k, v in res.items()}
 
 
-def charger(racine: Path, rev: str | None, chemin: str, texte: str) -> Demande:
+def charger(racine: Path, rev: str | None, chemin: str, texte: str, zone: dict[str, str] | None = None) -> Demande:
+    """La demande de ce fichier, avec sa réponse ; `zone`, la zone privée à la
+    révision `rev` (`private.zone_a`), donne celle d'une demande privée."""
     f = memoire.analyser(chemin, texte)
     entrees = [e for e in f.entrees if e.type == "D"]
     d = Demande(chemin=chemin, texte=texte, entree=entrees[0] if entrees else None)
     d.sections = decouper_sections(texte)
     cr = chemin_reponse(chemin)
-    brut = outils.lire_a(racine, rev, cr)
+    brut = (zone or {}).get(cr) if chemin in (zone or {}) else outils.lire_a(racine, rev, cr)
     if brut is not None:
         d.chemin_reponse = cr
         try:
@@ -212,19 +214,30 @@ def charger(racine: Path, rev: str | None, chemin: str, texte: str) -> Demande:
 
 def toutes(racine: Path, rev: str | None = None) -> list[Demande]:
     """Les demandes, privées comprises quand elles se lisent : celles du clone
-    du dépôt privé, ou déchiffrées ; une demande privée chiffrée ici n'est
+    du dépôt privé, ou déchiffrées ; à une révision, celles du commit privé
+    que son verrou désigne (ADR-0169). Une demande privée illisible ici n'est
     pas lue."""
+    return _toutes(racine, rev)[0]
+
+
+def _toutes(racine: Path, rev: str | None) -> tuple[list[Demande], bool]:
+    """Les demandes, et si la zone privée se lit à cette révision : illisible,
+    une demande privée qui n'y paraît pas y était peut-être."""
+    from socle import private as prive
+
+    zone: dict[str, str] | None = {}
     if rev is None:
         chemins = set(outils.fichiers_courants(racine)) | set(memoire.fichiers_compagnon(racine))
     else:
-        chemins = outils.fichiers_a(racine, rev)
+        zone = prive.zone_a(config.Projet.charger(racine), rev)
+        chemins = set(outils.fichiers_a(racine, rev)) | set(zone or {})
     res = []
     for c in sorted(chemins):
         if memoire.couche_attendue(c) == "demandes":
-            texte = outils.lire_a(racine, rev, c)
+            texte = zone[c] if zone and c in zone else outils.lire_a(racine, rev, c)
             if texte is not None and not (memoire.est_prive(c) and not memoire.lisible(texte)):
-                res.append(charger(racine, rev, c, texte))
-    return res
+                res.append(charger(racine, rev, c, texte, zone))
+    return res, zone is not None
 
 
 def motifs_internes(projet: config.Projet) -> list[re.Pattern]:
@@ -718,11 +731,16 @@ def identite(d: Demande) -> str:
 def validations_ajoutees(racine: Path, base: str | None, tete: str | None) -> list[Demande]:
     """Les demandes validées par une réponse AJOUTÉE dans la plage : une vieille
     validation ne couvre pas un assouplissement nouveau, sauf sous la règle
-    des validations d'avant la plage (`Contexte.hors_plage`, D-0189)."""
-    deja = {identite(d) for d in toutes(racine, base) if d.reponse is not None} if base else set()
+    des validations d'avant la plage (`Contexte.hors_plage`, D-0189). Une
+    validation privée non plus : la base se lit au commit privé que son verrou
+    désigne, et si elle ne se lit pas ici, aucune n'est dite ajoutée
+    (ADR-0169)."""
+    avant, privee_lue = _toutes(racine, base) if base else ([], True)
+    deja = {identite(d) for d in avant if d.reponse is not None}
     return [
         d for d in toutes(racine, tete)
-        if d.validee and identite(d) not in deja and not verifier_reponse(d)
+        if d.validee and identite(d) not in deja and (privee_lue or not memoire.est_prive(d.chemin))
+        and not verifier_reponse(d)
     ]
 
 

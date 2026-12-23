@@ -107,18 +107,37 @@ def _bloc_accolades(lignes: list[str], i: int, litteraux: str = LITTERAUX,
     return (_couper(lignes[debut:], colonne) if debut is not None else []), len(lignes) - 1
 
 
-def _bloc_expression(lignes: list[str], i: int, debut: str) -> tuple[list[str], int]:
+def _bloc_expression(lignes: list[str], i: int, debut: str, litteraux: str = LITTERAUX,
+                     commentaire: str = COMMENTAIRE) -> tuple[list[str], int]:
     """Le corps d'une fonction écrite en expression (`fun f(x: Int) = 2 * x`) :
     ce qui suit le `=` sur sa ligne, puis les lignes suivantes plus indentées
-    qu'elle. L'adaptateur le dit par `expression_body`, dont le premier
-    groupe est ce début du corps."""
+    qu'elle. Tant qu'une accolade ou une parenthèse qu'elle a ouverte reste
+    ouverte (`= runTest { … }`), chaque ligne en est, vide ou non, jusqu'à
+    celle qui la ferme (B-0509) ; jamais fermée jusqu'à la fin du fichier,
+    elle ne compte pas. Dans une classe, l'accolade de la classe peut la
+    fermer, comme pour une fonction à bloc. L'adaptateur le dit
+    par `expression_body`, dont le premier groupe est ce début du corps."""
     marge = len(lignes[i]) - len(lignes[i].lstrip())
-    corps, j = ([debut] if debut.strip() else []), i
-    while j + 1 < len(lignes) and lignes[j + 1].strip() and \
-            len(lignes[j + 1]) - len(lignes[j + 1].lstrip()) > marge:
-        j += 1
-        corps.append(lignes[j])
-    return corps, j
+
+    def lire(blocs: bool) -> tuple[list[str], int, int]:
+        def ouvertes(avant: int, ligne: str) -> int:
+            nu = _masquer(ligne, litteraux, commentaire) if blocs else ""
+            return max(0, avant + sum((c in "({") - (c in ")}") for c in nu))
+
+        corps, j, ouvert = ([debut] if debut.strip() else []), i, ouvertes(0, debut)
+        while j + 1 < len(lignes):
+            suite = lignes[j + 1]
+            if not ouvert and not (suite.strip() and len(suite) - len(suite.lstrip()) > marge):
+                break
+            j += 1
+            corps.append(suite)
+            ouvert = ouvertes(ouvert, suite)
+        return corps, j, ouvert
+
+    corps, fin, ouvert = lire(True)
+    if ouvert:
+        corps, fin, _ = lire(False)
+    return corps, fin
 
 
 def _couper(bloc: list[str], colonne: int) -> list[str]:
@@ -213,7 +232,7 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
         bloc = cfg.get("block", "braces")
         en_expression = expression.search(ligne) if expression else None
         if en_expression:
-            corps, fin = _bloc_expression(lignes, i, ligne[en_expression.start(1):])
+            corps, fin = _bloc_expression(lignes, i, ligne[en_expression.start(1):], litteraux, commentaire)
         elif bloc == "indent":
             corps, fin = _bloc_indentation(lignes, i)
         elif bloc == "end":

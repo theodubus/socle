@@ -77,6 +77,10 @@ def installer_compagnon(projet: config.Projet, adresse: str) -> tuple[int, list[
         res.append(trad("clé de déploiement : {cle} (hors du dépôt, jamais commitée)", cle=cle))
 
     res += [""] + gestes_github(adresse, liens.url_depot(projet), cle)
+    res += ["", trad("Pour qu'une session neuve la retrouve (en session cloud, le conteneur est neuf à chaque fois) :"),
+            f"     SOCLE_PRIVE_DEPOT = {adresse}",
+            trad("  dans les variables de l'environnement des sessions, le dépôt privé attaché à chacune ; ou "
+                 "`[private] repo` de la politique, qui rend son nom public")]
     res += ["", trad("Ensuite :"),
             trad("  - effacer la clé privée une fois le secret posé : rm {cle}", cle=cle),
             trad('  - commiter puis pousser : git add {verrou} .gitignore && git commit -m "Mémoire '

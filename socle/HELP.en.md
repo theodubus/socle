@@ -531,9 +531,15 @@ or `rm <path>` for a file that appeared under a protected path and that
 git does not track. Anything else is refused to it: another commit, with
 or without `--`, a whole folder, a shell pattern or variable, paths read
 from a file, a variable or a prefix before `git`, a redirection to another
-protected file, and a file that is cited, itself or its folder, by a
-request pending or approved whose approved change is not committed yet; a
-folder that is only one word of a text copied between backticks, an
+protected file, and a file that is cited, itself or its folder, by an
+approved request whose approved change is not committed yet, or by a
+pending one already pushed, on any branch: never pushed, you could not
+read it, and the agent may undo what it cites, such as an update that
+cannot leave, except in a repository with no known remote branch or for a
+private request. To correct a request whose files are already committed but
+not pushed, it undoes that commit (`git reset --soft HEAD~1`, then `git
+restore --staged .`, which only touches the index), corrects and pushes
+the request, then commits the files again. A folder that is only one word of a text copied between backticks, an
 expected value or an output, is not cited there. The accepted risk: erasing a change of the human in the working tree that
 they neither committed nor submitted in a request. A path the shell
 writes, the hook expands, as best it can, as the shell would (variables,
@@ -722,7 +728,13 @@ again.
 **Setting up the private memory** (companion mode). Create an empty private
 repository on GitHub, then
 `python3 .socle/socle private install --repo <address>`. The command ends
-with the two settings to make on GitHub, with their links.
+with the two settings to make on GitHub, with their links. For your cloud
+sessions, whose container is new each time, also give the address of the
+private repository, in the variable `SOCLE_PRIVE_DEPOT` of their environment,
+and attach that repository to each session: it then finds it again at its
+start. `[private] repo` of the policy gives the same address, but makes it
+public; it prevails, and is needed if the same environment serves another
+project with a private memory.
 
 ## When a check refuses
 
@@ -804,6 +816,14 @@ replace the previous one. The CI prints the durations, without a
 threshold: it runs on another machine. Lowering the threshold is free;
 raising it, or writing `nan` in it, which no order compares, requires an
 approved request.
+
+**The self-test in CI.** The socle's self-test injects known defects into a
+test project, and verifies that the checks catch them: its verdict does not
+depend on the project. The CI therefore runs it when the engine, its lock or
+the socle's workflow changed, and on the default branch; otherwise, it says
+in one line that it does not run it. The job keeps its name, which the
+branch protection requires. A more recent push cancels the runs of the
+previous one, never on the default branch.
 
 **An adopted project** (installed with `--adoption`). The checks that
 failed on the existing code are named in `[adoption] warn_only`, and the

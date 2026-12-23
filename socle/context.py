@@ -111,11 +111,17 @@ class Contexte:
         return self._cache[cle]
 
     def lire_base(self, chemin: str) -> str | None:
+        """Le texte d'un fichier à la base ; un fichier privé s'y lit au commit
+        que désigne son verrou, ou déchiffré (ADR-0169)."""
+        from socle import private as prive
+
         if not self.base:
             return None
         cle = ("b", chemin)
         if cle not in self._cache:
-            self._cache[cle] = outils.lire_a(self.racine, self.base, chemin)
+            privee = memoire.est_prive(chemin) and prive.mode(self.projet) is not None
+            self._cache[cle] = prive.lire_prive(self.projet, self.base, chemin) if privee else \
+                outils.lire_a(self.racine, self.base, chemin)
         return self._cache[cle]
 
     @cached_property
@@ -123,10 +129,22 @@ class Contexte:
         return memoire.Memoire.charger(self.racine, self.tete)
 
     @cached_property
+    def _base_entiere(self) -> tuple[memoire.Memoire | None, bool]:
+        from socle import private as prive
+
+        return prive.memoire_entiere(self.projet, self.base) if self.base else (None, True)
+
+    @property
     def memoire_base(self) -> memoire.Memoire | None:
-        if not self.base:
-            return None
-        return memoire.Memoire.charger(self.racine, self.base)
+        """La mémoire de la base, privée comprise, comme celle de l'arbre de
+        travail (ADR-0169)."""
+        return self._base_entiere[0]
+
+    @property
+    def base_privee_lue(self) -> bool:
+        """La zone privée de la base se lit-elle ici ? Sinon elle manque à
+        `memoire_base`, et rien de privé ne se dit nouveau."""
+        return self._base_entiere[1]
 
     @cached_property
     def demandes(self) -> list[demandes.Demande]:
@@ -243,14 +261,25 @@ class Contexte:
         une tâche ouverte qui la cite, à ce point."""
         if not self.depart:
             return []
-        mem = self.memoire_base if self.base == self.depart else memoire.Memoire.charger(self.racine, self.depart)
+        from socle import private as prive
+
+        mem = self.memoire_base if self.base == self.depart else \
+            prive.memoire_entiere(self.projet, self.depart)[0]
         citees: set[str] = set()
         for e in mem.entrees("T"):
             if not e.archivee and not e.basculee and e.statut not in memoire.BACKLOG_CLOS:
                 citees |= {m.group(0) for m in memoire.ID_RE.finditer(e.texte)}
         vues = {demandes.identite(d) for d in self.validations_de_branche}
-        return [Fusionnee(d, bool(d.id) and d.id in citees, self.racine, self.depart)
+        return [Fusionnee(d, bool(d.id) and d.id in citees, self.projet, self.depart)
                 for d in demandes.validations(self.racine, self.depart) if demandes.identite(d) not in vues]
+
+    @cached_property
+    def validations_non_jugees(self) -> list[demandes.Demande]:
+        """Les validations privées de la tête, quand la zone privée de la base
+        ne se lit pas ici : aucune ne compte (ADR-0169), et le refus le dit."""
+        if self.base_privee_lue:
+            return []
+        return [d for d in demandes.validations(self.racine, self.tete) if memoire.est_prive(d.chemin)]
 
     def hors_plage(self, nomme, intact) -> tuple[demandes.Demande | None, str]:
         """La validation d'avant la plage qui couvre un changement, et sinon
@@ -290,6 +319,9 @@ class Contexte:
                 raisons.append(trad("{id}, dont ce qu'elle nomme a changé depuis sa demande", id=ident))
             else:
                 return f.demande, ""
+        if any(nomme(d.texte) for d in self.validations_non_jugees):
+            raisons.append(trad("une validation privée, dont rien ne dit si elle est nouvelle : la mémoire privée de "
+                                "la base ne se lit pas ici"))
         if not raisons:
             return None, ""
         return None, trad(" ; déjà dans la branche par défaut, une validation qui le nomme ne le couvre pas : "
@@ -321,7 +353,7 @@ class Fusionnee:
     l'humain l'avait sous les yeux en répondant."""
     demande: demandes.Demande
     citee: bool
-    racine: Path
+    projet: config.Projet
     depart: str
 
     @cached_property
@@ -330,7 +362,9 @@ class Fusionnee:
         réponse : la réponse peut suivre le changement qu'elle autorise
         (D-0147), la demande le précède ou l'accompagne toujours. `None`
         sans cet historique."""
-        return outils.parent_de_l_ajout(self.racine, self.depart, self.demande.chemin)
+        from socle import private as prive
+
+        return prive.parent_de_l_ajout(self.projet, self.depart, self.demande.chemin)
 
 
 def _liste(elements: list[str]) -> str:
@@ -579,8 +613,11 @@ def executer(ctx: Contexte, ids: list[str] | None = None, adoption: bool = True)
             _appliquer_adoption(c.id, rapport.constats[debut:], tolerees[c.id], rapport, ctx)
     # En CI, le journal d'un dépôt public est public : un constat de la zone
     # privée n'y montre ni son texte ni son chemin, seulement qu'il existe.
+    # Un constat public n'y nomme pas non plus une entrée privée, comme la
+    # validation qui le couvre (ADR-0169).
     if ctx.etage == "ci" and ctx.projet.pol("private", "mode"):
         for constat in rapport.constats:
+            constat.message = memoire.sans_identifiant_prive(constat.message)
             if constat.chemin and memoire.est_prive(constat.chemin):
                 constat.message = trad("constat masqué : zone privée (relancer les contrôles là où elle se lit)")
                 constat.chemin, constat.ligne = ctx.projet.chemins.prive + "/…", None

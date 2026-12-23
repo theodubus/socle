@@ -73,7 +73,7 @@ Les métadonnées sont des paires `clé : valeur` séparées par un point média
 | Décisions | `ADR-` et quatre chiffres | `ADR-0003` |
 | Demandes | `D-` et quatre chiffres | `D-0004` |
 | Consignes | `C-` et quatre chiffres | `C-0003` |
-| Journal | `J-` date et lettre | `J-2026-10-10-A` |
+| Journal | `J-` date et lettre, `Z` puis `AA` | `J-2026-10-10-A` |
 
 Dans la zone privée, l'identifiant prend un `P` devant (`PF-0001`,
 `PC-0001`, `PJ-2026-10-10-A`) : un fichier public qui en cite un est une fuite, et le
@@ -715,11 +715,30 @@ privé chiffré ici compte pour absent : il n'est ni lu ni jugé.
 **Le verrou** (mode compagnon) s'écrit par `socle private lock`, une
 fois les changements privés commités dans le dépôt privé ;
 `socle private extract` remet la mémoire privée au commit du verrou, après un
-retour à un ancien commit du code. En CI, `socle private recover` la clone au
-verrou avec les secrets `SOCLE_PRIVE_DEPOT` et `SOCLE_PRIVE_CLE`.
+retour à un ancien commit du code, ou quand le verrou a avancé par le dépôt
+public ; le commit du verrou perdu, au dernier que ce dépôt privé a. Le
+verrou ne recule pas : `private lock` refuse une mémoire privée d'avant lui.
+Le hook avant push refuse une branche publique dont le verrou désigne un
+commit que le dépôt privé distant n'a pas : le dépôt privé se pousse
+d'abord, sur une branche du nom de la publique.
+
+**La récupérer.** En CI, `socle private recover` la clone au verrou avec les
+secrets `SOCLE_PRIVE_DEPOT` et `SOCLE_PRIVE_CLE`. Ailleurs, le démarrage d'une
+session de Claude Code le fait seul quand elle manque, et la même commande à
+la demande, avec l'accès git de la session, à l'adresse que l'humain a
+donnée : `[private] repo` de la politique, qui rend ce nom public, sinon la
+variable d'environnement `SOCLE_PRIVE_DEPOT`.
+
+**À un commit public**, la mémoire privée est celle du commit que son verrou
+désigne, ou ce que le filtre déchiffre. C'est la base des contrôles : une
+citation privée déjà commitée ne se rejuge pas, une validation privée couvre
+ce que couvrirait la même en public, et une réponse privée est aussi
+définitive. Quand elle ne s'y lit pas, une citation privée n'est pas jugée,
+ce qui se signale, et aucune validation privée ne compte.
 
 **En CI**, le journal d'un dépôt public est public : un constat de la zone
-privée n'y montre ni son texte ni son chemin.
+privée n'y montre ni son texte ni son chemin, et un constat public n'y nomme
+aucune entrée privée.
 
 **Le contenu nouveau est privé par défaut** quand une mémoire privée existe,
 couche par couche : `[private] layers` nomme les couches dont `socle new`
@@ -929,7 +948,10 @@ pour toutes les décisions, `backlog@…` pour le backlog ouvert).
 `socle show --index decisions|backlog` les impriment avec le texte.
 L'empreinte d'index que `socle new` et `socle show --index` font citer
 est celle du dernier commit, sous les lignes de l'arbre : un changement
-pas encore commité, un statut passé à « en cours », ne la périme pas.
+pas encore commité, un statut passé à « en cours », ne la périme pas. Elle
+compte les entrées privées, au commit que le verrou désigne ; un fichier
+public peut aussi citer l'index public seul, celui que voit une session sans
+accès au privé.
 
 Citer `ADR-NNNN@xxxxxxxx`, c'est montrer qu'on a lu cette version-là. Une
 citation ajoutée doit désigner la version actuelle de l'entrée, ou celle du

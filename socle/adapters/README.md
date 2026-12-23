@@ -278,7 +278,7 @@ Les clés qui décrivent un langage, toutes facultatives sauf `function` :
 | `function` | une fonction ou un test ; le premier groupe trouvé est son nom | `^\s*func\s+(\w+)` |
 | `marker_attribute`, `marker_name`, `marker_line` | ce qui fait un test : un attribut au-dessus, son nom, ou sa ligne | `#[test]`, `^test`, `test("…", …)` |
 | `block` | la forme d'un bloc : `braces`, `indent` ou `end` | `end` pour Ruby |
-| `expression_body` | une fonction écrite en expression, sans bloc : son corps commence au premier groupe, et va jusqu'aux lignes suivantes plus indentées | `fun f(x: Int) = 2 * x` en Kotlin |
+| `expression_body` | une fonction écrite en expression, sans bloc : son corps commence au premier groupe, va jusqu'aux lignes suivantes plus indentées et, si elle ouvre une accolade ou une parenthèse, jusqu'à celle qui la ferme | `fun f(x: Int) = 2 * x` en Kotlin |
 | `strings`, `line_comment` | les littéraux et le commentaire de fin de ligne, où une accolade ne compte pas | chaînes entre accents graves de JavaScript |
 | `block_comment` | un commentaire de bloc, ou une docstring : un mot qui y figure n'affirme ni n'appelle rien | `/\*[\s\S]*?\*/` |
 | `assertion` | ce qui affirme ; un test sans assertion est creux | `\bexpect\s*\(` |

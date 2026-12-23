@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from socle import (config, language as langue, links as liens, memory as memoire, messages, sessions, templates,
+from socle import (branches, config, language as langue, links as liens, memory as memoire, messages, sessions, templates,
                    utils as outils)
 from socle.messages import a_traduire, trad
 
@@ -1008,7 +1008,8 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     `socle-handoff` (T-0267, D-0269) : lire ce qui change des instructions
     chargées au démarrage, quand la tête locale est en retard sur la
     référence ; ce que devient la pull request ; le premier commit ;
-    `prune-branches` ; la chaîne ; l'archivage de la chaîne qui a écrit la
+    `prune-branches`, sauf sous une politique qui coupe la suppression des
+    branches (B-0511) ; la chaîne ; l'archivage de la chaîne qui a écrit la
     passation, quand le commit qui l'a écrite nomme sa session (B-0469) ;
     le renommage des sessions terminées du
     projet, quand l'adresse du dépôt se déduit, que ses sources donnent
@@ -1052,7 +1053,10 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
         else:
             choisies.append(("autre-branche", dict(ref=ref, branche=p.branche)))
     choisies.append(("premier-commit", dict(chemin=projet.chemins.passation)))
-    choisies.append(("prune-apres-fusion", dict(branche=p.branche)) if autre else ("prune", {}))
+    # Une politique qui coupe la suppression des branches ne la fait pas
+    # demander à la reprise (B-0511).
+    if branches.active(projet):
+        choisies.append(("prune-apres-fusion", dict(branche=p.branche)) if autre else ("prune", {}))
     choisies.append(("chaine", dict(suite=p.chaine + 1)))
     # La session qui a écrit la passation, que nomme le commit qui l'a
     # écrite : une reprise que l'humain demande archive sa chaîne (B-0469).

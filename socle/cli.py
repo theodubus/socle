@@ -7,6 +7,7 @@ français. Toute commande de contrôle rend un code de sortie : 0 si tout passe.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -118,6 +119,36 @@ def cmd_verify(args) -> int:
     return 0 if rapport.reussi else 1
 
 
+def _branche_par_defaut_en_ci(racine: Path) -> str | None:
+    """Le nom de la branche par défaut : celui que donne l'événement de
+    GitHub, qu'un clone de la CI n'a pas toujours, sinon celui que lit git."""
+    try:
+        evenement = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        return evenement["repository"]["default_branch"]
+    except (KeyError, OSError, TypeError, ValueError):
+        return (outils.branche_par_defaut(racine) or "").removeprefix("origin/") or None
+
+
+def autotest_a_jouer(projet: config.Projet, base: str | None) -> bool:
+    """Vrai quand `socle ci` joue l'auto-test (B-0508). Son verdict ne dépend
+    que du moteur, de Python et de git, jamais du projet : un projet le
+    rejoue quand le moteur, son verrou ou le workflow du socle a changé
+    depuis la base, et sur la branche par défaut ou une étiquette, où se voit
+    une image de CI qui a changé. Le mode amont, qui fabrique le moteur, le
+    joue toujours ; de même sans base, ou sans branche connue."""
+    from socle import installer as installeur
+
+    if projet.mode == config.MODE_AMONT or base is None:
+        return True
+    courante = outils.branche_courante(projet.racine)
+    ref = os.environ.get("GITHUB_REF") or (f"refs/heads/{courante}" if courante else None)
+    defaut = _branche_par_defaut_en_ci(projet.racine)
+    if ref is None or defaut is None or ref.startswith("refs/tags/") or ref == f"refs/heads/{defaut}":
+        return True
+    motifs = [f"{projet.dossier_moteur}/**", projet.chemins.lock, installeur.CI_DU_SOCLE]
+    return bool(outils.filtrer(outils.fichiers_changes(projet.racine, base), motifs))
+
+
 def cmd_ci(args) -> int:
     from socle import selftest as autotest, context as contexte, verification
     from socle.report import Rapport
@@ -125,17 +156,21 @@ def cmd_ci(args) -> int:
     projet = _projet(args)
     base = _base(projet, args.base)
     rapport = Rapport()
+    jouer = not args.no_selftest and autotest_a_jouer(projet, base)
     # L'auto-test tourne une fois, ici, pas aussi dans la suite de tests du
     # projet qui le contient : il y coûterait une seconde fois.
-    if not args.no_selftest:
+    if jouer:
         os.environ[autotest.ENSUITE] = "1"
     try:
         verification.executer_etapes(projet, False, rapport, flux=sys.stderr)
     finally:
         os.environ.pop(autotest.ENSUITE, None)
     rapport.fusionner(contexte.executer(contexte.Contexte(projet, etage="ci", base=base)))
-    if not args.no_selftest:
+    if jouer:
         rapport.fusionner(autotest.executer(projet, bavard=False))
+    elif not args.no_selftest:
+        print(trad("auto-test du socle non joué : ni le moteur, ni son verrou, ni le workflow du socle n'ont changé "
+                   "depuis la base ; il se joue sur la branche par défaut, et par `socle selftest`"), flush=True)
     rapport.afficher(f"socle {VERSION} — CI" + (f", base {base[:10]}" if base else trad(", sans base")))
     return 0 if rapport.reussi else 1
 
@@ -524,15 +559,50 @@ def cmd_prive(args) -> int:
                        n=len(modifies)),
                   file=sys.stderr)
             return 1
+        injoignable = prive.verrou_injoignable(racine)
+        if injoignable:
+            print(injoignable, file=sys.stderr)
+            return 1
+        if prive.en_retard_sur_le_verrou(racine):
+            print(trad("refus : la mémoire privée présente ({sha}) est d'avant le dernier commit connu que le verrou a "
+                       "désigné ({verrou}) ; l'y mettre, `python3 .socle/socle private extract`, au lieu de faire reculer le "
+                       "verrou, qui perdrait ce qui s'y est écrit depuis", sha=sha[:10],
+                       verrou=prive.dernier_verrou_connu(racine, prive.depot_compagnon(racine))[:10]),
+                  file=sys.stderr)
+            return 1
         prive.ecrire_verrou(racine, sha)
         print(trad("verrou : {sha} — à commiter avec le reste (`{fichier_verrou}`)",
                    sha=sha[:10], fichier_verrou=prive.fichier_verrou(projet.racine)))
+        depot, branche = prive.depot_compagnon(racine), outils.branche_courante(racine)
+        if branche and outils.git(depot, "remote", check=False).strip() and not prive.sur_un_distant(depot, sha):
+            print(trad("à pousser avant le dépôt public : `{commande}`",
+                       commande=prive.commande_de_push(racine, sha, branche)))
         return 0
     verrou = prive.lire_verrou(racine)
     if verrou is None:
         print(trad("pas de verrou à extraire"), file=sys.stderr)
         return 1
-    outils.git(prive.depot_compagnon(racine), "checkout", "-q", "--detach", verrou)
+    depot = prive.depot_compagnon(racine)
+    # Poussé depuis un autre clone, celui-ci ne l'a peut-être pas encore.
+    injoignable = prive.verrou_injoignable(racine)
+    if injoignable:
+        print(injoignable, file=sys.stderr)
+        return 1
+    if not outils.objet_existe(depot, verrou):
+        # Perdu : le dernier verrou que ce dépôt a, sauf si la mémoire privée
+        # présente est déjà lui, ou le continue.
+        connu = prive.dernier_verrou_connu(racine, depot)
+        if connu is not None and not outils.git_reussit(depot, "merge-base", "--is-ancestor", connu, "HEAD"):
+            outils.git(depot, "checkout", "-q", "--detach", connu)
+        print(trad("le commit {sha} que désigne {verrou} n'est ni dans ce clone du dépôt privé ni sur son dépôt "
+                   "distant", sha=verrou[:10], verrou=prive.fichier_verrou(racine)), file=sys.stderr)
+        if connu is None:
+            return 1
+        print(trad("mémoire privée au dernier verrou que son dépôt a, {connu}, ou à sa suite. S'il ne se retrouve pas : "
+                   "`python3 .socle/socle private lock`, à commiter, et dire à l'humain ce qui manque",
+                   connu=connu[:10]))
+        return 0
+    outils.git(depot, "checkout", "-q", "--detach", verrou)
     print(trad("mémoire privée remise au verrou : {verrou}", verrou=verrou[:10]))
     return 0
 
@@ -624,12 +694,13 @@ def memoire_citable(mem):
     la base du travail ou un commit de sa plage, que `memoire.lectures`
     accepte quoi que l'arbre change avant le commit suivant ; sans base de
     travail (sans commit, ou sans branche par défaut), l'arbre, la seule
-    version que le hook de l'agent juge alors."""
-    from socle import memory as memoire
+    version que le hook de l'agent juge alors. Ses entrées privées comptent,
+    au commit que son verrou désigne (ADR-0169)."""
+    from socle import private as prive
 
     if mem.rev is not None or outils.base_de_travail(mem.racine) is None:
         return mem
-    return memoire.Memoire.charger(mem.racine, "HEAD")
+    return prive.memoire_entiere(config.Projet.charger(mem.racine), "HEAD")[0]
 
 
 def _texte_index(mem, index: str, citable=None) -> str:
@@ -1060,7 +1131,7 @@ def cmd_handoff(args) -> int:
     celle qui part, après son push ; avec `--ref` et `--head`, il juge la
     garde seule. Le moteur ne programme rien : la plateforme de l'agent le
     fait, ou l'humain demande la reprise."""
-    from socle import handoff as passation
+    from socle import handoff as passation, private as prive
 
     projet = _projet(args)
     if args.action == "write":
@@ -1114,6 +1185,11 @@ def cmd_handoff(args) -> int:
                    "message"))
         return 0
     code = _verdict_de_passation(trouvee.verdict)
+    if not code and prive.mode(projet) == "compagnon":
+        # Le démarrage a cloné au verrou de la branche par défaut ; la
+        # branche reprise a le sien (B-0513, ADR-0171).
+        print(trad("mémoire privée : sitôt placée, avant tout commit, `python3 .socle/socle private extract` la met au "
+                   "verrou de la passation, puis `python3 .socle/socle state` donne l'état qu'elle change"))
     if code:
         return code
     depart = passation.depart_a_programmer(p)
@@ -1387,7 +1463,8 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("--base")
     s.set_defaults(f=cmd_verify)
 
-    s = sp.add_parser("ci", help=trad("tout : capacités, contrôles, auto-test"))
+    s = sp.add_parser("ci", help=trad("tout : capacités, contrôles, et l'auto-test si le moteur a changé, ou "
+                                        "sur la branche par défaut"))
     s.add_argument("--base")
     s.add_argument("--no-selftest", action="store_true")
     s.set_defaults(f=cmd_ci)

@@ -57,7 +57,7 @@ flowchart LR
     A(["L'agent<br/>travaille"]) --> E1
     E1["<b>1. Pendant le tour</b><br/>hooks de l'agent<br/><br/>refuse une action<br/>irréversible, une référence<br/>inventée, une fin de tour<br/>aux contrôles rouges"] --> E2
     E2["<b>2. Au commit, au push</b><br/>hooks git<br/><br/>juge ce qui part,<br/>trace les hooks de l'agent,<br/>arrête une fuite du privé"] --> E3
-    E3["<b>3. Sur GitHub</b><br/>la CI<br/><br/>rejoue tout contre la base,<br/>et l'auto-test du socle"] --> F(["Fusion"])
+    E3["<b>3. Sur GitHub</b><br/>la CI<br/><br/>rejoue tout contre la base,<br/>et l'auto-test du socle<br/>si son moteur a changé"] --> F(["Fusion"])
 ```
 
 **Les décisions réservées à l'humain.** Une politique, modifiée par
@@ -104,7 +104,7 @@ sequenceDiagram
     A->>S: commite
     S-->>A: contrôles rapides : rien à signaler
     A->>G: pousse
-    G-->>A: tous les contrôles, et l'auto-test : vert
+    G-->>A: tous les contrôles : vert
     Note over A: voudrait relâcher un seuil : ce n'est pas à lui
     A->>H: une demande : la question, les options, sa recommandation
     H-->>A: « valider », consigné mot pour mot
@@ -199,7 +199,7 @@ hooks git et la CI le contrôlent alors.
 
 ## État
 
-Version <!-- valeur:version -->0.3.1<!-- /valeur -->, en développement.
+Version <!-- valeur:version -->0.3.2<!-- /valeur -->, en développement.
 Le numéro dit s'il faut mettre à jour : le dernier chiffre monte pour des
 corrections qui peuvent attendre, le deuxième quand la mise à jour vaut la
 peine ; un projet en retard le dit au démarrage d'une session.

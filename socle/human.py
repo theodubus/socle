@@ -374,7 +374,7 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
     """Ce qui revient à l'humain. Les branches de l'agent déjà contenues
     ailleurs ne lui reviennent pas : l'agent les supprime (`socle
     prune-branches`, ADR-0114) ; `pour_l_agent`, s'il est donné, les reçoit."""
-    from socle import branches
+    from socle import branches, private as prive
 
     res = []
     toutes = demandes.toutes(projet.racine)
@@ -386,6 +386,11 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
         url, _ = liens.lien(projet, c)
         res.append(Element("action", trad("approuver la spécification `{chemin}` : aucune demande ne vous l'a "
                                           "soumise ; l'agent la soumet", chemin=c), url or ""))
+    if prive.mode(projet) == "compagnon" and prive.lire_verrou(projet.racine) and not prive.adresse_connue(projet) \
+            and prive.depot_compagnon(projet.racine) is None:
+        res.append(Element("action", trad("donner l'adresse du dépôt privé de la mémoire, que ce clone n'a pas et que "
+                                          "rien n'écrit : la variable `SOCLE_PRIVE_DEPOT` de l'environnement des "
+                                          "sessions, ou `[private] repo` de la politique, qui rend son nom public"), ""))
     mem = memoire.Memoire.charger(projet.racine)
     for e in mem.entrees(memoire.BACKLOG):
         if e.archivee or e.statut in memoire.BACKLOG_CLOS:

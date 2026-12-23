@@ -1348,6 +1348,11 @@ MESSAGES: dict[str, str] = {
     "le journal avant de conclure":
         "{n} code file(s) changed since the base and none of `{memoire}/`: update the active work or the journal "
         "before concluding",
+    "mémoire privée illisible ici, à la base ou à un commit de la plage : {n} citation(s) non jugée(s)":
+        "private memory unreadable here, at the base or at a commit of the range: {n} citation(s) not judged",
+    "(entrée privée)": "(private entry)",
+    "une validation privée, dont rien ne dit si elle est nouvelle : la mémoire privée de la base ne se lit pas ici":
+        "a private approval, which nothing says is new: the private memory of the base cannot be read here",
     "mémoire privée illisible ici : son ajout seul n'est pas vérifié":
         "private memory unreadable here: its append-only rule is not checked",
     "réponse humaine modifiée ou supprimée : elle est définitive":
@@ -2239,8 +2244,12 @@ MESSAGES: dict[str, str] = {
         "the verify contract: the adapter's capabilities then the checks",
     "relancer les étapes rapides même si elles ont déjà passé sur cet arbre exact":
         "run the fast steps again even if they already passed on this exact tree",
-    "tout : capacités, contrôles, auto-test":
-        "everything: capabilities, checks, self-test",
+    "tout : capacités, contrôles, et l'auto-test si le moteur a changé, ou sur la branche par défaut":
+        "everything: capabilities, checks, and the self-test if the engine changed, or on the default branch",
+    "auto-test du socle non joué : ni le moteur, ni son verrou, ni le workflow du socle n'ont changé depuis la base ; "
+    "il se joue sur la branche par défaut, et par `socle selftest`":
+        "socle self-test not run: neither the engine, nor its lock, nor the socle's workflow changed since the base; "
+        "it runs on the default branch, and with `socle selftest`",
     "point d'entrée des hooks de l'agent et de git":
         "entry point of the agent's and git's hooks",
     "prochain identifiant libre":
@@ -5371,4 +5380,106 @@ MESSAGES: dict[str, str] = {
         "it measures, and is read against the written goal.",
     "Une preuve peut citer une entrée propre au projet par son titre.":
         "A piece of evidence may cite one of the project's own inputs by its title.",
+    # B-0512, B-0513 : la mémoire privée d'un projet public.
+    "Pour qu'une session neuve la retrouve (en session cloud, le conteneur est neuf à chaque fois) :":
+        "So that a new session finds it again (in a cloud session, the container is new each time):",
+    "  dans les variables de l'environnement des sessions, le dépôt privé attaché à chacune ; ou `[private] repo` de la "
+    "politique, qui rend son nom public":
+        "  in the variables of the sessions' environment, the private repository attached to each; or `[private] repo` "
+        "of the policy, which makes its name public",
+    " (le dépôt distant, injoignable d'ici, n'a pas pu être relu)":
+        " (the remote repository, unreachable from here, could not be read again)",
+    "donner l'adresse du dépôt privé de la mémoire, que ce clone n'a pas et que rien n'écrit : la variable "
+    "`SOCLE_PRIVE_DEPOT` de l'environnement des sessions, ou `[private] repo` de la politique, qui rend son nom public":
+        "give the address of the memory's private repository, which this clone does not have and nothing writes down: "
+        "the variable `SOCLE_PRIVE_DEPOT` of the sessions' environment, or `[private] repo` of the policy, which makes "
+        "its name public",
+    "la récupérer : `python3 .socle/socle private recover` ; en session cloud, le dépôt privé doit être attaché à la "
+    "session":
+        "recover it: `python3 .socle/socle private recover`; in a cloud session, the private repository must be "
+        "attached to the session",
+    "son adresse n'est écrite nulle part : `git clone <adresse> {dossier}`, puis `python3 .socle/socle private extract`":
+        "its address is written nowhere: `git clone <address> {dossier}`, then `python3 .socle/socle private extract`",
+    "le commit {sha} de la mémoire privée, que désigne {verrou}, n'est pas sur le dépôt privé distant{injoignable} : la "
+    "CI ne le trouverait pas, et il disparaîtrait avec ce clone. Le pousser d'abord : `{commande}`":
+        "the commit {sha} of the private memory, which {verrou} points to, is not on the remote private "
+        "repository{injoignable}: the CI would not find it, and it would disappear with this clone. Push it first: "
+        "`{commande}`",
+    "le commit {sha} de la mémoire privée, que désigne {verrou}, n'est ni dans ce clone du dépôt privé ni sur son dépôt "
+    "distant{injoignable} : il est resté dans un autre clone, ou perdu. S'il ne se retrouve pas : `python3 "
+    ".socle/socle private extract`, qui met la mémoire privée au dernier verrou que son dépôt a, puis `python3 "
+    ".socle/socle private lock`, à commiter, et dire à l'humain ce qui manque":
+        "the commit {sha} of the private memory, which {verrou} points to, is neither in this clone of the private "
+        "repository nor on its remote{injoignable}: it stayed in another clone, or is lost. If it cannot be found "
+        "again: `python3 .socle/socle private extract`, which moves the private memory to the last lock its repository "
+        "has, then `python3 .socle/socle private lock`, to commit, and tell the human what is missing",
+    "le commit {sha} que désigne {verrou} n'est ni dans ce clone du dépôt privé ni sur son dépôt distant":
+        "the commit {sha} that {verrou} points to is neither in this clone of the private repository nor on its remote",
+    "mémoire privée : `{dossier}/` n'est pas vide, et n'est pas un clone : l'écarter, puis relancer `python3 "
+    ".socle/socle private recover`":
+        "private memory: `{dossier}/` is not empty, and is not a clone: move it aside, then run `python3 .socle/socle "
+        "private recover` again",
+    "mémoire privée : récupérée au dernier verrou que son dépôt a, {connu} ; le commit {sha} que désigne {verrou} n'y "
+    "est pas : il est resté dans un autre clone, ou perdu. Le dire à l'humain ; s'il ne se retrouve pas, `python3 "
+    ".socle/socle private lock`, à commiter":
+        "private memory: recovered at the last lock its repository has, {connu}; the commit {sha} that {verrou} points "
+        "to is not there: it stayed in another clone, or is lost. Tell the human; if it cannot be found again, `python3 "
+        ".socle/socle private lock`, to commit",
+    "mémoire privée au dernier verrou que son dépôt a, {connu}, ou à sa suite. S'il ne se retrouve pas : `python3 "
+    ".socle/socle private lock`, à commiter, et dire à l'humain ce qui manque":
+        "private memory at the last lock its repository has, {connu}, or after it. If it cannot be found again: "
+        "`python3 .socle/socle private lock`, to commit, and tell the human what is missing",
+    "mémoire privée : le dépôt cloné n'a aucun commit que le verrou ait jamais désigné ; ce n'est sans doute pas celui "
+    "de ce projet, et il n'est pas gardé. Le dire à l'humain, qui en donne l'adresse":
+        "private memory: the cloned repository has no commit the lock ever pointed to; it is probably not this "
+        "project's, and it is not kept. Tell the human, who gives its address",
+    "mémoire privée : son dépôt ne s'est pas laissé cloner ; en session cloud, l'attacher à la session avec le droit "
+    "d'y pousser, ou demander à l'humain de le faire, puis `python3 .socle/socle private recover`":
+        "private memory: its repository could not be cloned; in a cloud session, attach it to the session with the "
+        "right to push to it, or ask the human to do so, then `python3 .socle/socle private recover`",
+    "mémoire privée : {raison} ; rien ne vérifie que le commit privé que désigne {verrou} est sur le dépôt privé "
+    "distant, où la CI et les autres clones le cherchent":
+        "private memory: {raison}; nothing checks that the private commit {verrou} points to is on the remote private "
+        "repository, where the CI and the other clones look for it",
+    "disponible, mais au commit {sha}, d'avant le verrou {verrou} : `python3 .socle/socle private extract` l'y met":
+        "available, but at commit {sha}, from before the lock {verrou}: `python3 .socle/socle private extract` moves it "
+        "there",
+    "le verrou désigne {verrou}, et le dépôt privé en est à un commit d'avant, {sha} : `socle private extract` l'y met":
+        "the lock points to {verrou}, and the private repository is at an earlier commit, {sha}: `socle private "
+        "extract` moves it there",
+    "refus : la mémoire privée présente ({sha}) est d'avant le dernier commit connu que le verrou a désigné ({verrou}) "
+    "; l'y mettre, "
+    "`python3 .socle/socle private extract`, au lieu de faire reculer le verrou, qui perdrait ce qui s'y est écrit "
+    "depuis":
+        "refused: the private memory present here ({sha}) is from before the last known commit the lock pointed to ({verrou}); move "
+        "it there, `python3 .socle/socle private extract`, instead of moving the lock back, which would lose what was "
+        "written since",
+    "verrou reculé à une mémoire privée d'avant, après une reprise":
+        "lock moved back to an earlier private memory, after resuming",
+    "mémoire privée : sitôt placée, avant tout commit, `python3 .socle/socle private extract` la met au verrou de la "
+    "passation, puis `python3 .socle/socle state` donne l'état qu'elle change":
+        "private memory: once in place, before any commit, `python3 .socle/socle private extract` moves it to the lock "
+        "of the handoff, then `python3 .socle/socle state` gives the state it changes",
+    "le commit {sha} que désigne {verrou} n'est pas dans ce clone du dépôt privé, et son dépôt distant ne répond pas : "
+    "rien ne dit qu'il est perdu, et rien n'est changé ; relancer quand il répondra":
+        "the commit {sha} that {verrou} points to is not in this clone of the private repository, and its remote does "
+        "not answer: nothing says it is lost, and nothing is changed; run again when it answers",
+    "son dépôt n'a pas de dépôt distant": "its repository has no remote",
+    "son dépôt n'est pas cloné ici": "its repository is not cloned here",
+    "à pousser avant le dépôt public : `{commande}`": "to push before the public repository: `{commande}`",
+    "garde-fou assoupli sous une validation privée déjà fusionnée":
+        "guardrail loosened under a private approval already merged",
+    "push public dont le verrou désigne un commit privé qui n'est pas sur le dépôt privé distant":
+        "public push whose lock points to a private commit that is not on the remote private repository",
+    "mode compagnon : le push public part une fois le commit privé de son verrou sur le dépôt privé distant (B-0513)":
+        "companion mode: the public push goes through once the private commit of its lock is on the remote private "
+        "repository (B-0513)",
+    "mode compagnon : un garde-fou assoupli sous une validation privée de la même branche passe le commit, le push et "
+    "la CI, dont le journal ne la nomme pas (B-0512)":
+        "companion mode: a guardrail loosened under a private approval of the same branch passes the commit, the push "
+        "and the CI, whose log does not name it (B-0512)",
+    "mode compagnon : une citation privée commitée passe la CI après un changement de l'entrée citée, dans un journal "
+    "en ajout seul (B-0512)":
+        "companion mode: a committed private citation passes the CI after a change of the cited entry, in an "
+        "append-only journal (B-0512)",
 }

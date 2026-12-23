@@ -577,7 +577,7 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         ajouter(INFO, _blocs(contexte.bilan_adoption(projet)))
     except Exception as e:
         ajouter(INFO, [[trad("adoption : illisible ({erreur})", erreur=erreur_(e))]])
-    ajouter(INFO, [[prive.ligne_etat(projet)]])
+    ajouter(INFO, [prive.ligne_etat(projet).splitlines()])
     blocs.extend(backlog)
     ajouter(INFO, [[trad("vérifier : `python3 .socle/socle verify --fast` (tout : sans `--fast`)")]])
     if not contenus:
@@ -955,7 +955,7 @@ def _memoire(mem: memoire.Memoire, projet) -> list[str]:
                 "refute": a_traduire("réfuté(s)"), "valide": a_traduire("validé(s)")}
     detail = ", ".join(f"{n} {trad(libelles[s]) if s in libelles else s}" for s, n in sorted(faits.items()))
     adrs = list(mem.entrees("ADR"))
-    journal = sorted((e.id for e in mem.entrees("J")), key=lambda i: i.lstrip("P"))
+    journal = sorted((e.id for e in mem.entrees("J")), key=memoire.rang_au_journal)
     res = [
         trad("mémoire  : {faits} fait(s) ({detail}) · {adrs} décision(s) · journal : {journal} entrée(s), dernière "
              "{dernier}", faits=sum(faits.values()), detail=detail or trad("aucun"), adrs=len(adrs),

@@ -46,6 +46,31 @@ moves forward in the public repository:
 python3 .socle/socle private lock
 ```
 
+The private repository is pushed before the public one, on a branch named
+like its branch: the command that `private lock` gives, or the refusal of the
+pre-push hook. Otherwise the CI does not find the commit of the lock, and it
+disappears with the container.
+
+## Finding the private repository again
+
+The start clones it at the lock when it is missing, if the human gave its
+address (the variable `SOCLE_PRIVE_DEPOT`, or `[private] repo` of the
+policy). Refused in a cloud session: attach it to the session first, with the
+right to push to it, then
+
+```sh
+python3 .socle/socle private recover
+```
+
+When the lock moves through the public repository, when resuming a handoff
+for instance, the private memory follows it, never the other way round; if the
+commit of the lock is lost, it takes the last one its repository has, and the
+human is told:
+
+```sh
+python3 .socle/socle private extract
+```
+
 ## Having a review before publication
 
 If the policy requires a review (`[private] review`), show the human what

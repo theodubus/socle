@@ -125,6 +125,10 @@ allowed = []
 # mode = "compagnon"
 # review = "lots"
 # requests = false
+# L'adresse du dépôt privé (mode compagnon), que le démarrage d'une session
+# clone quand il manque. Écrite ici, son nom est public ; la variable
+# d'environnement SOCLE_PRIVE_DEPOT la donne sans la publier.
+# repo = "https://github.com/moi/projet-memoire"
 # Couches dont le contenu nouveau est privé par défaut ; sans ce réglage,
 # toutes sauf les demandes. Une entrée précise se place par `--private` ou
 # `--public`, et une entrée publique existante se bascule par

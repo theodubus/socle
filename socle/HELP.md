@@ -544,8 +544,15 @@ chemin protégé que git ne suit pas. Le reste lui est refusé : un autre
 commit, avec ou sans `--`, un dossier entier, un motif ou une variable du
 shell, des chemins lus dans un fichier, une variable ou un préfixe devant
 `git`, une redirection vers un autre fichier protégé, et un fichier que
-cite, lui ou son dossier, une demande en attente ou validée dont ce
-qu'elle approuve n'est pas commité ; un dossier qui n'est qu'un mot d'un
+cite, lui ou son dossier, une demande validée dont ce qu'elle approuve
+n'est pas commité, ou en attente et déjà poussée, sur n'importe quelle
+branche : jamais poussée, vous n'avez pas pu la lire, et l'agent peut
+défaire ce qu'elle cite, comme une mise à jour qui ne part pas, sauf dans
+un dépôt sans branche distante connue ou pour une demande privée. Pour
+corriger une demande dont les fichiers sont déjà commités sans être
+poussés, il défait ce commit (`git reset --soft HEAD~1`, puis `git restore
+--staged .`, qui ne touche que l'index), corrige et pousse la demande,
+puis recommite les fichiers. Un dossier qui n'est qu'un mot d'un
 texte recopié entre accents graves, une valeur attendue ou une sortie,
 n'y est pas cité. Le risque accepté : effacer une
 modification de l'humain dans l'arbre de travail qu'il n'a ni commitée ni
@@ -740,7 +747,13 @@ autrement : vous la retirez, puis l'agent relance l'installeur.
 **Mettre en place la mémoire privée** (mode compagnon). Créer un dépôt
 privé vide sur GitHub, puis
 `python3 .socle/socle private install --repo <adresse>`. La commande
-termine par les deux réglages à faire sur GitHub, avec leurs liens.
+termine par les deux réglages à faire sur GitHub, avec leurs liens. Pour vos
+sessions cloud, dont le conteneur est neuf à chaque fois, donnez aussi
+l'adresse du dépôt privé, dans la variable `SOCLE_PRIVE_DEPOT` de leur
+environnement, et attachez ce dépôt à chaque session : elle le retrouve alors
+à son démarrage. `[private] repo` de la politique donne la même adresse, mais
+la rend publique ; il l'emporte, et s'impose si le même environnement sert un
+autre projet à mémoire privée.
 
 ## Quand un contrôle refuse
 
@@ -823,6 +836,14 @@ Un passage où une étape échoue ne remplace pas le précédent. La CI
 imprime les durées, sans seuil : elle tourne sur une autre machine.
 Baisser le seuil est libre ; le relever, ou y écrire `nan`, qu'aucun
 ordre ne compare, exige une demande validée.
+
+**L'auto-test en CI.** L'auto-test du socle injecte des défauts connus dans
+un projet d'essai, et vérifie que les contrôles les attrapent : son verdict
+ne dépend pas du projet. La CI le joue donc quand le moteur, son verrou ou
+le workflow du socle a changé, et sur la branche par défaut ; sinon, elle
+dit en une ligne qu'elle ne le joue pas. Le travail garde son nom, que la
+protection de la branche exige. Un push plus récent annule les exécutions du
+précédent, jamais sur la branche par défaut.
 
 **Un projet adopté** (installé avec `--adoption`). Les contrôles qui
 échouaient sur l'existant sont nommés dans `[adoption] warn_only`, et les

@@ -686,13 +686,16 @@ def lectures(ctx, r):
     version que l'agent a pu lire (`socle.readings`) ; une
     décision, une demande ou une entrée du backlog nouvelles prouvent ce
     qu'elles ont lu avant d'être écrites. Une consigne de l'humain citée
-    dans la mémoire porte toujours son empreinte."""
+    dans la mémoire porte toujours son empreinte. La mémoire privée se juge
+    contre la sienne, au verrou de la base et de chaque commit de la plage ;
+    là où elle ne se lit pas, rien d'elle ne se refuse (ADR-0169)."""
     from socle import readings as lp
 
-    mem, base = ctx.memoire, ctx.memoire_base
+    mem, base, privee_lue = ctx.memoire, ctx.memoire_base, ctx.base_privee_lue
     defs = mem.definitions()
     nouveaux = set(defs) - set(base.definitions())
-    plage = lp.Plage(ctx.racine, base, mem, [c["sha"] for c in ctx.commits])
+    plage = lp.Plage(ctx.racine, base, mem, [c["sha"] for c in ctx.commits], privee_lue)
+    non_jugees = 0
     # Un ancien numéro (ADR-0083) se résout, et son empreinte se juge contre
     # l'entrée qui le porte désormais.
     anciens = mem.anciens()
@@ -704,6 +707,9 @@ def lectures(ctx, r):
             if (ident not in defs and ident not in anciens) or lp.deja_citee(soi, f"{ident}@{h}", base, avant):
                 continue
             if not lp.entree_lue(plage, chemin, soi, ident, h):
+                if est_prive(chemin) and not plage.privee_lue:
+                    non_jugees += 1
+                    continue
                 r.erreur("memoire.lectures", trad("`{ident}@{h}` ne correspond pas à la version actuelle de "
                                                   "{ident} (lue avant un changement, ou inventée) : la relire, "
                                                   "`python3 .socle/socle show {ident}`, et citer l'empreinte "
@@ -713,17 +719,25 @@ def lectures(ctx, r):
             if lp.deja_citee(soi, f"{index}@{h}", base, avant):
                 continue
             if not lp.index_lu(plage, chemin, soi, index, h):
+                if not plage.privee_lue:
+                    # L'index compte les entrées privées, où qu'il soit cité.
+                    non_jugees += 1
+                    continue
                 r.erreur("memoire.lectures", trad("`{index}@{h}` ne correspond à aucune version récente de "
                                                   "l'index : le relire, `python3 .socle/socle show --index "
                                                   "{index}`, et citer l'empreinte affichée", index=index, h=h),
                          chemin, ligne)
 
-    _consignes_citees(ctx, r, mem, base, defs)
+    if non_jugees:
+        r.indisponible("memoire.lectures", trad("mémoire privée illisible ici, à la base ou à un commit de la plage : "
+                                                "{n} citation(s) non jugée(s)", n=non_jugees))
+
+    _consignes_citees(ctx, r, mem, base, defs, privee_lue)
 
     # Ce que les entrées nouvelles doivent prouver avoir lu.
     for ident in sorted(nouveaux):
         e = defs[ident][0]
-        if e.archivee:
+        if e.archivee or (e.prive and not privee_lue):
             continue
         if e.depuis and all(d in defs and defs[d][0].basculee for d in e.depuis):
             continue  # la copie privée d'une entrée basculée : ce n'est pas une entrée nouvelle
@@ -747,7 +761,7 @@ def lectures(ctx, r):
                                                   "show {cite}`", ident=ident, cite=cite), e.fichier, e.ligne)
 
 
-def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs: dict):
+def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs: dict, privee_lue: bool):
     """Une consigne de l'humain citée dans un fichier de la mémoire, journal
     et chantier actif compris, porte l'empreinte de la version lue
     (`C-0003@1a2b3c4d`), que seul `socle show` imprime avec son texte exact :
@@ -756,36 +770,30 @@ def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs:
     (hors de toute entrée, dans le même fichier), ne se rejuge pas ; la
     question d'une décision prise en séance, recopiée de la conversation,
     non plus ; ni une consigne née dans la plage jugée, que l'agent vient
-    d'écrire (B-0372). Le refus donne l'empreinte de la version actuelle."""
-    from socle import private as prive, readings as lp
+    d'écrire (B-0372). Le refus donne l'empreinte de la version actuelle.
+    Sans la mémoire privée de la base (`privee_lue` faux), un fichier privé
+    ne se juge pas : ce qu'il citait déjà ne se connaît pas."""
+    from socle import readings as lp
 
     defs_base = base.definitions()
-    privee_base: list = []
 
     def nee_dans_la_plage(i: str) -> bool:
         # Une consigne renumérotée (ADR-0083), ou une copie privée d'une
         # consigne publique (`depuis`), n'est pas neuve : son autre numéro
-        # était à la base.
+        # était à la base. Une consigne privée ne naît dans la plage que si
+        # la zone privée de la base se lit et ne la porte pas ; illisible,
+        # jamais (revue de L-0052).
         e = defs[i][0]
-        autres = (*e.anciens, *e.depuis)
-        if not e.prive:
-            return i not in defs_base and not any(a in defs_base for a in autres)
-        # La base publique ne lit pas la zone privée à une révision : une
-        # consigne privée ne naît dans la plage que si sa base privée se lit
-        # et ne la porte pas ; illisible, jamais (revue de L-0052).
-        if not privee_base:
-            privee_base.append(prive.memoire_privee_a(ctx.projet, ctx.base) if ctx.base else None)
-        if privee_base[0] is None:
+        if e.prive and not privee_lue:
             return False
-        defs_privees = privee_base[0].definitions()
-        return i not in defs_privees and not any(a in defs_privees or a in defs_base for a in autres)
+        return i not in defs_base and not any(a in defs_base for a in (*e.anciens, *e.depuis))
 
     def nues_a_la_base(i: str) -> set[str]:
         return {x for x, _ in memoire.mentions_nues(defs_base[i][0].texte, ("C",))} if i in defs_base else set()
 
     for chemin, f in sorted(mem.fichiers.items()):
         nues = memoire.mentions_nues(f.texte, ("C",))
-        if not nues:
+        if not nues or (est_prive(chemin) and not privee_lue):
             continue
         exemptes = _mentions_de_seance(f)
         avant = None
@@ -1008,7 +1016,7 @@ def formes(ctx, r):
     que si l'une l'est, ou, sans tâche, sur ses cases (ADR-0119). Ce qui est
     clos avant la migration reste tel quel :
     la forme se juge sur les entrées ouvertes, la clôture sur une clôture
-    nouvelle."""
+    nouvelle, celle d'une entrée privée contre la zone privée de la base."""
     mem, base = ctx.memoire, ctx.memoire_base
     entrees = {e.id: e for e in mem.entrees(memoire.BACKLOG) if not e.archivee and not e.basculee}
     anciens = mem.anciens()
@@ -1078,7 +1086,7 @@ def formes(ctx, r):
                 r.erreur("memoire.formes", trad("`{id}` est une tâche : sa section est « Fait quand », qu'un test "
                                                 "vérifie ; « Satisfait quand » est celle d'un besoin", id=e.id),
                          e.fichier, e.ligne)
-        if defs_base is None:
+        if defs_base is None or (e.prive and not ctx.base_privee_lue):
             continue
         # L'entrée à la base, sous son numéro, sous l'ancien, ou celle dont une
         # copie privée vient (une bascule n'est pas une entrée nouvelle).
@@ -1149,15 +1157,9 @@ def gabarit(ctx, r):
     paragraphe à remplir, ni un champ. Une phrase qui cite le gabarit passe,
     et une entrée d'avant la base ne se juge pas : son reste de gabarit peut
     encore se remplir (`_seulement_rempli`), sans que rien l'exige."""
-    from socle import private as prive
-
     defs, defs_base = ctx.memoire.definitions(), ctx.memoire_base.definitions()
-    defs_privees = None
-    if any(d[0].prive for d in defs.values()):
-        # Comme `memoire.reserve` : une zone privée illisible à la base n'a
-        # rien de nouveau.
-        privee_base = prive.memoire_privee_a(ctx.projet, ctx.base)
-        defs_privees = {**defs_base, **privee_base.definitions()} if privee_base is not None else None
+    # Une zone privée illisible à la base n'a rien de nouveau.
+    defs_privees = defs_base if ctx.base_privee_lue else None
     for _, (e, *_) in sorted(defs.items()):
         if e.archivee or e.type not in _gabarits() or not _est_nouvelle(e, defs_privees if e.prive else defs_base, defs):
             continue
@@ -1183,19 +1185,10 @@ def reserve(ctx, r):
     la base, que des lots clos ensuite sur la branche ne dépassent pas. Un
     besoin d'avant sans raison ne se refuse pas ; un besoin pour l'humain
     ne se trie pas."""
-    from socle import private as prive
-
     mem, base = ctx.memoire, ctx.memoire_base
     g, gb = memoire.Graphe(mem), memoire.Graphe(base)
     a_trier = [e for e in memoire.reserve(g) if not memoire.pour_l_humain(e)]
     seuils = {p: memoire.plus_haut_lot(base, p) for p in (False, True)}
-    # La base publique ne lit pas la zone privée à une révision : un besoin
-    # privé se juge contre la base privée ; illisible, il n'est jamais
-    # nouveau (comme `memoire.lectures`, revue de L-0052).
-    privee_base = prive.memoire_privee_a(ctx.projet, ctx.base) \
-        if ctx.base and any(e.prive for e in a_trier) else None
-    if privee_base is not None:
-        seuils[True] = max(seuils[True], memoire.plus_haut_lot(privee_base, True))
     non_tries = [e for e in a_trier
                  if not memoire.raison_de_reserve(e) or (memoire.tri_de(e) or 0) < seuils[e.prive]]
     dits: set[str] = set()
@@ -1217,10 +1210,9 @@ def reserve(ctx, r):
         return
     defs, defs_base = mem.definitions(), base.definitions()
     sortis = memoire.attendus_des_jalons(gb)
-    defs_privees = None
-    if privee_base is not None:
-        defs_privees = {**defs_base, **privee_base.definitions()}
-        sortis |= memoire.attendus_des_jalons(memoire.Graphe(privee_base))
+    # Un besoin privé se juge contre la zone privée de la base ; illisible,
+    # il n'est jamais nouveau (revue de L-0052).
+    defs_privees = defs_base if ctx.base_privee_lue else None
     for e in a_trier:
         if e.id in dits or memoire.raison_de_reserve(e):
             continue
@@ -1395,19 +1387,27 @@ def ajout_seul(ctx, r):
     privée aussi, relue à la base."""
     from socle import private as prive
 
-    _comparer(ctx, r, ctx.memoire_base.definitions(), ctx.memoire.definitions())
-    if prive.mode(ctx.projet):
-        avant, apres = prive.memoire_privee_a(ctx.projet, ctx.base), prive.memoire_privee(ctx)
-        if avant is None or apres is None:
-            r.indisponible("memoire.ajout-seul", trad("mémoire privée illisible ici : son ajout seul n'est pas "
-                                                      "vérifié"))
-        else:
-            _comparer(ctx, r, {i: d for i, d in avant.definitions().items() if i.startswith("P")},
-                      apres.definitions())
+    avec_privee, avant = prive.mode(ctx.projet) is not None, ctx.memoire_base.definitions()
+    _comparer(ctx, r, {i: d for i, d in avant.items() if not (avec_privee and d[0].prive)}, ctx.memoire.definitions())
+    apres = prive.memoire_privee(ctx) if avec_privee and ctx.base_privee_lue else None
+    if apres is not None:
+        _comparer(ctx, r, {i: d for i, d in avant.items() if d[0].prive}, apres.definitions())
+    elif avec_privee:
+        r.indisponible("memoire.ajout-seul", trad("mémoire privée illisible ici : son ajout seul n'est pas "
+                                                  "vérifié"))
 
-    reponses_base = {c for c in ctx.fichiers_base if memoire.est_reponse(c)}
-    for c in sorted(reponses_base):
-        if ctx.lire(c) != ctx.lire_base(c):
+    # Une réponse privée aussi, contre la zone privée de la base (ADR-0169) ;
+    # illisible d'un côté, c'est dit plus haut.
+    if apres is not None:
+        zone_base = prive.zone_a(ctx.projet, ctx.base) or {}
+        zone_tete = prive.zone_a(ctx.projet, ctx.tete) or {} if ctx.tete else \
+            {c: outils.lire_a(ctx.racine, None, c) for c in zone_base if memoire.est_reponse(c)}
+    else:
+        zone_base = zone_tete = {}
+    publiques = (c for c in ctx.fichiers_base if not (avec_privee and est_prive(c)))
+    for c in sorted({c for c in (*publiques, *zone_base) if memoire.est_reponse(c)}):
+        avant_, apres_ = (zone_base[c], zone_tete.get(c)) if c in zone_base else (ctx.lire_base(c), ctx.lire(c))
+        if avant_ != apres_:
             r.erreur("memoire.ajout-seul", trad("réponse humaine modifiée ou supprimée : elle est définitive"), c)
 
 

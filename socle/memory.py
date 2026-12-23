@@ -164,6 +164,13 @@ def id_valide(type_: str, num: str) -> bool:
     return bool(NUM_SIMPLE.match(num))
 
 
+def sans_identifiant_prive(texte: str) -> str:
+    """Un texte destiné à un journal public, chaque identifiant privé remplacé
+    par ce qu'il est."""
+    return ID_RE.sub(lambda m: trad("(entrée privée)") if m["prive"] and id_valide(m["type"], m["num"]) else m.group(0),
+                     texte)
+
+
 def decouper_id(ident: str) -> tuple[bool, str, str] | None:
     m = ID_RE.fullmatch(ident)
     if not m or not id_valide(m["type"], m["num"]):
@@ -662,6 +669,16 @@ def prochain_libre(type_: str, pris: set[str], prive: bool = False, date: str | 
         default=0,
     )
     return f"{prefixe}{n:04d}"
+
+
+def rang_au_journal(ident: str) -> tuple[str, int, str]:
+    """Où se range une entrée du journal, publique ou privée : par sa date,
+    puis par sa lettre dans l'ordre où `_lettres` les donne, `Z` avant `AA`.
+    Triés comme du texte, les identifiants mettaient `Z` après `AD` : dès la
+    vingt-septième entrée d'une journée, l'état donnait celle du matin pour
+    la dernière (B-0510)."""
+    date, _, lettre = ident.lstrip("P")[2:].rpartition("-")
+    return date, len(lettre), lettre
 
 
 def _lettres():

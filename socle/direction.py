@@ -48,7 +48,7 @@ def derniere_revue(projet: config.Projet, mem: memoire.Memoire) -> Revue | None:
                 for n in [memoire._numero_de_lot(c, False), memoire._numero_de_lot(c, True)] if n is not None]
         if not nums:
             continue
-        k = (max(nums), e.id)
+        k = (max(nums), memoire.rang_au_journal(e.id))
         if cle is None or k > cle:
             meilleure, cle = e, k
     if meilleure is None:

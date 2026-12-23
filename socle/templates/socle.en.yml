@@ -3,12 +3,20 @@
 #
 # Only the CI cannot be bypassed (principle 3): it runs every capability of
 # the adapter, every check against the base of the pull request, and the
-# socle's self-test by defect injection.
+# socle's self-test by defect injection when the engine changed, and on the
+# default branch.
 name: Socle
 
 on:
   push:
 @@BRANCHES_JETABLES@@  pull_request:
+
+# A more recent push cancels the runs of the previous one, on the same branch
+# or the same pull request. On the default branch, each commit has its own
+# group: no run is cancelled there, not even a pending one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.sha || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

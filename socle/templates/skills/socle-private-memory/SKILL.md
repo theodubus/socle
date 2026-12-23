@@ -46,6 +46,30 @@ dans le dépôt public :
 python3 .socle/socle private lock
 ```
 
+Le dépôt privé se pousse avant le public, sur une branche du nom de la
+sienne : la commande que donne `private lock`, ou le refus du hook avant
+push. Sinon la CI ne trouve pas le commit du verrou, et il disparaît avec le
+conteneur.
+
+## Retrouver le dépôt privé
+
+Le démarrage le clone au verrou quand il manque, si l'humain en a donné
+l'adresse (la variable `SOCLE_PRIVE_DEPOT`, ou `[private] repo` de la
+politique). Refusé en session cloud : l'attacher d'abord à la session, avec
+le droit d'y pousser, puis
+
+```sh
+python3 .socle/socle private recover
+```
+
+Quand le verrou avance par le dépôt public, à la reprise d'une passation par
+exemple, la mémoire privée le suit, et jamais l'inverse ; le commit du verrou
+perdu, elle prend le dernier que son dépôt a, et l'humain l'apprend :
+
+```sh
+python3 .socle/socle private extract
+```
+
 ## Faire relire avant publication
 
 Si la politique exige une relecture (`[private] review`), montrer à

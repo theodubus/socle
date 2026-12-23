@@ -126,6 +126,10 @@ allowed = []
 # mode = "compagnon"
 # review = "lots"
 # requests = false
+# The address of the private repository (companion mode), which the start of a
+# session clones when it is missing. Written here, its name is public; the
+# environment variable SOCLE_PRIVE_DEPOT gives it without publishing it.
+# repo = "https://github.com/me/project-memory"
 # Layers whose new content is private by default; without this setting, all
 # but the requests. A given entry is placed with `--private` or `--public`, and
 # an existing public entry is moved with `socle private move <ID>`.
