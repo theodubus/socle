@@ -166,7 +166,8 @@ numbered, each with its needs closed out of their total, between
 brackets of equal width that align the titles; only the first, the next
 step, is unfolded into its needs: the closed ones counted on one ✓
 line, then ▶ served by a batch in progress, · other (`--all` unfolds them all). **For you**: what is up to
-you, the actions to take and the pending requests. **In
+you, the actions to take and the pending requests; a “For you, later” line
+tells the actions you cannot take yet, and what they come after. **In
 reserve**: the needs in no milestone, counted, and how many are to place. A “Warning:” line tells of
 a blocked entry, or of two batches whose order is not deduced. A title
 reads up to its first colon. In the terminal, each title is followed by
@@ -382,7 +383,9 @@ finds it and judges its guard
 (`python3 .socle/socle handoff check`): it does not work if someone pushed
 to its branch since, if another session wrote the project's memory
 since, or if another one already resumed it, and says so; without a
-handoff, it says so too. Accepted, it continues
+handoff, it says so too. An update of the socle, or other work, already
+merged into the default branch without touching the batch of the handoff,
+does not stop it: it first merges it into its branch. Accepted, it continues
 the open pull request of its branch, which becomes its own: it merges it
 if the policy allows the agent to; otherwise, you merge it.
 
@@ -391,6 +394,9 @@ batch on your message, less what a new session would reread to finish
 the batch: the files the batch has already read, it would reread too.
 The end of turn tells you the size of the context as soon as a turn of
 work costs more there than in a new session, and tells the agent once.
+A batch done without you holds in a single turn: beyond the same
+threshold, the pre-commit hook tells the agent again on every commit,
+without refusing anything.
 The context is read in the transcript: `get_session` gives it late.
 
 In a cloud session, the name of each session says what you have to do
@@ -759,7 +765,10 @@ nothing from it.
   another workflow of the project runs stay in the private repository, with
   their minutes.
 - *What it costs*: one to two private minutes per push, for the checks. The
-  mutation sweep, too long, is no longer scheduled.
+  mutation sweep, too long, is no longer scheduled. The copy leaves from the CI
+  of the private repository: with the minutes used up, or a payment declined, it
+  no longer leaves. The billing page says which
+  (https://github.com/settings/billing).
 - *Day to day*: nothing changes. The agent reads the verdict of both halves
   with `python3 .socle/socle public-copy result --wait`; the page of the pull
   request shows only the checks, not the tests.
@@ -876,6 +885,18 @@ replace the previous one. The CI prints the durations, without a
 threshold: it runs on another machine. Lowering the threshold is free;
 raising it, or writing `nan` in it, which no order compares, requires an
 approved request.
+
+**When the CI runs.** The socle's workflow judges every pull request, on each
+push to its branch, and every push to the default branch or of a tag. A
+branch without a pull request is therefore judged by the hooks alone, until
+it opens one: judging it on push too ran the CI twice on the same commit, and
+a private project paid its minutes double. GitHub starts nothing for a pull
+request in conflict with its base, as long as the conflict remains. It allows
+no expression for the default branch: the installer writes its name, which
+the origin gives it. If it changes name, run the installer again; until then,
+a direct push to it is not judged. An installer that cannot know that name
+says so, and lets the CI judge every push. The same goes with a public copy,
+whose only job starts on push.
 
 **The self-test in CI.** The socle's self-test injects known defects into a
 test project, and verifies that the checks catch them: its verdict does not

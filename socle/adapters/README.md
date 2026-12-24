@@ -91,6 +91,22 @@ avant le socle. L'agent en a besoin aussi, là où il travaille :
 l'installeur cite leurs commandes parmi les étapes qui suivent, et un
 `verify` qui échoue faute d'outil les rappelle.
 
+Les workflows du socle tournent sur `ubuntu-latest`, la dernière Ubuntu que
+GitHub propose, qui change de version d'elle-même (la 26.04 à la fin de 2026).
+Un projet dont les outils dépendent de cette version la fixe dans sa copie de
+l'adaptateur, à côté de `ci_setup` :
+
+```toml
+ci_runner = "ubuntu-24.04"
+```
+
+Elle vaut pour la CI, le balayage de mutation et la copie publique. Avec
+plusieurs adaptateurs, la première déclarée l'emporte, celle du principal
+d'abord. L'adaptateur est protégé, et les workflows aussi : le
+[guide](../HELP.md), « Remplacer l'adaptateur », dit comment l'humain approuve
+les deux d'un coup. GitHub finit par retirer une version ancienne : la clé se
+met alors à jour.
+
 Un adaptateur se pose souvent avant le premier fichier de son langage. Une
 étape de `ci_setup` qui exige un fichier de build (un cache de dépendances,
 `npm ci`, `composer install`, `dotnet restore`) attend ce fichier, par une

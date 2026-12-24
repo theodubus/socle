@@ -196,7 +196,7 @@ hooks git et la CI le contrôlent alors.
 
 ## État
 
-Version <!-- valeur:version -->0.3.3<!-- /valeur -->, en développement.
+Version <!-- valeur:version -->0.4.0<!-- /valeur -->, en développement.
 Le numéro dit s'il faut mettre à jour : le dernier chiffre monte pour des
 corrections qui peuvent attendre, le deuxième quand la mise à jour vaut la
 peine ; un projet en retard le dit au démarrage d'une session.

@@ -19,6 +19,89 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.4.0 — 2026-12-24
+
+## 2026-12-24-i — A project can choose the Ubuntu version of its CI
+
+The socle's workflows run on the latest Ubuntu that GitHub offers, which moved to 26.04 in late 2026: a project whose tools
+depend on that version could not choose it, since the installer rewrites these files. The adapter's `ci_runner` key, for instance
+`ci_runner = "ubuntu-24.04"`, sets it for the CI, the mutation sweep and the public copy; the adapters' specification describes
+it. Without it, nothing changes.
+
+To do: nothing; the adapter is a protected file, which only the human has changed.
+
+## 2026-12-24-h — An apostrophe in a comment no longer makes a tested function look untested
+
+In a test file, the apostrophe of a comment opened a string that the one of the next docstring closed, and the code up to the
+docstring after it disappeared: `tests.code-teste` refused a function that was tested. A quote or the opening of a block in a
+comment did the same in JavaScript and Rust. End-of-line comments are now skipped whole.
+
+To do: nothing.
+
+## 2026-12-24-g — The socle's CI no longer runs twice on every push to a branch that has its pull request
+
+Its workflow started for the push and for the pull request, on the same commit: a private project paid its minutes double, and
+one used up a whole month of them. On a push, it now starts only on the default branch, by its name, and for a tag; every pull
+request is still judged on each push to its branch. A branch without a pull request is no longer judged by the CI before it
+opens one, only by the hooks. The installer asks the origin for that name and says it; when nothing gives it for sure, every push is
+still judged. With a public copy, nothing changes. The `socle-batch` skill also says that GitHub starts nothing for a pull request in
+conflict with its base.
+
+To do: nothing; a default branch that changes name asks for running the installer again.
+
+## 2026-12-24-f — The installer says the protected files of an update in one line, and its steps can be read
+
+Its audit printed a long line per protected file, about sixty at each update, more than half of its output: the "What now"
+steps, below, got lost there. `socle check --short`, which it runs, now says them in one line, with their number and the
+command that lists them. The `socle-update` skill also says to write the request with the editing tool, at the path its
+command prints: the hook refuses a path that the shell computes.
+
+To do: nothing.
+
+## 2026-12-24-e — An action the human cannot take yet is no longer given to them as something to do
+
+A `for: human` entry that still waited for another entry, through its `after`, was already listed among what is up to the
+human: the agent gave it back to them at each recap. The state and the roadmap now tell it apart, with what it waits for, and
+it comes back on its own once that wait is over. The same goes when a request without an answer, or its need, holds it back.
+
+To do: nothing.
+
+## 2026-12-24-d — On an update, what a note makes the agent do is committed with the protected files
+
+Pushed with the approval request, so before the new engine, something a note asked for was refused by the CI, where the old
+engine was still judging. The `socle-update` skill says to commit it with the protected files.
+
+To do: nothing.
+
+## 2026-12-24-c — In a long turn, the pre-commit hook tells the agent that its conversation has become expensive
+
+The size of the context was only given at the end of the turn, and a batch done without the human holds in a single turn: a
+session went from 85,000 to 700,000 tokens with nothing to warn it, each call rereading the whole. Beyond the same threshold,
+each commit by the agent now shows it in one line, with what to do: hand what follows to a subagent, or finish the current task
+and hand over. Nothing is refused. The `socle-batch` skill also says to hand to a subagent a task that looks at many images,
+since each of them stays in the context.
+
+To do: nothing.
+
+## 2026-12-24-b — An update of the socle merged while a handoff is waiting no longer blocks the resumption
+
+The handoff guard refused as soon as the default branch had received memory since: an update of the socle between two sessions
+of a batch was enough, and the human had to decide. It now looks at whether the batch of the handoff and its tasks have moved
+there. If they have not, the resumption starts, and one more step makes it merge the default branch into its own, once the
+handoff is removed. A session that worked on the batch, or a branch not merged yet, still makes it refuse.
+
+To do: nothing.
+
+## 2026-12-24-a — A private CI that GitHub does not start is no longer blamed on used-up minutes alone
+
+With a public copy, `socle public-copy result` said the free minutes of the month were used up as soon as GitHub refused to
+start the CI of the private repository, and gave the day they come back. GitHub gives the same refusal when a payment did
+not go through, and nothing then starts again on the first of the month. The command names both causes, and sends the human
+to the billing page of their account, the only one that tells them apart. The guide also says that the copy leaves from the
+private CI: once that has stopped, it no longer leaves.
+
+To do: nothing.
+
 # 0.3.3 — 2026-12-24
 
 ## 2026-12-23-p — A renamed default branch no longer misleads the engine under a recent git

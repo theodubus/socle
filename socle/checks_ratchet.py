@@ -577,7 +577,8 @@ def proteges(ctx, r):
                                                "attendent la réponse de l'humain", n=n, id=ident, premier=premier))
     # Une cause pour tous : la demande de la mise à jour, pas encore posée.
     # Chaque fichier garde son erreur, que `socle check` liste ; la fin de
-    # tour n'en imprime que la ligne commune (ADR-0077).
+    # tour et `socle check --short` n'en impriment que la ligne commune
+    # (ADR-0077, ADR-0189).
     if not de_la_mise_a_jour:
         return
     commune = trad("une mise à jour du socle attend sa demande : la poser. {n} fichier(s) protégé(s) qu'elle a "

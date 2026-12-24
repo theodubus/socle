@@ -37,11 +37,11 @@ The orchestrating agent implements, one task after the other, one commit
 each. **A subagent implements when it pays**: independent tasks that
 move forward in parallel, or a task whose reading would saturate the
 orchestrating conversation (more than 400 lines changed, or long files
-to read).
+to read). And the one that looks at many images, each of which stays in
+the context and is reread on every call.
 
 Under Claude Code: the `Agent` tool, in an isolated copy of the repository
 (`isolation: "worktree"`), in the background; two at a time at most.
-Without the conversation, its instructions read on their own.
 
 ```text
 You implement a task of this repository in your isolated copy. The
@@ -76,10 +76,11 @@ human stops, unless they say to stop.
 2. Remove the isolated copy and its branch;
    `python3 .socle/socle verify --fast`.
 3. Push; open the pull request if there is none, only one open. Wait for
-   the CI of the pushed commit (`gh run list --commit <sha>`). The wait
-   runs in the background, control handed back. An announced wait has its
-   wake-up in a cloud session (`send_later`); elsewhere, `Next:` says so,
-   and the human restarts the agent.
+   the CI of the pushed commit (`gh run list --commit <sha>`). A pull
+   request in conflict with its base has none. The wait runs in the
+   background, control handed back. An announced wait has its wake-up in
+   a cloud session (`send_later`); elsewhere, `Next:` says so, and the
+   human restarts the agent.
 4. Who merges: by default the human, and the next batch is added to the
    same pull request; the agent, its own, if the policy allows it: green
    CI on the head commit, which it gives, review done, no pending request

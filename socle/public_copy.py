@@ -82,6 +82,8 @@ DELAI, DELAI_DU_DEMARRAGE = 20, 5
 # GitHub arrête un travail au bout de six heures : une branche à éprouver plus
 # vieille n'a plus rien qui tourne.
 DUREE_D_UNE_EPREUVE = 6 * 3600
+# La page où l'humain voit ses minutes et ses paiements.
+FACTURATION = "https://github.com/settings/billing"
 
 
 class CopieImpossible(RuntimeError):
@@ -221,7 +223,8 @@ def _texte(contenu: bytes) -> str:
 
 def workflow(projet: config.Projet, rev: str) -> str:
     """Le workflow de la copie : les étapes de CI des adaptateurs de cette
-    révision, puis les siennes, dans la langue de la mémoire."""
+    révision, sur la machine qu'ils nomment, puis les siennes, dans la langue
+    de la mémoire."""
     from socle import installer as installeur, language as langue, messages
     from socle.templates import gabarit
 
@@ -229,7 +232,7 @@ def workflow(projet: config.Projet, rev: str) -> str:
     adaptateurs = (ch.adaptateur, *config.fichiers_adaptateurs(projet.racine, ch.adaptateurs, rev))
     textes = [t for c in adaptateurs if (t := outils.lire_a(projet.racine, rev, c)) is not None]
     with messages.dans(lg):
-        return gabarit("socle-copy.yml", lg).replace("@@ETAPES_ADAPTATEUR@@\n", installeur.etapes_traduites(textes))
+        return installeur.workflow_adapte(gabarit("socle-copy.yml", lg), textes)
 
 
 def _git(racine: Path, *args: str, entree: bytes | None = None, env: dict[str, str] | None = None,
@@ -687,13 +690,17 @@ def _execution(projet: config.Projet, api: str, execution: dict) -> Moitie:
         return Moitie(ABSENTE, [trad("dépôt privé : la CI de ce commit a été annulée, {lien} ; la relancer, ou lire celle "
                                      "du dernier commit poussé", lien=lien)], definitif=True)
     # Un travail que GitHub a refusé de lancer échoue sans avoir joué une
-    # seule étape : les minutes du mois sont sans doute épuisées.
+    # seule étape. Son message nomme ensemble le paiement et le plafond, sans
+    # trancher ; un compte bloqué pour un paiement ne se débloque pas au
+    # changement de mois.
     travaux, _ = mutation._gh_api(projet.racine, f"{api}/runs/{execution.get('id')}/jobs")
     travaux = travaux.get("jobs") if isinstance(travaux, dict) else None
     if travaux and not any(t.get("steps") for t in travaux):
-        return Moitie(ABSENTE, [trad("dépôt privé : GitHub n'a pas lancé la CI, les minutes gratuites du mois sont "
-                                     "sans doute épuisées ; elles reviennent le {jour} à 0 h UTC. Ne pas attendre : le "
-                                     "dire à l'humain, {lien}", jour=_retour_des_minutes(), lien=lien)], definitif=True)
+        return Moitie(ABSENTE, [trad("dépôt privé : GitHub n'a pas lancé la CI, {lien}. Ou bien les minutes gratuites du "
+                                     "mois sont épuisées, et reviennent le {jour} à 0 h UTC ; ou bien un paiement a été "
+                                     "refusé, et rien ne repart avant qu'il passe. Ne pas attendre : demander à l'humain "
+                                     "ce que dit la page de facturation du compte, {facturation}", lien=lien,
+                                     jour=_retour_des_minutes(), facturation=FACTURATION)], definitif=True)
     return Moitie(ECHOUE, [trad("dépôt privé : les contrôles ont échoué, {lien}", lien=lien)])
 
 

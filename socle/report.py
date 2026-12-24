@@ -191,8 +191,8 @@ class Rapport:
             lignes.append(trad("ECHEC — {n} contrôle(s) : {controles}", n=len(echecs), controles=", ".join(echecs)))
         return "\n".join(lignes)
 
-    def afficher(self, titre: str | None = None, flux=None, court: bool = False):
-        print(self.texte(titre, court), file=flux or sys.stdout)
+    def afficher(self, titre: str | None = None, flux=None, court: bool = False, regrouper: bool = False):
+        print(self.texte(titre, court, regrouper), file=flux or sys.stdout)
 
 
 def en_echec_dans(sortie: str) -> list[str]:

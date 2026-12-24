@@ -3071,6 +3071,29 @@ def alerte_du_contexte(mesure: tuple[int, int] | None) -> str | None:
                 s=_nombre(consommation.COUT_D_UN_CHANGEMENT / 1e6))
 
 
+def ligne_du_contexte(racine: Path) -> str | None:
+    """Ce que le hook avant commit dit à l'agent, sans rien refuser, quand la
+    conversation passe le seuil d'ADR-0140 (B-0526) : un lot mené sans
+    l'humain tient en un tour, dont la fin arrive trop tard pour épargner
+    quoi que ce soit. Un hook git ne reçoit pas la transcription : c'est
+    celle de `CLAUDE_CODE_SESSION_ID`, dans le dossier du projet ; `None`
+    sans elle, comme dans la copie isolée d'un sous-agent. Dans la copie
+    principale, rien ne distingue un sous-agent, qui porte la même session :
+    la ligne dit de quelle conversation elle parle."""
+    from socle import consumption as consommation
+
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if not os.environ.get("CLAUDECODE") or not session:
+        return None
+    mesure = consommation.contexte_de_la_session(consommation.dossier_de_claude_code(racine) / f"{session}.jsonl")
+    if not mesure or not consommation.changer_de_session_paie(*mesure):
+        return None
+    premier, dernier = mesure
+    return trad("socle — la conversation principale de la session relit {c} jetons à chaque appel, {b} à son premier : "
+                "confier la suite à un sous-agent, ou finir la tâche en cours, ranger et passer la main (skill "
+                "`socle-handoff`). Un sous-agent n'est pas concerné.", c=_nombre(dernier), b=_nombre(premier))
+
+
 def _contexte_deja_dit(racine: Path, session: str) -> bool:
     """La fin de tour a-t-elle déjà dit à l'agent, dans cette session, que
     changer de session paie ? Un refus tracé `contexte`. Sans session, oui :
@@ -3476,6 +3499,9 @@ def git_pre_commit(projet: config.Projet) -> int:
         return 1
     if os.environ.get("CLAUDECODE"):
         noter_le_jugement_avant_commit(projet.racine)
+    contexte = ligne_du_contexte(projet.racine)
+    if contexte:
+        print(contexte, file=sys.stderr)
     return 0
 
 

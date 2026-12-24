@@ -325,7 +325,9 @@ estime celui du prochain (ADR-0120). Une action que seul
 l'humain peut faire porte `pour : humain` : elle figure dans « ce qui revient
 à l'humain », dans l'état et dans le récap de fin d'intervention, avec le
 lien de son entrée, où vit son mode d'emploi (commandes, résultats attendus),
-jusqu'à ce qu'elle soit close.
+jusqu'à ce qu'elle soit close. Tant qu'elle attend, elle ou son besoin, une
+entrée ouverte ou une demande sans réponse, elle n'y figure pas : l'état et la
+feuille de route la disent à part, avec ce qu'elle attend.
 
 Une entrée par fichier, nommé comme une décision
 (`B-0001-<titre court>.md`), sous un titre de niveau un ; `socle new need`,

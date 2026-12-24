@@ -54,6 +54,15 @@ commits of {branche}.
 
 First commit: remove {chemin}, then push it at once.
 
+## fusionner-la-branche-par-defaut
+
+{defaut} has moved on since the handoff (an update of the socle, for
+example) without touching its batch: merge it into the session's branch
+(`git merge {defaut}`), before any other work. In a conflict in the
+memory, keep both sides. Then read the state again
+(`python3 .socle/socle state`) and what changes in the instructions,
+skills and hooks (`git diff {tete} HEAD -- {chemins}`), and follow it.
+
 ## prune-apres-fusion
 
 Then `python3 .socle/socle prune-branches`, after the merge of the pull

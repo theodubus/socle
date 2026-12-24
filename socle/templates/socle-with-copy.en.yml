@@ -10,7 +10,7 @@ name: Socle
 
 on:
   push:
-@@BRANCHES_JETABLES@@
+@@ENVOIS@@
 # A more recent push cancels the runs of the previous one, on the same branch.
 # On the default branch, each commit has its own group: no run is cancelled
 # there, not even a pending one.

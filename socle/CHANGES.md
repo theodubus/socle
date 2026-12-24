@@ -21,6 +21,90 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.4.0 — 2026-12-24
+
+## 2026-12-24-i — Un projet peut choisir la version d'Ubuntu de sa CI
+
+Les workflows du socle tournent sur la dernière Ubuntu que GitHub propose, passée à la 26.04 à la fin de 2026 : un projet dont les
+outils dépendent de cette version ne pouvait pas la choisir, ces fichiers étant récrits par l'installeur. La clé `ci_runner` de
+l'adaptateur, par exemple `ci_runner = "ubuntu-24.04"`, la fixe pour la CI, le balayage de mutation et la copie publique ; la
+spécification des adaptateurs la décrit. Sans elle, rien ne change.
+
+À faire : rien ; l'adaptateur est un fichier protégé, que seul l'humain fait changer.
+
+## 2026-12-24-h — Une apostrophe dans un commentaire ne fait plus passer une fonction testée pour sans test
+
+Dans un fichier de test, l'apostrophe d'un commentaire ouvrait une chaîne que fermait celle de la docstring suivante, et le code
+jusqu'à la docstring d'après disparaissait : `tests.code-teste` refusait une fonction pourtant testée. Un guillemet ou une
+ouverture de bloc dans un commentaire faisait de même en JavaScript et en Rust. Les commentaires de fin de ligne se sautent
+maintenant en entier.
+
+À faire : rien.
+
+## 2026-12-24-g — La CI du socle ne se joue plus deux fois à chaque push d'une branche qui a sa pull request
+
+Son workflow se lançait pour le push et pour la pull request, sur le même commit : un projet privé payait ses minutes en
+double, et l'un d'eux y a épuisé celles d'un mois. Il ne se lance plus au push que sur la branche par défaut, par son nom, et pour
+une étiquette ; chaque pull request reste jugée à chaque push de sa branche. Une branche sans pull request ne l'est plus par la
+CI avant d'en ouvrir une, seulement par les hooks. L'installeur demande ce nom à l'origine et le dit ; quand rien ne le donne
+sûrement, chaque push reste jugé. Avec une copie publique, rien ne change. Le skill `socle-batch` dit aussi que GitHub ne lance rien pour une
+pull request en conflit avec sa base.
+
+À faire : rien ; la branche par défaut qui change de nom demande de relancer l'installeur.
+
+## 2026-12-24-f — L'installeur dit en une ligne les fichiers protégés d'une mise à jour, et ses étapes se lisent
+
+Son audit imprimait une longue ligne par fichier protégé, une soixantaine à chaque mise à jour, plus de la moitié de sa
+sortie : les étapes « Et maintenant », en dessous, s'y perdaient. `socle check --short`, qu'il lance, les dit maintenant en
+une ligne, avec leur nombre et la commande qui les liste. Le skill `socle-update` dit aussi d'écrire la demande par l'outil
+d'édition, au chemin que sa commande imprime : le hook refuse un chemin que le shell calcule.
+
+À faire : rien.
+
+## 2026-12-24-e — Une action que l'humain ne peut pas encore faire ne lui est plus donnée comme à faire
+
+Une entrée `pour : humain` qui attendait encore une autre entrée, par son `après`, figurait déjà parmi ce qui revient à
+l'humain : l'agent la lui redonnait à chaque récap. L'état et la feuille de route la disent maintenant à part, avec ce qu'elle
+attend, et elle revient seule une fois cette attente levée. De même quand c'est une demande sans réponse, ou son besoin, qui la
+retient.
+
+À faire : rien.
+
+## 2026-12-24-d — À la mise à jour, ce qu'une note fait faire se commite avec les fichiers protégés
+
+Poussé avec la demande d'approbation, donc avant le moteur neuf, un geste qu'une note demandait était refusé par la CI, où
+l'ancien moteur jugeait encore. Le skill `socle-update` dit de le commiter avec les fichiers protégés.
+
+À faire : rien.
+
+## 2026-12-24-c — Dans un long tour, le hook avant commit dit à l'agent que sa conversation est devenue chère
+
+La taille du contexte ne se disait qu'en fin de tour, et un lot mené sans l'humain tient en un seul tour : une session est
+passée de 85 000 à 700 000 jetons sans que rien l'avertisse, chaque appel relisant le tout. Au-delà du même seuil, chaque
+commit de l'agent l'affiche maintenant en une ligne, avec quoi faire : confier la suite à un sous-agent, ou finir la tâche en
+cours et passer la main. Rien n'est refusé. Le skill `socle-batch` dit aussi de confier à un sous-agent une tâche qui regarde
+beaucoup d'images, puisque chacune reste dans le contexte.
+
+À faire : rien.
+
+## 2026-12-24-b — Une mise à jour du socle fusionnée pendant qu'une passation attend ne bloque plus la reprise
+
+La garde de la passation refusait dès que la branche par défaut avait reçu de la mémoire depuis : une mise à jour du socle
+entre deux sessions d'un lot suffisait, et l'humain devait trancher. Elle regarde maintenant si le lot de la passation et ses
+tâches y ont bougé. S'ils n'ont pas bougé, la reprise part, et une étape de plus lui fait fusionner la branche par défaut dans la sienne,
+une fois la passation retirée. Une session qui a mené le lot, ou une branche pas encore fusionnée, fait toujours refuser.
+
+À faire : rien.
+
+## 2026-12-24-a — Une CI privée que GitHub ne lance pas n'est plus mise sur le seul compte des minutes épuisées
+
+Avec une copie publique, `socle public-copy result` disait les minutes gratuites du mois épuisées dès que GitHub refusait de
+lancer la CI du dépôt privé, et donnait le jour de leur retour. GitHub donne le même refus quand un paiement n'est pas passé,
+et rien ne repart alors au premier du mois. La commande dit les deux causes, et renvoie l'humain à la page de facturation de
+son compte, qui seule les départage. Le guide dit aussi que la copie part de la CI privée : arrêtée, elle ne part plus.
+
+À faire : rien.
+
 # 0.3.3 — 2026-12-24
 
 ## 2026-12-23-p — Une branche par défaut renommée ne trompe plus le moteur sous un git récent

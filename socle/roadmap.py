@@ -145,6 +145,9 @@ class Suite:
     jalon_sans_rien: memoire.Entree | None = None
     # Les jalons qui se suivent rangés par leur seul numéro (D-0270).
     jalons_par_numero: list[tuple[str, str]] = field(default_factory=list)
+    # Parmi celles pour l'humain, celles qui attendent encore, et les
+    # entrées et demandes qu'elles attendent (ADR-0188).
+    plus_tard: list[tuple[memoire.Entree, list[memoire.Entree]]] = field(default_factory=list)
 
 
 def calculer(mem: memoire.Memoire) -> Suite:
@@ -174,13 +177,14 @@ def calculer(mem: memoire.Memoire) -> Suite:
         jalons.append(Jalon(entrees[i], sum(not g.ouvert(b) for b in besoins), len(besoins)))
     reserve = memoire.reserve(g)
     ouverts = [entrees[i] for i in g.ouverts]
+    pour_l_humain = [e for e in ouverts if memoire.pour_l_humain(e)]
     return Suite(
         jalons=jalons, lots=lots, courant=courant,
         hors_lot=[t for t in taches.values() if t.lot is None and not t.close],
         taches=taches, besoins={e.id: e for e in entrees.values() if memoire.est_besoin(e)},
         a_decouper=o.a_decouper, a_fermer=o.a_fermer,
         bloques=[e for e in ouverts if e.statut == "bloque" and not memoire.est_tache(e)],
-        pour_l_humain=[e for e in ouverts if memoire.pour_l_humain(e)],
+        pour_l_humain=pour_l_humain,
         demandes=[e for i, e in sorted(g.demandes.items()) if g.ouvert(i)],
         sans_jalon=reserve if jalons else [],
         alertes=alertes(g, [lot.entree.id for lot in lots]),
@@ -189,6 +193,8 @@ def calculer(mem: memoire.Memoire) -> Suite:
         reserve=reserve, a_placer=memoire.a_placer(g),
         jalon_sans_rien=o.jalon if o.jalon_sans_rien else None,
         jalons_par_numero=o.jalons_par_numero,
+        plus_tard=[(e, [entrees.get(d) or g.demandes[d] for d in g.attend(e.id)])
+                   for e in pour_l_humain if g.attend(e.id)],
     )
 
 
@@ -305,6 +311,9 @@ class Forme:
     # (B-0423).
     prete_besoin: memoire.Entree | None = None
     prete_autres: int = 0
+    # Celles pour l'humain qu'il ne peut pas encore faire, et ce qu'elles
+    # attendent (ADR-0188).
+    plus_tard: list[tuple[memoire.Entree, list[memoire.Entree]]] = field(default_factory=list)
 
 
 def forme(s: Suite, tout: bool = False) -> Forme:
@@ -338,13 +347,15 @@ def forme(s: Suite, tout: bool = False) -> Forme:
                     etape.besoins.append((SERVI if b in servis else AUTRE, e))
         etapes.append(etape)
     humain = {e.id for e in s.pour_l_humain}
+    attendent = {e.id for e, _ in s.plus_tard}
     # La réserve, qu'il y ait des jalons ou non : sans jalon, elle dit encore
     # ce qui attend ; ce que « Maintenant » ou « Pour toi » montrent n'y est
     # pas compté.
     reserve = [e for e in s.reserve if e.id not in servis and e.id not in humain]
     places = {e.id for e in s.a_placer}
     return Forme(en_cours=en_cours, prete=prete, etapes=etapes,
-                 pour_toi=list(s.pour_l_humain), demandes=list(s.demandes), reserve=len(reserve),
+                 pour_toi=[e for e in s.pour_l_humain if e.id not in attendent],
+                 plus_tard=list(s.plus_tard), demandes=list(s.demandes), reserve=len(reserve),
                  prioritaires=sum(memoire.priorite(e) == "haute" for e in reserve), bloques=list(s.bloques),
                  alertes=list(s.alertes), a_placer=sum(e.id in places for e in reserve),
                  # Sans lot en cours, là où la tâche prête s'affiche : le
@@ -505,6 +516,13 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
     tete = trad("Pour toi :") + " "
     for k, g in enumerate(gestes):
         fin += plier(g, tete if k == 0 else " " * len(tete), len(tete))
+    # Ce que l'humain ne peut pas encore faire : il sait que cela viendra, et
+    # après quoi ; une demande s'y dit par son titre seul, comme plus haut.
+    tete = trad("Pour toi, plus tard :") + " "
+    for k, (e, attendus) in enumerate(f.plus_tard):
+        apres = ", ".join(court(d.titre) if d.type == "D" else _nomme(d) for d in attendus)
+        fin += plier(trad("{geste}, après : {attendus}", geste=_nomme(e), attendus=apres),
+                     tete if k == 0 else " " * len(tete), len(tete))
     reserve = _reserve(f)
     if reserve:
         fin += plier(reserve, "")

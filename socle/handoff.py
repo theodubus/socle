@@ -37,7 +37,10 @@ message de l'humain.
   quelqu'un a poussé sur sa branche depuis la passation, ou si une autre
   branche distante porte un commit daté d'après elle qui touche la mémoire
   sans être un ancêtre de la tête passée : une autre session travaille sur
-  le projet, puisqu'un agent sous le socle écrit toujours sa mémoire.
+  le projet, puisqu'un agent sous le socle écrit toujours sa mémoire. Pour
+  une passation, ceux que la branche par défaut a déjà reçus passent quand
+  ils n'ont pas touché à son lot, et la reprise les fusionne sitôt la
+  passation retirée (B-0525).
 """
 
 from __future__ import annotations
@@ -389,11 +392,14 @@ def depart_a_programmer(p: memoire.Passation, maintenant: datetime | None = None
 @dataclass
 class Verdict:
     """Le jugement de la garde : ses raisons de refuser, ou la référence où
-    la session neuve se place, et sa tête."""
+    la session neuve se place, et sa tête ; `a_fusionner`, la branche par
+    défaut quand elle a avancé sans toucher au lot de la passation, que la
+    session fusionne dans la sienne, la passation retirée (B-0525)."""
 
     refus: list[str] = field(default_factory=list)
     place: str | None = None
     sha: str | None = None
+    a_fusionner: str | None = None
 
 
 @dataclass
@@ -585,6 +591,55 @@ def _descendent(racine: Path, tete: str, branche: str, shas: list[str]) -> bool:
     chemin d'ascendance de l'une à l'autre (un appel git)."""
     chemin = set(outils.git(racine, "rev-list", "--ancestry-path", f"{tete}..{branche}", check=False).split())
     return bool(shas) and all(sha in chemin for sha in shas)
+
+
+def _ecrits_depuis(racine: Path, branche: str, tete: str, seuil: int, memoire_: str) -> list[tuple[str, str]]:
+    """Les commits de `branche`, hors des fusions, datés d'après `seuil`, qui
+    touchent la mémoire sans être des ancêtres de `tete` : leur SHA et leur
+    sujet, le dernier d'abord."""
+    quand = datetime.fromtimestamp(seuil, timezone.utc).strftime(FORMAT_HEURE)
+    sortie = outils.git(racine, "log", "--no-merges", "--full-history", f"--since={quand}",
+                        "--format=%H%x00%ct%x00%s", branche, f"^{tete}", "--", memoire_, check=False)
+    commits = [c.split("\0") for c in sortie.splitlines() if c.count("\0") == 2]
+    return [(sha, sujet) for sha, date, sujet in commits if int(date) > seuil]
+
+
+def _de_sa_branche(projet: config.Projet, tete: str, defaut: str, shas: list[str]) -> bool:
+    """Si la branche par défaut a reçu, dans ces commits, la suite de la
+    branche de la passation, dont `tete` est le commit (B-0525) : l'un d'eux
+    descend de `tete`, sans descendre du commit qui l'a fait entrer dans la
+    branche par défaut, d'où partent les sessions d'après ; ou un squash ou
+    un rebase y a porté la passation même, que la fusion rendrait à la
+    session qui vient de la retirer. Quand `tete` est ce squash ou ce rebase,
+    posé sur la branche par défaut, seule la session que nomment les commits
+    distingue la suite de la session d'avant (ADR-0184) : la même, ou un
+    commit sans nom, et l'on tient la passation pour continuée."""
+    racine, chemin = projet.racine, projet.chemins.passation
+    droite = outils.git(racine, "rev-list", "--first-parent", defaut, check=False).split()
+    if tete in droite:
+        partie = sessions.nommee_par(racine, tete)
+        return partie is None or any(sessions.nommee_par(racine, sha) in (None, partie) for sha in shas)
+    suite = set(outils.git(racine, "rev-list", "--ancestry-path", f"{tete}..{defaut}", check=False).split())
+    entree = next((sha for sha in reversed(droite) if sha in suite), None)
+    if entree is None:
+        return outils.lire_a(racine, defaut, chemin) == outils.lire_a(racine, tete, chemin)
+    return any(sha in suite and not _descendent(racine, entree, defaut, [sha]) for sha in shas)
+
+
+def _lot_inchange(racine: Path, tete: str, defaut: str) -> bool:
+    """Si la branche par défaut n'a pas touché au lot de la passation, dont
+    `tete` est le commit (B-0525) : le lot que l'état donnait à ce commit et
+    ses tâches, ouvertes ou closes, ont le même texte dans leur ancêtre
+    commun et dans la branche par défaut. Une session qui mène le lot le
+    marque en cours, ou en clôt les tâches. Faux sans lot, ou sans ancêtre
+    commun : rien ne dit alors ce qui attend."""
+    ordre = memoire.ordre(memoire.Memoire.charger(racine, tete))
+    ancetre = outils.git(racine, "merge-base", tete, defaut, check=False).strip()
+    if ordre is None or ordre.lot is None or not ancetre:
+        return False
+    ids = [ordre.lot.id, *(i for i in memoire.dependances(ordre.lot) if memoire.type_d_id(i) == "T")]
+    avant, apres = (memoire.Memoire.charger(racine, rev).definitions() for rev in (ancetre, defaut))
+    return all([e.texte.strip() for e in avant.get(i, [])] == [e.texte.strip() for e in apres.get(i, [])] for i in ids)
 
 
 def _retraits(racine: Path, chemin: str) -> list[tuple[str, int, str]]:
@@ -845,6 +900,10 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
     d'avant a continué sans la réécrire, B-0412). Une pull request fusionnée par un commit de fusion pendant
     l'attente fait de `tete` un ancêtre de la branche par défaut : la
     session repart de celle-ci ; fusionnée par squash, son commit refuse.
+    Avec `passation`, les commits que la branche par défaut a déjà reçus
+    passent, dans elle comme dans une autre branche qui les porte encore,
+    quand ils ne viennent pas de la branche de la passation et n'ont pas
+    touché à son lot : une mise à jour du socle, par exemple (B-0525).
     Avec `ancetres`, quand `tete` est un squash ou un rebase de la
     passation, ses ancêtres qui touchent la mémoire, écrits (date d'auteur)
     après `depuis`, refusent aussi : la mémoire d'une autre session,
@@ -872,14 +931,14 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
     seuil = int(depuis.timestamp()) if depuis else int(outils.git(racine, "log", "-1", "--format=%ct", tete).strip())
     quand = datetime.fromtimestamp(seuil, timezone.utc).strftime(FORMAT_HEURE)
     memoire_ = f"{projet.chemins.memoire}/"
-    for branche in _branches_distantes(racine):
-        if branche == ref:
+    autres = {b: _ecrits_depuis(racine, b, tete, seuil, memoire_) for b in _branches_distantes(racine) if b != ref}
+    recus = [sha for sha, _ in autres.get(defaut, [])] if passation else []
+    if recus and (_de_sa_branche(projet, tete, defaut, recus) or not _lot_inchange(racine, tete, defaut)):
+        recus = []
+    for branche, commits in autres.items():
+        if all(sha in recus for sha, _ in commits):
             continue
-        sortie = outils.git(racine, "log", "--no-merges", "--full-history", f"--since={quand}",
-                            "--format=%H%x00%ct%x00%s", branche, f"^{tete}", "--", memoire_, check=False)
-        commits = [c.split("\0") for c in sortie.splitlines() if c.count("\0") == 2]
-        commits = [(sha, sujet) for sha, date, sujet in commits if int(date) > seuil]
-        if commits and passation and _descendent(racine, tete, branche, [sha for sha, _ in commits]):
+        if passation and _descendent(racine, tete, branche, [sha for sha, _ in commits]):
             # Tous descendent du commit de la passation : la session d'avant
             # a continué sans la réécrire (B-0412). La reprise (`--ref`,
             # `--head`) juge une autre tête, et garde le refus d'une autre
@@ -889,7 +948,7 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
                               "session d'avant a continué après sa passation sans la réécrire, et celle-ci n'est plus "
                               "à jour", branche=branche, n=len(commits), heure=quand, memoire=projet.chemins.memoire,
                               tete=tete[:10], sha=commits[0][0][:10], sujet=commits[0][1]))
-        elif commits:
+        else:
             refus.append(trad("{branche} porte {n} commit(s) daté(s) d'après {heure} qui touche(nt) {memoire}/ sans "
                               "être dans {tete} (le dernier : {sha} {sujet}) : une autre session travaille sur le "
                               "projet", branche=branche, n=len(commits), heure=quand, memoire=projet.chemins.memoire,
@@ -909,7 +968,7 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
     if refus:
         return Verdict(refus)
     place = defaut if fusionnee else ref
-    return Verdict([], place, outils.resoudre(racine, place))
+    return Verdict([], place, outils.resoudre(racine, place), defaut if recus and not fusionnee else None)
 
 
 def consigne_de_la_session_creee() -> str:
@@ -1014,7 +1073,8 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
     numérotées, pour que la session neuve les suive sans charger le skill
     `socle-handoff` (T-0267, D-0269) : lire ce qui change des instructions
     chargées au démarrage, quand la tête locale est en retard sur la
-    référence ; ce que devient la pull request ; le premier commit ;
+    référence ; ce que devient la pull request ; le premier commit ; la
+    branche par défaut à fusionner, quand le verdict le dit (B-0525) ;
     `prune-branches`, sauf sous une politique qui coupe la suppression des
     branches (B-0511) ; la chaîne ; l'archivage de la chaîne qui a écrit la
     passation, quand le commit qui l'a écrite nomme sa session (B-0469) ;
@@ -1060,6 +1120,9 @@ def etapes(projet: config.Projet, p: memoire.Passation, verdict: Verdict, fusion
         else:
             choisies.append(("autre-branche", dict(ref=ref, branche=p.branche)))
     choisies.append(("premier-commit", dict(chemin=projet.chemins.passation)))
+    if verdict.a_fusionner:
+        choisies.append(("fusionner-la-branche-par-defaut", dict(defaut=verdict.a_fusionner, tete=tete[:10],
+                                                                 chemins=" ".join(LUS_AU_DEMARRAGE))))
     # Une politique qui coupe la suppression des branches ne la fait pas
     # demander à la reprise (B-0511).
     if branches.active(projet):

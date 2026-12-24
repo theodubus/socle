@@ -5,11 +5,16 @@
 # capacités de l'adaptateur, tous les contrôles contre la base de la pull
 # request, et l'auto-test du socle par injection de défauts quand le moteur a
 # changé, et sur la branche par défaut.
+#
+# Une branche de travail est jugée par sa pull request, une fois par push : au
+# push, seules la branche par défaut et une étiquette le sont. GitHub n'admet
+# pas d'expression sous `branches` : la branche par défaut y a son nom, que
+# l'installeur remet quand elle en change.
 name: Socle
 
 on:
   push:
-@@BRANCHES_JETABLES@@  pull_request:
+@@ENVOIS@@  pull_request:
 
 # Un push plus récent annule les exécutions du précédent, sur la même branche
 # ou la même pull request. Sur la branche par défaut, chaque commit a son

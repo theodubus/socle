@@ -5,11 +5,16 @@
 # the adapter, every check against the base of the pull request, and the
 # socle's self-test by defect injection when the engine changed, and on the
 # default branch.
+#
+# A work branch is judged by its pull request, once per push: on a push, only
+# the default branch and a tag are. GitHub does not allow an expression under
+# `branches`: the default branch has its name there, which the installer sets
+# again when it changes.
 name: Socle
 
 on:
   push:
-@@BRANCHES_JETABLES@@  pull_request:
+@@ENVOIS@@  pull_request:
 
 # A more recent push cancels the runs of the previous one, on the same branch
 # or the same pull request. On the default branch, each commit has its own

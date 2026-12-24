@@ -28,9 +28,9 @@ les mêmes fichiers, garde-fous ou tests.
    coût estimé), et le passer `en cours` : `python3 .socle/socle start
    <ID> --usage <cinq heures>,<semaine>`, l'utilisation de chaque fenêtre
    en %, chacune suivie de `@<remise à zéro>` quand elle est
-   connue, comme à la clôture ; ou `unknown`.
+   connue, comme à la clôture, ou `unknown`.
 3. En session cloud, armer les réveils (skill `socle-resume`).
-4. Partir d'une branche de travail propre et poussée.
+4. Partir d'une branche propre, poussée.
 
 ## Qui implémente
 
@@ -38,17 +38,17 @@ L'agent qui orchestre implémente, une tâche après l'autre, un commit
 chacune. **Un sous-agent implémente quand il paie** : des tâches
 indépendantes qui avancent en parallèle, ou une tâche dont la lecture
 saturerait la conversation qui orchestre (plus de 400 lignes changées,
-ou des fichiers longs à lire).
+ou des fichiers longs à lire). Et celle qui regarde beaucoup d'images,
+chacune relue à chaque appel.
 
-Sous Claude Code : outil `Agent`, dans une copie isolée
+Sous Claude Code : `Agent`, copie isolée
 (`isolation: "worktree"`), en arrière-plan ; deux à la fois au plus.
-Sa consigne se lit sans la conversation.
 
 ```text
-Tu implémentes une tâche de ce dépôt dans ta copie isolée ; les instructions
+Tu implémentes une tâche dans ta copie isolée ; les instructions
 du projet s'appliquent. Commence par : git merge --ff-only <branche de travail>
 Tâche : python3 .socle/socle show <ID>, puis <le choix fait, où regarder, les pièges>.
-À livrer, en un commit, sans push : d'abord le modèle de menace d'un
+À livrer, en un commit : d'abord le modèle de menace d'un
 garde-fou ou la spécification d'une conception pas tranchée ; le code et ses
 tests ; la documentation touchée ; une entrée de journal ; la tâche cochée
 et close (python3 .socle/socle close <ID>) ; python3 .socle/socle verify --fast.
@@ -63,7 +63,7 @@ Compte rendu : ton modèle, le commit, ce que les tests prouvent, les choix, ce 
 ## La revue, avant tout push
 
 Skill `socle-review`, sur le lot commité, et son tri des constats. Un
-bloquant retourne à qui a implémenté, s'il répond encore. Un sous-agent
+bloquant retourne à qui a implémenté, s'il répond. Un sous-agent
 arrêté (une vérification en arrière-plan dont il n'a pas repris le fil)
 se reprend depuis sa copie isolée, par l'agent qui orchestre ; de même,
 sans le lui demander, celui qu'arrête une interruption de l'humain, sauf
@@ -71,20 +71,21 @@ s'il dit d'arrêter.
 
 ## Intégrer, pousser, livrer
 
-1. Sur la branche de travail : `git merge --ff-only` de la branche du
+1. Sur la branche de travail : `git merge --ff-only` de celle du
    sous-agent, sinon `git merge --squash` et un commit de son message.
 2. Retirer la copie isolée et sa branche ;
    `python3 .socle/socle verify --fast`.
 3. Pousser ; ouvrir la pull request s'il n'y en a pas, une seule ouverte.
    Attendre la CI du commit poussé (`gh run list --commit <sha>`).
-   L'attente part en arrière-plan, la main rendue. Une attente annoncée a
-   son réveil en session cloud (`send_later`) ; ailleurs, `Ensuite :` le
-   dit, et l'humain relance l'agent.
+   Une pull request en conflit avec sa base n'en a aucune. L'attente
+   part en arrière-plan, la main rendue. Une attente annoncée a son
+   réveil en session cloud (`send_later`) ; ailleurs, `Ensuite :` le dit,
+   et l'humain relance l'agent.
 4. Qui fusionne : par défaut l'humain, et le lot suivant s'ajoute à la
    même pull request ; l'agent, la sienne, si la politique le permet : CI
    verte sur le commit de tête, qu'il donne, revue faite, sans demande
    en attente sur son contenu ; par l'outil GitHub de sa session, sinon
-   par `gh api` (le guide, « La fusion par l'agent »). Il attend de même
+   `gh api` (le guide, « La fusion par l'agent »). Il attend de même
    les workflows que la fusion lance sur la branche par défaut ; le
    récap dit s'ils ont réussi. Le tour qui finit en attendant la fusion
    par l'humain, le lot clos, retire ses réveils (skill `socle-resume`).

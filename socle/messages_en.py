@@ -1774,6 +1774,10 @@ MESSAGES: dict[str, str] = {
         "have GitHub refuse {quoi} of the branch `{nom}`: tick {cases} in its ruleset; outside the agent's hook, nothing else refuses them",
     "branche  : protection inconnue ({detail})":
         "branch   : protection unknown ({detail})",
+    "plus tard pour l'humain : {n} — il ne peut pas encore le faire ; ne pas le mettre dans « Pour toi » avant":
+        "later for the human: {n} — they cannot do it yet; do not put it in “For you” before that",
+    " ; attend {liste}":
+        "; waits for {liste}",
     "ce qui revient à l'humain : incalculable ({erreur})":
         "what falls to the human: cannot be computed ({erreur})",
     "écrit par l'humain lui-même depuis le dernier commit de l'agent : {n} — à lui citer, avec le lien":
@@ -2668,6 +2672,12 @@ MESSAGES: dict[str, str] = {
         "pytest and mutmut",
     "Toolchain Rust":
         "Rust toolchain",
+    "!! branche par défaut inconnue, l'origine ne la donnant pas : la CI du socle se lance à chaque push, deux fois "
+    "pour une branche qui a sa pull request ; relancer l'installeur une fois le dépôt poussé":
+        "!! default branch unknown, the origin does not give it: the socle's CI starts on every push, twice for a "
+        "branch that has its pull request; run the installer again once the repository is pushed",
+    "CI du socle lancée par toute pull request, et au push sur `{branche}`, la branche par défaut":
+        "socle CI started by every pull request, and on a push to `{branche}`, the default branch",
     "nom du travail de CI gardé : « {nom} », celui qu'une protection de branche exige peut-être":
         "CI job name kept: “{nom}”, the one a branch protection may require",
     "mesuré le {date} : {n} survivant(s)":
@@ -4071,6 +4081,10 @@ MESSAGES: dict[str, str] = {
         '{n} needs closed',
     'Ensuite':
         'Next',
+    'Pour toi, plus tard :':
+        'For you, later:',
+    '{geste}, après : {attendus}':
+        '{geste}, after: {attendus}',
     'Pour toi :':
         'For you:',
     'En réserve : {compte}':
@@ -4432,6 +4446,9 @@ MESSAGES: dict[str, str] = {
         "new session of a handoff while the leaving session pushed after it",
     "session neuve d'une passation alors qu'une autre session a écrit la mémoire sur une autre branche depuis":
         "new session of a handoff while another session has written the memory on another branch since",
+    "session neuve d'une passation dont une autre session a clos une tâche du lot, fusionnée dans la branche par "
+    "défaut":
+        "new session of a handoff while another session closed a task of its batch, merged into the default branch",
     "session neuve d'une passation qu'une autre session a déjà reprise, son retrait poussé sur la branche de la "
     "passation":
         "new session of a handoff that another session has already resumed, its removal pushed on the handoff's "
@@ -4460,6 +4477,10 @@ MESSAGES: dict[str, str] = {
     "fetch` de la session neuve élaguant, passe sa garde, qui place la session neuve sur la branche par défaut":
         "a handoff whose pull request is squash-merged during the wait, its branch deleted and the new session's "
         "`git fetch` pruning, passes its guard, which places the new session on the default branch",
+    "une passation dont la branche par défaut a avancé pendant l'attente, sans toucher à son lot, passe sa garde, qui "
+    "fait fusionner la branche par défaut (B-0525)":
+        "a handoff whose default branch moved on during the wait, without touching its batch, passes its guard, which "
+        "has the default branch merged (B-0525)",
     "la session qui part, sa passation commitée et poussée, la retrouve en attente après son push":
         "the leaving session, its handoff committed and pushed, finds it waiting after its push",
     "une branche de l'agent contenue dans la branche par défaut se supprime par sa commande, le hook avant push "
@@ -4851,6 +4872,12 @@ MESSAGES: dict[str, str] = {
         "Session context: {c} tokens, {b} at its first call. A turn of work would reread some {x} million tokens more "
         "here than in a new session, beyond the {s} million that the handoff and the resumption cost: what follows is "
         "better done in a new session.",
+    "socle — la conversation principale de la session relit {c} jetons à chaque appel, {b} à son premier : confier la "
+    "suite à un sous-agent, ou finir la tâche en cours, ranger et passer la main (skill `socle-handoff`). Un "
+    "sous-agent n'est pas concerné.":
+        "socle — the main conversation of the session rereads {c} tokens on every call, {b} on its first: hand what "
+        "follows to a subagent, or finish the current task, tidy up and hand over (skill `socle-handoff`). A subagent "
+        "is not concerned.",
     "Le contexte de cette session atteint {c} jetons, {b} à son premier appel : un tour de travail de {n} appels y "
     "relirait quelque {x} millions de jetons de plus qu'une session neuve, qui en relirait environ {r} pour reprendre, "
     "et c'est plus que les {s} millions de la passation et de la reprise (`socle-batch`, « La consommation »). S'il "
@@ -5252,10 +5279,12 @@ MESSAGES: dict[str, str] = {
         "private repository: the checks are running, {lien}",
     "dépôt privé : les contrôles ont passé":
         "private repository: the checks passed",
-    "dépôt privé : GitHub n'a pas lancé la CI, les minutes gratuites du mois sont sans doute épuisées ; elles "
-    "reviennent le {jour} à 0 h UTC. Ne pas attendre : le dire à l'humain, {lien}":
-        "private repository: GitHub did not start the CI, the free minutes of the month are probably used up; they "
-        "come back on {jour} at 0:00 UTC. Do not wait: tell the human, {lien}",
+    "dépôt privé : GitHub n'a pas lancé la CI, {lien}. Ou bien les minutes gratuites du mois sont épuisées, et "
+    "reviennent le {jour} à 0 h UTC ; ou bien un paiement a été refusé, et rien ne repart avant qu'il passe. Ne pas "
+    "attendre : demander à l'humain ce que dit la page de facturation du compte, {facturation}":
+        "private repository: GitHub did not start the CI, {lien}. Either the free minutes of the month are used up, and "
+        "come back on {jour} at 0:00 UTC; or a payment was declined, and nothing starts again before it goes through. Do "
+        "not wait: ask the human what the billing page of the account says, {facturation}",
     "ce qui a la forme d'une clé ou d'un jeton":
         "what has the shape of a key or a token",
     "copie publique : les tests tournent, https://github.com/{depot}/actions":

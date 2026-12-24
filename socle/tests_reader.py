@@ -39,6 +39,10 @@ class Fonction:
 # une accolade dans une chaîne ne compte pas.
 LITTERAUX = r'"(?:\\.|[^"\\])*"' + r"|'(?:\\.|[^'\\])'"
 COMMENTAIRE = r"//.*$"
+# Une chaîne de plusieurs lignes entre guillemets triples (Kotlin, Java, C#),
+# qu'aucun motif de littéral d'une ligne ne suit : l'URL d'un JSON y passerait
+# pour un commentaire, et la suite du fichier se lirait à l'envers.
+CHAINE_TRIPLE = r'"""[\s\S]*?""""*'
 
 
 def _sans_litteraux(ligne: str, litteraux: str = LITTERAUX, commentaire: str = COMMENTAIRE) -> str:
@@ -290,7 +294,16 @@ def sans_commentaires(texte: str, cfg: dict) -> str:
     ni n'affirme rien."""
     litteraux = cfg.get("strings", LITTERAUX)
     if cfg.get("block_comment"):
-        texte = re.sub(f"(?:{cfg['block_comment']})|({litteraux})", lambda m: m.group(1) or "", texte)
+        # Un commentaire de fin de ligne se saute ici en entier, comme un
+        # littéral : une apostrophe y ouvrirait une chaîne fantôme jusqu'à la
+        # suivante, et le code entre deux docstrings partirait avec elles. Les
+        # chaînes de plusieurs lignes d'abord, qui peuvent porter un `//`.
+        gardes = [CHAINE_TRIPLE, litteraux]
+        if "strings" not in cfg:
+            gardes.insert(0, CHAINE_BRUTE.pattern)
+        if cfg.get("line_comment"):
+            gardes.append(f"(?m:{cfg['line_comment']})")
+        texte = re.sub(f"(?:{cfg['block_comment']})|({'|'.join(gardes)})", lambda m: m.group(1) or "", texte)
     comm_re = re.compile(cfg["comment"]) if cfg.get("comment") else None
     fin = re.compile(f"({litteraux})|(?:{cfg['line_comment']})") if cfg.get("line_comment") else None
     res = []
@@ -347,7 +360,7 @@ SUITE_D_UN_BLOC = re.compile(r"\s*(?:[;,?=]|\.(?!\.)|else\b)")
 AVANT_UNE_FERMETURE = re.compile(r"(?:[=>:&]|\b(?:move|mut))\s*$")
 # Une chaîne brute de Rust, dont les littéraux sont ceux par défaut : elle
 # finit au guillemet suivi d'autant de `#` qu'à son début.
-CHAINE_BRUTE = re.compile(r'\b[bc]?r(#*)"[\s\S]*?"\1')
+CHAINE_BRUTE = re.compile(r'\b[bc]?r(?P<dieses>#*)"[\s\S]*?"(?P=dieses)')
 FIN_DE_CHAINE = re.compile(r'(?:\\[\s\S]|[^"\\])*"')
 
 

@@ -420,6 +420,22 @@ def branche_par_defaut_devinee(racine: Path) -> bool:
     return _branche_par_defaut(racine)[1]
 
 
+def branche_par_defaut_de_l_origine(racine: Path, delai: float = 10) -> str | None:
+    """Le nom de la branche par défaut que donne l'origine elle-même (`git
+    ls-remote --symref origin HEAD`) : le clone d'une session cloud n'a pas
+    toujours `origin/HEAD`, et `branche_par_defaut` y prend alors `main` sans
+    savoir. `None` sans origine, sans sa réponse dans le délai, ou tant
+    qu'elle est vide. Aucune invite d'identifiants HTTPS."""
+    try:
+        r = subprocess.run(["git", "ls-remote", "--symref", "origin", "HEAD"], cwd=racine, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=delai,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    m = re.search(r"^ref: refs/heads/(.+)\tHEAD$", r.stdout, re.M) if r.returncode == 0 else None
+    return m.group(1) if m else None
+
+
 def branche_de_l_evenement() -> str | None:
     """Le nom de la branche par défaut que donne l'événement de GitHub, dans
     une CI, dont le clone n'a pas `origin/HEAD` ; `None` ailleurs."""

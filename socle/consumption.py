@@ -277,12 +277,12 @@ def contexte_de_la_session(transcription: Path) -> tuple[int, int] | None:
     celui du dernier, lus dans sa transcription ; `None` sans appel, ou si
     elle ne se lit pas. Le format appartient à Claude Code : un
     enregistrement inattendu (sans horodatage, d'un autre type) ne fait
-    jamais planter la fin de tour qui le lit."""
+    jamais planter la fin de tour ni le commit qui le lisent."""
     try:
         appels = lire_conversation(transcription).appels
-    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return (appels[0].contexte, appels[-1].contexte) if appels else None
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
         return None
-    return (appels[0].contexte, appels[-1].contexte) if appels else None
 
 
 def surcout_d_un_tour(premier: int, dernier: int) -> int:

@@ -5,7 +5,7 @@ Trois sources, toutes dérivées, rien de recopié :
 - les demandes en attente de réponse (décisions) ;
 - les entrées du backlog marquées `pour : humain` (actions déclarées : un
   réglage de GitHub, un fichier à fournir, une action que le hook refuse à
-  l'agent) ;
+  l'agent), qui n'attendent plus aucune autre entrée ni demande ;
 - ce qui se calcule : les branches distantes que la branche par défaut,
   ou la branche de travail poussée, contient en entier, donc supprimables
   sans rien perdre — une action distante que le hook refuse à l'agent ;
@@ -55,6 +55,7 @@ class Element:
     genre: str  # « décision », « action » ou « réponse »
     quoi: str
     lien: str = ""  # où l'humain le lit, quand c'est un fichier poussé
+    attend: tuple[str, ...] = ()  # ce qu'une action attend encore, par identifiant
 
 
 def branches_a_supprimer(projet: config.Projet) -> list[str]:
@@ -370,10 +371,14 @@ def specifications_non_soumises(projet: config.Projet, toutes: list | None = Non
             if not any(c in t for t in textes)]
 
 
-def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> list[Element]:
+def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None,
+            plus_tard: list[Element] | None = None) -> list[Element]:
     """Ce qui revient à l'humain. Les branches de l'agent déjà contenues
     ailleurs ne lui reviennent pas : l'agent les supprime (`socle
-    prune-branches`, ADR-0114) ; `pour_l_agent`, s'il est donné, les reçoit."""
+    prune-branches`, ADR-0114) ; `pour_l_agent`, s'il est donné, les reçoit.
+    Une action déclarée qui attend encore une autre entrée ou une demande ne
+    lui revient pas encore (ADR-0188) ; `plus_tard`, s'il est donné, la
+    reçoit."""
     from socle import branches
 
     res = []
@@ -387,14 +392,19 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None) -> lis
         res.append(Element("action", trad("approuver la spécification `{chemin}` : aucune demande ne vous l'a "
                                           "soumise ; l'agent la soumet", chemin=c), url or ""))
     mem = memoire.Memoire.charger(projet.racine)
+    g = memoire.Graphe(mem)
     for e in mem.entrees(memoire.BACKLOG):
         if e.archivee or e.statut in memoire.BACKLOG_CLOS:
             continue
         if memoire.pour_l_humain(e):
+            attend = tuple(g.attend(e.id))
+            if attend and plus_tard is None:
+                continue
             # Le lien de l'entrée, où vit son mode d'emploi : commandes,
             # résultats attendus.
             url, _ = liens.lien(projet, e.id)
-            res.append(Element("action", f"{e.id} — {e.titre}", url or trad("(pas encore poussé : pas de lien)")))
+            (plus_tard if attend else res).append(
+                Element("action", f"{e.id} — {e.titre}", url or trad("(pas encore poussé : pas de lien)"), attend))
     depot = liens.url_depot(projet)
     page = f"{depot}/branches" if depot else ""
     a_supprimer = branches_a_supprimer(projet)
@@ -540,8 +550,9 @@ def genre(e: Element) -> str:
 
 def lignes(e: Element) -> list[str]:
     """Un élément de ce qui revient à l'humain : son genre et ce qu'il est,
-    puis son lien."""
-    return [f"  {genre(e)} : {e.quoi}"] + ([f"    {e.lien}"] if e.lien else [])
+    avec ce qu'il attend encore, puis son lien."""
+    attend = trad(" ; attend {liste}", liste=", ".join(e.attend)) if e.attend else ""
+    return [f"  {genre(e)} : {e.quoi}{attend}"] + ([f"    {e.lien}"] if e.lien else [])
 
 
 def texte(elements: list[Element]) -> list[str]:

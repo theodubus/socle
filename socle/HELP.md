@@ -171,7 +171,9 @@ ordre d'exécution, numérotés, chacun avec ses besoins clos sur leur
 total, entre des crochets de même largeur qui alignent les titres ; seul
 le premier, l'étape suivante, est déplié en ses besoins : les clos
 comptés sur une ligne ✓, puis ▶ servi par un lot en cours, · autre (`--all` les déplie tous). **Pour toi** : ce
-qui vous revient, les gestes à faire et les demandes en attente. **En
+qui vous revient, les gestes à faire et les demandes en attente ; une ligne
+« Pour toi, plus tard » dit les gestes que vous ne pouvez pas encore faire, et
+après quoi ils viendront. **En
 réserve** : les besoins d'aucun jalon, comptés, et combien sont à placer. Une ligne « Attention : »
 dit une entrée bloquée, ou deux lots dont l'ordre n'est pas déduit. Un titre se lit jusqu'à son premier deux-points. Dans le
 terminal, chaque titre est suivi de son identifiant, une ligne passe à
@@ -396,7 +398,10 @@ supprimer ; la session neuve la trouve et juge sa garde
 (`python3 .socle/socle handoff check`) : elle ne travaille pas si
 quelqu'un a poussé sur sa branche depuis, si une autre session a écrit la
 mémoire du projet depuis, ou si une autre l'a déjà reprise, et le dit ;
-sans passation, elle le dit aussi. Acceptée, elle continue la pull request ouverte de sa branche, qui
+sans passation, elle le dit aussi. Une mise à jour du socle, ou un autre
+travail, déjà fusionnée dans la branche par défaut sans toucher au lot de
+la passation, ne l'arrête pas : elle la fusionne d'abord dans sa branche.
+Acceptée, elle continue la pull request ouverte de sa branche, qui
 devient la sienne : elle la fusionne si la politique le permet à
 l'agent ; sinon, vous la fusionnez.
 
@@ -405,6 +410,8 @@ votre message, en déduisant ce qu'une session neuve relirait pour finir
 le lot : les fichiers que le lot a déjà lus, elle les relirait aussi. La
 fin de tour vous dit la taille du contexte dès qu'un tour de travail y
 coûte plus que dans une session neuve, et le dit une fois à l'agent.
+Un lot mené sans vous tient en un seul tour : au-delà du même seuil, le
+hook avant commit le redit à l'agent à chaque commit, sans rien refuser.
 Le contexte se lit dans la transcription : `get_session` le donne en
 retard.
 
@@ -778,7 +785,10 @@ gagne rien.
   lancerait plus. Des tests qu'un autre workflow du projet lance restent dans le
   dépôt privé, avec leurs minutes.
 - *Ce que cela coûte* : une à deux minutes privées par push, pour les
-  contrôles. Le balayage de mutation, trop long, ne se planifie plus.
+  contrôles. Le balayage de mutation, trop long, ne se planifie plus. La copie
+  part de la CI du dépôt privé : minutes épuisées, ou paiement refusé, elle ne
+  part plus. La page de facturation dit lequel
+  (https://github.com/settings/billing).
 - *Au quotidien* : rien ne change. L'agent lit le verdict des deux moitiés par
   `python3 .socle/socle public-copy result --wait` ; la page de la pull request
   ne montre que les contrôles, pas les tests.
@@ -896,6 +906,19 @@ Un passage où une étape échoue ne remplace pas le précédent. La CI
 imprime les durées, sans seuil : elle tourne sur une autre machine.
 Baisser le seuil est libre ; le relever, ou y écrire `nan`, qu'aucun
 ordre ne compare, exige une demande validée.
+
+**Quand la CI tourne.** Le workflow du socle juge chaque pull request, à
+chaque push de sa branche, et chaque push sur la branche par défaut ou
+d'une étiquette. Une branche sans pull request n'est donc jugée que par les
+hooks, jusqu'à ce qu'elle en ouvre une : la juger aussi au push jouait la CI
+deux fois sur le même commit, et un projet privé en payait les minutes en
+double. GitHub ne lance rien pour une pull request en conflit avec sa base,
+tant que le conflit reste. Il n'admet pas d'expression pour la branche par
+défaut : l'installeur en écrit le nom, que l'origine lui donne. Si elle
+change de nom, relancer l'installeur ; d'ici là, un push direct sur elle
+n'est pas jugé. L'installeur qui ne peut pas connaître ce nom le dit, et
+laisse la CI juger chaque push. De même avec une copie publique, dont le
+seul travail part au push.
 
 **L'auto-test en CI.** L'auto-test du socle injecte des défauts connus dans
 un projet d'essai, et vérifie que les contrôles les attrapent : son verdict

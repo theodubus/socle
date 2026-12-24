@@ -10,7 +10,7 @@ name: Socle
 
 on:
   push:
-@@BRANCHES_JETABLES@@
+@@ENVOIS@@
 # Un push plus récent annule les exécutions du précédent, sur la même branche.
 # Sur la branche par défaut, chaque commit a son propre groupe : aucune
 # exécution n'y est annulée, même en attente.

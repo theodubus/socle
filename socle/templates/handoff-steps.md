@@ -56,6 +56,15 @@ qui porte aussi les commits de {branche}.
 
 Premier commit : retirer {chemin}, puis le pousser aussitôt.
 
+## fusionner-la-branche-par-defaut
+
+{defaut} a avancé depuis la passation (une mise à jour du socle, par
+exemple) sans toucher à son lot : la fusionner dans la branche de la
+session (`git merge {defaut}`), avant tout autre travail. D'un conflit
+dans la mémoire, garder les deux côtés. Puis relire l'état
+(`python3 .socle/socle state`) et ce qui change des instructions, des
+skills et des hooks (`git diff {tete} HEAD -- {chemins}`), et s'y tenir.
+
 ## prune-apres-fusion
 
 Puis `python3 .socle/socle prune-branches`, après la fusion de la pull
