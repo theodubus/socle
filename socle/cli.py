@@ -299,7 +299,7 @@ def cmd_next_id(args) -> int:
 
 # Les quatre formes du backlog ont chacune leur commande (ADR-0083) ;
 # `backlog` n'en est plus une.
-TYPES_CLI = {"fact": "F", "need": "B", "task": "T", "batch": "L", "milestone": "JA", "adr": "ADR", "journal": "J",
+TYPES_CLI = {"fact": "F", "need": "B", "defect": "B", "task": "T", "batch": "L", "milestone": "JA", "adr": "ADR", "journal": "J",
              "request": "D", "directive": "C"}
 
 
@@ -356,6 +356,20 @@ def cmd_new(args) -> int:
     # Un besoin naît rangé (ADR-0118) : dans un jalon ouvert, ou en réserve
     # avec sa raison. Tout refus vient avant la moindre écriture.
     jalon, raison = getattr(args, "milestone", None), getattr(args, "reserve", None)
+    # Un défaut du socle vu dans ce projet : un besoin que l'humain envoie,
+    # ni découpé ni rangé (ADR-0192).
+    defaut = args.type == "defect"
+    if defaut:
+        from socle import defects as defauts
+
+        if tache is not None or jalon is not None or raison is not None:
+            print(trad("`socle new defect` ne prend ni `--task`, ni `--milestone`, ni `--reserve` : l'humain l'envoie, le "
+                       "projet ne le mène pas"), file=sys.stderr)
+            return 2
+        if defauts.recoit(projet):
+            print(trad("refus : ce dépôt est celui du socle, un défaut du socle y est un besoin : `socle new need`"),
+                  file=sys.stderr)
+            return 2
     if (jalon is not None or raison is not None) and type_ != "B":
         print(trad("`--milestone` et `--reserve` ne valent que pour un besoin (`need`) : ils le rangent"),
               file=sys.stderr)
@@ -384,7 +398,7 @@ def cmd_new(args) -> int:
     # La langue de la mémoire du projet : les mots-clés et les
     # gabarits s'écrivent dans la sienne.
     lg = langue.du_projet(projet)
-    squelette = langue.SQUELETTES[lg].get(type_, "")
+    squelette = langue.SQUELETTE_DEFAUT[lg] if defaut else langue.SQUELETTES[lg].get(type_, "")
     # Ce qui s'affiche avant l'identifiant, imprimé une fois l'entrée
     # écrite : une sortie coupée (`| head -1`) ne l'empêche plus.
     index, ensuite, rangement = "", "", ""
@@ -405,7 +419,7 @@ def cmd_new(args) -> int:
         index = _texte_index(mem, "backlog", citable)
         lu = memoire.empreinte_index(citable, "backlog")
         chemin = _poser_backlog(racine / ch.backlog, zone, lg, ident, titre, squelette, lu, besoin)
-        if type_ == "B":
+        if type_ == "B" and not defaut:
             rangement = _ranger_besoin(mem, lg, ident, chemin, cible_jalon, raison)
         if tache is not None:
             # Le besoin et sa tâche quand la correction est évidente : tous
@@ -471,7 +485,7 @@ def _poser_backlog(dossier: Path, zone: str, lg: str, ident: str, titre: str, sq
     from socle import memory as memoire
 
     chemin = dossier / f"{ident}-{memoire.nom_de_fichier(titre)}.md"
-    bloc = squelette.format(lu=lu, besoin=besoin or "")
+    bloc = squelette.format(lu=lu, besoin=besoin or "", version=VERSION)
     outils.ecrire(chemin, f"{langue.entete_fichier('backlog', zone, lg)}\n# {ident} — {titre}\n\n{bloc}\n")
     return chemin
 
@@ -571,6 +585,15 @@ def cmd_prive(args) -> int:
     print(trad("terme ajouté à `{chemin}`", chemin=projet.chemins.termes) if ajoute else
           trad("terme déjà dans `{chemin}`", chemin=projet.chemins.termes))
     return 0
+
+
+def cmd_defects(args) -> int:
+    """Les défauts du socle vus dans ce projet : le lien d'issue déjà remplie
+    à donner à l'humain ; `--sent` clôt ceux qu'il dit avoir envoyés."""
+    from socle import defects as defauts
+
+    projet = _projet(args)
+    return defauts.envoyes(projet, args.sent) if args.sent else defauts.donner(projet)
 
 
 def cmd_url(args) -> int:
@@ -1283,8 +1306,8 @@ GROUPES = {
     a_traduire("pour l'humain"): ["help", "install", "init", "state", "roadmap", "consumption", "answer", "decision",
                                   "approve"],
     a_traduire("pour l'agent"): ["new", "show", "url", "review", "direction", "verify", "check", "next-id", "private",
-                                 "mutation-verdict", "mutation-run", "renumber", "archive", "start", "close",
-                                 "handoff", "session-title", "prune-branches", "public-copy", "checks"],
+                                 "defects", "mutation-verdict", "mutation-run", "renumber", "archive", "start",
+                                 "close", "handoff", "session-title", "prune-branches", "public-copy", "checks"],
     a_traduire("internes (hooks, CI, moteur)"): ["hook", "ci", "selftest", "fingerprint"],
 }
 
@@ -1450,6 +1473,11 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("action", choices=("term",))
     s.add_argument("terme", nargs="+", help=trad("le terme, ou `re:` et une expression régulière"))
     s.set_defaults(f=cmd_prive)
+
+    s = sp.add_parser("defects", help=trad("les défauts du socle vus dans ce projet (`new defect`) et pas encore envoyés : "
+                                           "le lien d'une issue déjà remplie, que l'humain ouvre et envoie"))
+    s.add_argument("--sent", nargs="+", metavar="B-NNNN", help=trad("clôt ces défauts, que l'humain dit avoir envoyés"))
+    s.set_defaults(f=cmd_defects)
 
     s = sp.add_parser("public-copy", help=trad("la copie publique du code d'un projet privé, où tourne sa CI : ce qui y "
                                                "part (`files`), le verdict d'un commit (`result --wait`)"))

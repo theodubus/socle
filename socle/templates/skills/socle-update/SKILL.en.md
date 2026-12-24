@@ -1,6 +1,6 @@
 ---
 name: socle-update
-description: Update the project's socle from its public repository, from the installer to the pull request and its report. Use when the human asks to update the socle ("update the socle"), or when a message has this skill read in a clone of the socle.
+description: Update the project's socle from its public repository, from the installer to the pull request. Use when the human asks to update the socle ("update the socle"), or when a message has this skill read in a clone of the socle.
 ---
 
 # Updating the socle
@@ -61,14 +61,17 @@ directives.
 7. Once the answer is recorded and pushed: `python3 .socle/socle ci`
    passes; before it, it fails on `protege.fichiers`, by construction.
    The merge follows the project's rule (skill `socle-batch`).
-8. End with the report, in the message that closes the update, without
-   the human having to ask for it: whole, in a single block to copy, even
-   if parts of it have already been said along the way.
+8. End, in the message that closes the update, with the link of the socle
+   defects noted along the way (below), under "For you". Nothing to note:
+   neither link nor report.
 
-## The report
+## A socle defect
 
-A single code block, short: the "update: engine …" line, word for word;
-the notes received in full, and what each one had done; the changed
-protected files; each refusal of the hook during the update, with its
-command; what got in the way. What else the human expects, their message
-says.
+What the socle did wrong during the update, an unfounded refusal of the
+hook or a wrong step of this skill included, is noted as soon as it is
+seen, the new engine in place: `python3 .socle/socle new defect "<what is
+wrong>"` sets its entry, which the editing tool fills in at the printed
+path. It is committed with the protected files, never with the request.
+Its text will become public: a small example in place of the project's
+code. `python3 .socle/socle defects` then returns the link, a single one
+for all, and says what to do with the human's answer.

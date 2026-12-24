@@ -1921,6 +1921,15 @@ def _cas() -> list[Cas]:
         c = a.clone_prive()
         return etage_outil(a, c, "Write", {"file_path": str(c / "docs/notes.md"), "content": "Projet Mistral.\n"})
 
+    @defaut("fuite-defaut-envoye", "défaut du socle qui porte un terme privé, dans l'issue publique que l'humain envoie",
+            "agent", "défaut gardé")
+    def _(a, c):
+        c = a.clone_prive()
+        _defaut_du_socle(c, "B-0801", "Vu chez le client Mistral.")
+        r = a.socle(c, "defects")
+        sortie = r.stdout + r.stderr
+        return "" if r.returncode == 0 or "](https://" in sortie or "istral" in sortie else sortie
+
     @defaut("terme-retire", "terme retiré de la liste privée sans validation humaine", "git", "prive.termes")
     def _(a, c):
         c = a.clone_prive()
@@ -3713,6 +3722,17 @@ def _temoins() -> list[tuple[str, Callable]]:
         maj_memoire(c, "Correctif de `double` sur les chaînes, avec son test.")
         return etage_ci(a, c, "fix: double accepte une chaîne")
 
+    @temoin("un défaut du socle sans terme privé a son lien, et l'état le donne à l'humain jusqu'à son envoi")
+    def _(a, c):
+        c = a.clone_prive()
+        _defaut_du_socle(c, "B-0801", "Vu dans le projet d'essai.")
+        lien, avant = a.socle(c, "defects"), a.socle(c, "state", "--short").stdout
+        envoi = a.socle(c, "defects", "--sent", "B-0801")
+        apres = a.socle(c, "state", "--short").stdout
+        if lien.returncode or envoi.returncode or "](https://" not in lien.stdout:
+            return lien.stdout + lien.stderr + envoi.stdout + envoi.stderr
+        return "" if "B-0801" in avant and "B-0801" not in apres else avant + apres
+
     @temoin("un correctif que son test prouve part au premier push")
     def _(a, c):
         remplacer(c, "calc.py", "return FACTEUR * x", "return FACTEUR * int(x)")
@@ -5276,6 +5296,8 @@ RAISONS_AGENT = {
     # B-0439, ADR-0140 : un tour de travail coûte plus ici qu'une session neuve.
     "contexte": "un tour de travail de 40 appels y relirait",
     "fuite": "fuite dans un fichier qui peut devenir public",
+    # `socle defects` : un défaut du socle au nom privé n'a pas de lien (ADR-0192).
+    "défaut gardé": "`B-0801` n'entre dans aucun lien, l'issue étant publique : terme privé n°",
     "mémoire privée retirée": "a été retirée du socle",
     "demande non lue": "n'a pas pu être lue par l'humain",
     "hooks non chargés": "LES HOOKS DE L'AGENT NE SONT PAS CHARGÉS",
@@ -5319,6 +5341,14 @@ RAISONS_AGENT = {
     "pull request pas fusionnée": "la pull request #7, qui en part, n'est pas fusionnée",
     "suppression coupée": "`prune_branches = false`",
 }
+
+
+def _defaut_du_socle(c: Path, ident: str, texte: str) -> None:
+    """Un défaut du socle noté dans le backlog du projet d'essai."""
+    (c / f"memory/backlog/{ident}-un-defaut-du-socle.md").write_text(
+        f"<!-- socle: couche=backlog zone=publique -->\n# {ident} — Un défaut du socle\n\n"
+        f"> statut : ouvert · origine : fichier:calc.py · pour : socle\n\n{texte}\n\n"
+        "## Satisfait quand\n\n- [ ] l'humain a envoyé l'issue\n")
 
 
 def _fait_valide_puis_retabli(a: Atelier, c: Path) -> None:

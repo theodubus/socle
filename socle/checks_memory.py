@@ -1034,7 +1034,8 @@ def _gabarits() -> dict[str, tuple[frozenset[str], frozenset[str]]]:
     """Par type d'entrée, ce que `socle new` laisse à remplir, dans les deux
     langues : les paragraphes qui portent un trou, et les trous eux-mêmes."""
     paragraphes: dict[str, set[str]] = {}
-    for squelettes in langue.SQUELETTES.values():
+    defauts = [{"B": s} for s in langue.SQUELETTE_DEFAUT.values()]
+    for squelettes in [*langue.SQUELETTES.values(), *defauts]:
         for type_, squelette in squelettes.items():
             paragraphes.setdefault(type_, set()).update(p for p in _paragraphes(squelette) if demandes.TROU.search(p))
     return {type_: (frozenset(ps), frozenset(m for p in ps for m in demandes.TROU.findall(p)))

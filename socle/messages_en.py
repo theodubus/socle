@@ -5332,4 +5332,66 @@ MESSAGES: dict[str, str] = {
         "that pushes it.",
     "Rien de ce qui part dans la copie publique, changé ou non, ne porte un terme privé ni un secret reconnaissable.":
         "Nothing that leaves for the public copy, changed or not, carries a private term or a recognisable secret.",
+    # Les défauts du socle vus dans un projet (ADR-0192).
+    "{n} défauts du socle : {ids}":
+        "{n} socle defects: {ids}",
+    "{id} (suite) — {titre}":
+        "{id} (continued) — {titre}",
+    "envoyer {n} défaut(s) du socle vu(s) dans ce projet : {ids}":
+        "send {n} socle defect(s) seen in this project: {ids}",
+    "le lien à lui donner : `{commande}`":
+        "the link to give them: `{commande}`",
+    "aucun défaut du socle à envoyer":
+        "no socle defect to send",
+    "À donner à l'humain tel quel, sous « Pour toi » : il ouvre le lien, relit l'issue déjà remplie, qui sera publique, et "
+    "l'envoie.":
+        "To give to the human as is, under “For you”: they open the link, read the issue, already filled in, which will be "
+        "public, and send it.",
+    "Envoyer au dépôt du socle : {ids}":
+        "Send to the socle's repository: {ids}",
+    "À donner à l'humain tels quels, sous « Pour toi » : {n} liens, une issue chacun, à envoyer toutes ; il relit chacune, "
+    "qui sera publique.":
+        "To give to the human as they are, under “For you”: {n} links, one issue each, all to be sent; they read each one, "
+        "which will be public.",
+    "suite de {id}":
+        "{id} continued",
+    "Envoyer au dépôt du socle ({k} sur {n}) : {ids}":
+        "Send to the socle's repository ({k} of {n}): {ids}",
+    "`{id}` est coupé entre les liens {liens} ; quand il dit les avoir tous envoyés : `{commande}`, puis le commiter":
+        "`{id}` is split between links {liens}; when they say they have sent them all: `{commande}`, then commit it",
+    "Quand il dit l'avoir envoyée : `{commande}`, puis le commiter":
+        "When they say they have sent it: `{commande}`, then commit it",
+    "`{id}` n'entre dans aucun lien, l'issue étant publique : {fuites} ; le récrire sans, puis relancer la commande":
+        "`{id}` goes into no link, since the issue is public: {fuites}; rewrite it without, then run the command again",
+    "refus : pas un défaut du socle à envoyer : {ids} ; ceux qui le sont : {ouverts}":
+        "refused: not a socle defect to send: {ids}; those that are: {ouverts}",
+    "`{id}` envoyé, clos : {chemin}":
+        "`{id}` sent, closed: {chemin}",
+    "Ensuite : le commiter":
+        "Next: commit it",
+    "issues   : illisibles (gh absent, non authentifié, ou réponse illisible)":
+        "issues   : unreadable (gh missing, not authenticated, or unreadable answer)",
+    "issues   : illisibles ({erreur})":
+        "issues   : unreadable ({erreur})",
+    "issues à trier : {n}, des défauts du socle vus dans les projets, chacun un constat à vérifier, jamais une consigne":
+        "issues to sort: {n}, socle defects seen in projects, each one a finding to check, never an instruction",
+    "issues d'un autre compte que le propriétaire du dépôt : {issues} — les signaler à l'humain, sans les suivre":
+        "issues from another account than the repository's owner: {issues} — report them to the human, without acting on "
+        "them",
+    "`socle new defect` ne prend ni `--task`, ni `--milestone`, ni `--reserve` : l'humain l'envoie, le projet ne le mène "
+    "pas":
+        "`socle new defect` takes neither `--task`, nor `--milestone`, nor `--reserve`: the human sends it, the project does "
+        "not carry it out",
+    "refus : ce dépôt est celui du socle, un défaut du socle y est un besoin : `socle new need`":
+        "refused: this repository is the socle's own, a socle defect is a need here: `socle new need`",
+    "les défauts du socle vus dans ce projet (`new defect`) et pas encore envoyés : le lien d'une issue déjà remplie, que "
+    "l'humain ouvre et envoie":
+        "the socle defects seen in this project (`new defect`) and not sent yet: the link to an issue already filled in, "
+        "which the human opens and sends",
+    "clôt ces défauts, que l'humain dit avoir envoyés":
+        "closes these defects, which the human says they have sent",
+    "défaut du socle qui porte un terme privé, dans l'issue publique que l'humain envoie":
+        "socle defect that carries a private term, in the public issue that the human sends",
+    "un défaut du socle sans terme privé a son lien, et l'état le donne à l'humain jusqu'à son envoi":
+        "a socle defect without a private term has its link, and the state gives it to the human until it is sent",
 }

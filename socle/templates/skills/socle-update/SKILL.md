@@ -1,6 +1,6 @@
 ---
 name: socle-update
-description: Mettre à jour le socle du projet depuis son dépôt public, de l'installeur jusqu'à la pull request et son compte rendu. À utiliser quand l'humain demande de mettre à jour le socle (« mets à jour le socle »), ou qu'un message fait lire ce skill dans un clone du socle.
+description: Mettre à jour le socle du projet depuis son dépôt public, de l'installeur jusqu'à la pull request. À utiliser quand l'humain demande de mettre à jour le socle (« mets à jour le socle »), ou qu'un message fait lire ce skill dans un clone du socle.
 ---
 
 # Mettre à jour le socle
@@ -63,14 +63,17 @@ ne s'en écrit dans les consignes du projet.
 7. Sa réponse consignée et poussée : `python3 .socle/socle ci` passe ;
    avant elle, il échoue sur `protege.fichiers`, par construction. La
    fusion suit la règle du projet (skill `socle-batch`).
-8. Finir par le compte rendu, dans le message qui clôt la mise à jour,
-   sans que l'humain ait à le demander : entier, en un seul bloc à
-   copier, même si des morceaux en ont déjà été dits en route.
+8. Finir, dans le message qui clôt la mise à jour, par le lien des
+   défauts du socle notés en route (plus bas), sous « Pour toi ». Rien à
+   noter : ni lien, ni compte rendu.
 
-## Le compte rendu
+## Un défaut du socle
 
-Un seul bloc de code, court : la ligne « mise à jour : moteur … », mot
-pour mot ; les notes reçues en entier, et ce que chacune a fait faire ;
-les fichiers protégés changés ; chaque refus du hook pendant la mise à
-jour, avec sa commande ; ce qui a gêné. Ce que l'humain attend de plus,
-son message le dit.
+Ce que le socle a mal fait pendant la mise à jour, un refus infondé du
+hook ou une étape fausse de ce skill compris, se note dès qu'il est vu, le
+moteur neuf en place : `python3 .socle/socle new defect "<ce qui ne va
+pas>"` pose son entrée, que l'outil d'édition remplit au chemin imprimé.
+Elle se commite avec les fichiers protégés, jamais avec la demande. Son
+texte deviendra public : un petit exemple à la place du code du projet.
+`python3 .socle/socle defects` rend ensuite le lien, un seul pour tous,
+et dit quoi faire de la réponse de l'humain.

@@ -19,6 +19,22 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.5.0 — 2026-12-24
+
+## 2026-12-24-j — A socle defect is noted in the project, and leaves through a link that the human sends
+
+A socle defect seen in a project used to be copied by hand, from a list or from the report of each update. It is now noted in the
+backlog as soon as it is seen, with `python3 .socle/socle new defect "…"`, and `python3 .socle/socle defects` returns the link to a
+public issue already filled in, which the human reads over and sends: a single link for all, at the end of the batch or of the
+update, right away if one of them blocks. The state gives it again in every session until the human says it is sent. A defect that
+carries a term of the private list goes into no link. The `socle-update` skill no longer asks for a report.
+
+To do: if the project already keeps its own list of socle defects (a file, a section, backlog entries), once the new engine is in
+place, note with `socle new defect` each one that has not been passed on yet, its text carried over and its
+line “Seen with socle …” corrected to the version where it was seen; when in doubt, note it, a duplicate is recognised on arrival. Then remove the list, with whatever asks to keep it in the project's instructions and skills,
+and give the human the link at the end of the update. If a directive of the human's asks for that list, offer to lift it. Without
+a list, nothing.
+
 # 0.4.0 — 2026-12-24
 
 ## 2026-12-24-i — A project can choose the Ubuntu version of its CI

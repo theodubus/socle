@@ -87,7 +87,8 @@ STATUTS = {
 }
 
 # Valeurs d'un champ qui se comparent : `pour : humain`.
-VALEURS = {"humain": {"fr": "humain", "en": "human"}, "seance": {"fr": "séance", "en": "session"},
+VALEURS = {"humain": {"fr": "humain", "en": "human"}, "socle": {"fr": "socle", "en": "socle"},
+           "seance": {"fr": "séance", "en": "session"},
            "jalon": {"fr": "jalon", "en": "milestone"}, "lot": {"fr": "lot", "en": "batch"},
            "haute": {"fr": "haute", "en": "high"}, "basse": {"fr": "basse", "en": "low"},
            # Dans `ref` : le commit qui clôt l'entrée (ADR-0117).
@@ -242,6 +243,20 @@ SQUELETTES = {
         "ADR": "> status : proposed · date : {date} · read : decisions@{lu}\n\n## Context\n\n<what forces a decision>\n\n"
                "## Decision\n\n<what is decided>\n\n## Consequences\n\n<what it changes, and how to undo it>",
     },
+}
+
+
+# Le besoin que pose `socle new defect` : son texte part dans une issue
+# publique, avec la version du socle où le défaut est vu (ADR-0192).
+SQUELETTE_DEFAUT = {
+    "fr": "> statut : ouvert · origine : <J-… ou commit:… où le défaut est apparu> · pour : socle · lu : backlog@{lu}\n\n"
+          "<ce que le projet faisait, ce qui était attendu, ce que le socle a fait : la commande et son message mot pour "
+          "mot, un petit exemple à la place du code du projet, et ce que ça coûte ; ce texte devient public>\n\n"
+          "Vu avec le socle {version}.\n\n## Satisfait quand\n\n- [ ] l'humain a envoyé l'issue",
+    "en": "> status : open · origin : <J-… or commit:… where the defect came up> · for : socle · read : backlog@{lu}\n\n"
+          "<what the project was doing, what was expected, what the socle did: the command and its message word for "
+          "word, a small example in place of the project's code, and what it costs; this text becomes public>\n\n"
+          "Seen with socle {version}.\n\n## Satisfied when\n\n- [ ] the human has sent the issue",
 }
 
 

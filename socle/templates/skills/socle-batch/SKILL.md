@@ -21,7 +21,7 @@ les mêmes fichiers, garde-fous ou tests.
    tâches, et un lot ouvert seulement s'il doit être clos avant lui ; son
    corps dit ce qui les réunit. Un ensemble
    qu'une session ne mène pas se forme en jalon, ses lots dessous.
-2. Lire chaque tâche (`python3 .socle/socle show <ID>`) et estimer le
+2. Lire chaque tâche (`socle show <ID>`) et estimer le
    coût du lot : s'il ne tient pas dans ce qui reste de la fenêtre, le
    découper, commencer par un lot plus petit ou attendre la remise à zéro.
    Annoncer le lot à l'humain (les tâches, leur taille, le jalon servi, le
@@ -94,7 +94,8 @@ s'il dit d'arrêter.
    closes puis lui, chacun par `python3 .socle/socle close <ID>`, lui avec
    `--usage`, chaque fenêtre avec sa remise à zéro comme au départ, dont la
    sortie donne le coût du lot, noté au journal, puis
-   `python3 .socle/socle archive` range les consignes levées ; la réserve
+   `python3 .socle/socle archive` range les consignes levées ; donner le lien de
+   `socle defects` ; la réserve
    se trie quand l'état le dit ; une tâche que sa revue ouvre rejoint le
    prochain lot dont la règle s'applique, sinon un lot neuf dans le jalon
    de son besoin ; le récap de la clôture colle, dans son bloc de code,
@@ -123,7 +124,7 @@ s'il dit d'arrêter.
   sinon 40 par tâche de l'agent, 10 par sous-agent, 40 pour la revue et
   la livraison.
 - Les coûts se mesurent : l'utilisation de chaque fenêtre, avant chaque
-  lancement et à chaque compte rendu (skill `socle-resume`). La clôture note au journal le coût de chaque
+  lancement et à chaque compte rendu. La clôture note au journal le coût de chaque
   sous-agent, du relecteur, de chaque demande et du rangement, et les
   appels de la conversation : celui d'un lot s'estime sur ces mesures.
 - Un sous-agent se lance si ce qui reste de chaque fenêtre couvre son coût mesuré et celui

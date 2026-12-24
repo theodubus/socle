@@ -1,8 +1,10 @@
 """Ce qui revient à l'humain : les décisions qu'il doit prendre et les actions
 que lui seul peut faire.
 
-Trois sources, toutes dérivées, rien de recopié :
+Quatre sources, toutes dérivées, rien de recopié :
 - les demandes en attente de réponse (décisions) ;
+- les défauts du socle notés dans le backlog (`pour : socle`), à envoyer par
+  une issue déjà remplie (`socle defects`) ;
 - les entrées du backlog marquées `pour : humain` (actions déclarées : un
   réglage de GitHub, un fichier à fournir, une action que le hook refuse à
   l'agent), qui n'attendent plus aucune autre entrée ni demande ;
@@ -379,7 +381,7 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None,
     Une action déclarée qui attend encore une autre entrée ou une demande ne
     lui revient pas encore (ADR-0188) ; `plus_tard`, s'il est donné, la
     reçoit."""
-    from socle import branches
+    from socle import branches, defects as defauts
 
     res = []
     toutes = demandes.toutes(projet.racine)
@@ -392,6 +394,11 @@ def a_faire(projet: config.Projet, pour_l_agent: list[str] | None = None,
         res.append(Element("action", trad("approuver la spécification `{chemin}` : aucune demande ne vous l'a "
                                           "soumise ; l'agent la soumet", chemin=c), url or ""))
     mem = memoire.Memoire.charger(projet.racine)
+    envoi = defauts.pour_l_humain(mem)
+    if envoi:
+        # La commande, pas le lien : une ligne de l'état se coupe à 1 000
+        # octets, et un lien coupé ne s'ouvre plus (ADR-0192).
+        res.append(Element("action", envoi, trad("le lien à lui donner : `{commande}`", commande=defauts.COMMANDE)))
     g = memoire.Graphe(mem)
     for e in mem.entrees(memoire.BACKLOG):
         if e.archivee or e.statut in memoire.BACKLOG_CLOS:

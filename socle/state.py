@@ -496,6 +496,14 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
             ajouter(ACTION, [[ligne]])
     except Exception as e:
         ajouter(ACTION, [[trad("passation : illisible ({erreur})", erreur=erreur_(e))]])
+    # Dans le dépôt où arrivent les défauts du socle vus dans les projets, les
+    # issues qui les portent (ADR-0192) ; ailleurs, rien.
+    from socle import defects as defauts
+
+    try:
+        ajouter(ACTION, _blocs(defauts.lignes_des_issues(projet)))
+    except Exception as e:
+        ajouter(ACTION, [[trad("issues   : illisibles ({erreur})", erreur=erreur_(e))]])
     # Les lignes du hook, chaque bloc insécable (un échec avec sa sortie).
     if supplement is not None:
         ajouter(ACTION, [str(b).strip("\n").splitlines() for b in supplement])

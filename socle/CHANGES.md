@@ -21,6 +21,22 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.5.0 — 2026-12-24
+
+## 2026-12-24-j — Un défaut du socle se note dans le projet, et part par un lien que l'humain envoie
+
+Un défaut du socle vu dans un projet se recopiait à la main, d'une liste ou du compte rendu de chaque mise à jour. Il se note
+maintenant au backlog dès qu'il est vu, par `python3 .socle/socle new defect "…"`, et `python3 .socle/socle defects` rend le lien
+d'une issue publique déjà remplie, que l'humain relit et envoie : un seul lien pour tous, à la fin du lot ou de la mise à jour,
+tout de suite si l'un bloque. L'état le redonne à chaque session tant que l'humain ne l'a pas dite envoyée. Un défaut qui porte
+un terme de la liste privée n'entre dans aucun lien. Le skill `socle-update` ne demande plus de compte rendu.
+
+À faire : si le projet tient déjà sa liste de défauts du socle (un fichier, une section, des entrées du backlog), le nouveau
+moteur en place, noter par `socle new defect` chacun de ceux qui n'ont pas encore été transmis, son texte repris et sa ligne « Vu
+avec le socle … » corrigée à la version où il l'a été ; dans le doute, le noter, un doublon se reconnaît à l'arrivée. Puis retirer la liste, avec ce qui demande de la tenir dans les instructions et
+les skills du projet, et donner le lien à l'humain à la fin de la mise à jour. Si une consigne de l'humain demande cette liste,
+lui proposer de la lever. Sans liste, rien.
+
 # 0.4.0 — 2026-12-24
 
 ## 2026-12-24-i — Un projet peut choisir la version d'Ubuntu de sa CI

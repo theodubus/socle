@@ -148,10 +148,14 @@ class Suite:
     # Parmi celles pour l'humain, celles qui attendent encore, et les
     # entrées et demandes qu'elles attendent (ADR-0188).
     plus_tard: list[tuple[memoire.Entree, list[memoire.Entree]]] = field(default_factory=list)
+    # Les défauts du socle à envoyer, en une phrase (ADR-0192).
+    defauts: str | None = None
 
 
 def calculer(mem: memoire.Memoire) -> Suite:
     """La suite, depuis le backlog d'une mémoire."""
+    from socle import defects as defauts
+
     g = memoire.Graphe(mem)
     o = memoire.ordre_de(g)
     entrees = g.entrees
@@ -195,6 +199,7 @@ def calculer(mem: memoire.Memoire) -> Suite:
         jalons_par_numero=o.jalons_par_numero,
         plus_tard=[(e, [entrees.get(d) or g.demandes[d] for d in g.attend(e.id)])
                    for e in pour_l_humain if g.attend(e.id)],
+        defauts=defauts.pour_l_humain(mem),
     )
 
 
@@ -314,6 +319,8 @@ class Forme:
     # Celles pour l'humain qu'il ne peut pas encore faire, et ce qu'elles
     # attendent (ADR-0188).
     plus_tard: list[tuple[memoire.Entree, list[memoire.Entree]]] = field(default_factory=list)
+    # Les défauts du socle à envoyer, en une phrase (ADR-0192).
+    defauts: str | None = None
 
 
 def forme(s: Suite, tout: bool = False) -> Forme:
@@ -355,7 +362,7 @@ def forme(s: Suite, tout: bool = False) -> Forme:
     places = {e.id for e in s.a_placer}
     return Forme(en_cours=en_cours, prete=prete, etapes=etapes,
                  pour_toi=[e for e in s.pour_l_humain if e.id not in attendent],
-                 plus_tard=list(s.plus_tard), demandes=list(s.demandes), reserve=len(reserve),
+                 plus_tard=list(s.plus_tard), demandes=list(s.demandes), defauts=s.defauts, reserve=len(reserve),
                  prioritaires=sum(memoire.priorite(e) == "haute" for e in reserve), bloques=list(s.bloques),
                  alertes=list(s.alertes), a_placer=sum(e.id in places for e in reserve),
                  # Sans lot en cours, là où la tâche prête s'affiche : le
@@ -512,7 +519,7 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
                 ensuite += plier(_nomme(b), marge + marque + " ")
         blocs.append(ensuite)
     fin = []
-    gestes = [_nomme(e) for e in f.pour_toi] + [court(e.titre) for e in f.demandes]
+    gestes = [_nomme(e) for e in f.pour_toi] + [court(e.titre) for e in f.demandes] + ([f.defauts] if f.defauts else [])
     tete = trad("Pour toi :") + " "
     for k, g in enumerate(gestes):
         fin += plier(g, tete if k == 0 else " " * len(tete), len(tete))

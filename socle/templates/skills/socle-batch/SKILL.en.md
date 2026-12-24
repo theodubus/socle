@@ -95,7 +95,8 @@ human stops, unless they say to stop.
    closed, then it, each by `python3 .socle/socle close <ID>`, it with
    `--usage`, each window with its reset as at the start, whose output gives
    the batch's cost, noted in the journal, then
-   `python3 .socle/socle archive` files the lifted directives; the reserve
+   `python3 .socle/socle archive` files the lifted directives; give the
+   link of `socle defects`, if there is one; the reserve
    is sorted when the state says so; a task its review opens joins the
    next batch whose rule applies, otherwise a new batch in its need's
    milestone; the closing recap pastes, in its code block, the whole

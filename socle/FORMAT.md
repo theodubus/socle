@@ -329,6 +329,18 @@ jusqu'à ce qu'elle soit close. Tant qu'elle attend, elle ou son besoin, une
 entrée ouverte ou une demande sans réponse, elle n'y figure pas : l'état et la
 feuille de route la disent à part, avec ce qu'elle attend.
 
+Un défaut du socle lui-même, vu dans le projet, est un besoin `pour : socle`,
+que pose `socle new defect "…"` avec la version du socle où il est vu. Le
+projet ne le mène pas : il ne se découpe pas, ne se range ni dans un jalon ni
+en réserve, et l'humain l'envoie. `socle defects` rend le lien d'une issue
+déjà remplie, une pour tous les défauts ouverts, plusieurs quand le texte
+dépasse ce qu'un lien peut porter : le titre et le corps de chacun, sans sa
+ligne de métadonnées ni sa section « Satisfait quand ». Son texte devient donc
+public ; un défaut qui contient un terme de la liste privée n'entre dans aucun
+lien. Tant qu'il est ouvert, il figure dans « ce qui revient à l'humain » ;
+`socle defects --sent <ID>…` coche sa case et le clôt, quand l'humain dit
+l'avoir envoyé. « Fait » y veut dire transmis, pas corrigé.
+
 Une entrée par fichier, nommé comme une décision
 (`B-0001-<titre court>.md`), sous un titre de niveau un ; `socle new need`,
 `socle new task "…" --need B-NNNN`, `socle new batch` et `socle new
@@ -808,6 +820,7 @@ interne, que `socle show` dit dans la langue du projet.
 | statut C `en-vigueur` | en vigueur | in force |
 | statut C `levee` | levée | lifted |
 | valeur `humain` | humain | human |
+| valeur `socle` | socle | socle |
 | en-tête `couche` | couche | layer |
 | en-tête `zone` | zone | zone |
 | couche `canonique` | canonique | canonical |
