@@ -103,34 +103,8 @@ allowed = []
 # [handoff]
 # week_ceiling = 75
 
-# Private memory, optional (`memory/private/`, same format as the rest):
-# - "compagnon": a private repository cloned into `memory/private/`, ignored
-#   here; the lock `.socle/private.lock` says which private commit matches each
-#   public commit (`socle private lock`). In CI, the secrets SOCLE_PRIVE_DEPOT
-#   and SOCLE_PRIVE_CLE (deploy key) fetch it. `socle private install --repo
-#   <address>` sets everything up, and says the two steps to take on GitHub.
-# - "chiffre": the private files committed encrypted by a git filter
-#   (git-crypt or similar); `.gitattributes`: `memory/private/** filter=…`.
-# Without access, the private memory is reported unavailable, never skipped.
-# Human review before each publication to the public repository:
-# "aucune" (none), "chaque-push" (each push) or "lots" (batches), at the
-# human's choice.
-# Private requests and answers: `requests = true` (public by default).
 # Language of the memory: the format's keywords, the templates and the
 # engine's messages, "fr" or "en"; reading accepts every language, an existing
 # memory has nothing to rewrite. Without this setting, French.
 # [memory]
 # language = "fr"
-
-# [private]
-# mode = "compagnon"
-# review = "lots"
-# requests = false
-# The address of the private repository (companion mode), which the start of a
-# session clones when it is missing. Written here, its name is public; the
-# environment variable SOCLE_PRIVE_DEPOT gives it without publishing it.
-# repo = "https://github.com/me/project-memory"
-# Layers whose new content is private by default; without this setting, all
-# but the requests. A given entry is placed with `--private` or `--public`, and
-# an existing public entry is moved with `socle private move <ID>`.
-# layers = ["canonique", "backlog", "decisions", "journal"]

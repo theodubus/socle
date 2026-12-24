@@ -35,63 +35,55 @@ def archiver_backlog(projet: config.Projet) -> int:
 def ranger_consignes(projet: config.Projet, jour: str) -> list[tuple[str, str]]:
     """Range chaque consigne levée dans le journal, sous une entrée du jour
     qui le dit, comme un fait archivé : elle garde son identifiant, sa ligne
-    de métadonnées et son texte exact, ses titres un niveau plus bas. Dans la
-    zone publique, puis dans la privée quand elle se lit ici. Rend les
-    consignes rangées, (identifiant, fichier du journal)."""
+    de métadonnées et son texte exact, ses titres un niveau plus bas. Rend
+    les consignes rangées, (identifiant, fichier du journal)."""
     from socle import identifiers as identifiants
 
     racine, ch = projet.racine, projet.chemins
     lg = langue.du_projet(projet)
-    res = []
-    for prive in (False, True):
-        chemin = ch.dans_prive(ch.consignes) if prive else ch.consignes
-        mem = memoire.Memoire.charger(racine)
-        f = mem.fichiers.get(chemin)
-        levees = [e for e in (f.entrees if f else []) if e.type == "C" and not e.archivee and e.statut == "levee"]
-        if not levees:
+    mem = memoire.Memoire.charger(racine)
+    f = mem.fichiers.get(ch.consignes)
+    levees = [e for e in (f.entrees if f else []) if e.type == "C" and not e.archivee and e.statut == "levee"]
+    if not levees:
+        return []
+    ident = mem.prochain_id("J", date=jour, pris_ailleurs=identifiants.pris_ailleurs(racine, "J"))
+    bloc = (f"\n## {ident} — {langue.mot(langue.TEXTES, 'titre-consignes-rangees', lg)}\n\n"
+            f"{langue.mot(langue.TEXTES, 'texte-consignes-rangees', lg)}\n\n"
+            + "\n\n".join(re.sub(r"(?m)^(#{1,5})(?=\s)", r"\1#", e.texte) for e in levees) + "\n")
+    cible = memoire.fichier_journal(racine / ch.journal, jour[:7], projet.budget_octets(f"{ch.journal}/{jour[:7]}.md"),
+                                    len(bloc.encode("utf-8")))
+    if not cible.is_file():
+        outils.ecrire(cible, f"{langue.entete_fichier('journal', 'publique', lg)}\n"
+                             f"# {langue.mot(langue.TEXTES, 'titre-journal', lg)} — {jour[:7]}\n")
+    texte = cible.read_text(encoding="utf-8")
+    cible.write_text(texte.rstrip("\n") + "\n" + bloc, encoding="utf-8")
+    # Chaque consigne rangée quitte son fichier, avec les lignes vides
+    # qui la suivent : le texte des autres ne change pas.
+    texte = (racine / ch.consignes).read_text(encoding="utf-8")
+    for e in levees:
+        debut = texte.find(e.texte)
+        if debut < 0:
             continue
-        ident = mem.prochain_id("J", prive=prive, date=jour, pris_ailleurs=identifiants.pris_ailleurs(racine, "J"))
-        bloc = (f"\n## {ident} — {langue.mot(langue.TEXTES, 'titre-consignes-rangees', lg)}\n\n"
-                f"{langue.mot(langue.TEXTES, 'texte-consignes-rangees', lg)}\n\n"
-                + "\n\n".join(re.sub(r"(?m)^(#{1,5})(?=\s)", r"\1#", e.texte) for e in levees) + "\n")
-        journal = ch.dans_prive(ch.journal) if prive else ch.journal
-        cible = memoire.fichier_journal(racine / journal, jour[:7], projet.budget_octets(f"{ch.journal}/{jour[:7]}.md"),
-                                        len(bloc.encode("utf-8")))
-        if not cible.is_file():
-            outils.ecrire(cible, f"{langue.entete_fichier('journal', 'privee' if prive else 'publique', lg)}\n"
-                                 f"# {langue.mot(langue.TEXTES, 'titre-journal', lg)} — {jour[:7]}\n")
-        texte = cible.read_text(encoding="utf-8")
-        cible.write_text(texte.rstrip("\n") + "\n" + bloc, encoding="utf-8")
-        # Chaque consigne rangée quitte son fichier, avec les lignes vides
-        # qui la suivent : le texte des autres ne change pas.
-        texte = (racine / chemin).read_text(encoding="utf-8")
-        for e in levees:
-            debut = texte.find(e.texte)
-            if debut < 0:
-                continue
-            fin = debut + len(e.texte)
-            while fin < len(texte) and texte[fin] == "\n":
-                fin += 1
-            texte = texte[:debut] + texte[fin:]
-        (racine / chemin).write_text(texte.rstrip("\n") + "\n", encoding="utf-8")
-        relatif = str(cible.relative_to(racine)).replace("\\", "/")
-        res += [(e.id, relatif) for e in levees]
-    return res
+        fin = debut + len(e.texte)
+        while fin < len(texte) and texte[fin] == "\n":
+            fin += 1
+        texte = texte[:debut] + texte[fin:]
+    (racine / ch.consignes).write_text(texte.rstrip("\n") + "\n", encoding="utf-8")
+    relatif = str(cible.relative_to(racine)).replace("\\", "/")
+    return [(e.id, relatif) for e in levees]
 
 
 def ranger_backlog(racine: Path, indexer: bool = True) -> list[tuple[str, str]]:
     """Range chaque entrée du backlog selon son statut : une entrée
-    close dans le sous-dossier des clos, une ouverte hors de lui, dans la
-    zone publique comme dans la privée. Un déplacement suivi par
-    le dépôt est indexé, sauf `indexer` faux, à la mise à jour, dont la
-    demande seule se commite avant ses fichiers (T-0200) ; dans le dépôt
-    compagnon, il reste à y commiter. Rend les déplacements, (avant,
-    après) ; idempotent."""
+    close dans le sous-dossier des clos, une ouverte hors de lui. Un
+    déplacement suivi par le dépôt est indexé, sauf `indexer` faux, à la mise
+    à jour, dont la demande seule se commite avant ses fichiers (T-0200).
+    Rend les déplacements, (avant, après) ; idempotent."""
     suivis = set(outils.git(racine, "ls-files", "-z", check=False).split("\0")) - {""} \
         if indexer and outils.est_depot(racine) else set()
     res = []
     for e in memoire.Memoire.charger(racine).entrees(memoire.BACKLOG):
-        if e.basculee or memoire.couche_attendue(e.fichier) != "backlog":
+        if memoire.couche_attendue(e.fichier) != "backlog":
             continue
         clos = e.statut in memoire.BACKLOG_CLOS
         if clos == memoire.parmi_les_clos(e.fichier):
@@ -144,7 +136,7 @@ class DemarrageRefuse(Exception):
 def _du_backlog(projet: config.Projet, ident: str, commande: str, refus: type[Exception]) -> memoire.Entree:
     """L'entrée ouverte `ident` du backlog, que `socle close` clôt ou que
     `socle start` passe en cours ; `refus` dit pourquoi une autre ne l'est
-    pas : inconnue, hors du backlog, basculée ou close."""
+    pas : inconnue, hors du backlog ou close."""
     e = memoire.Memoire.charger(projet.racine).resoudre(ident)
     if e is None:
         raise refus(trad("{ident} : aucune entrée de ce nom dans la mémoire", ident=ident))
@@ -152,10 +144,6 @@ def _du_backlog(projet: config.Projet, ident: str, commande: str, refus: type[Ex
         raise refus(trad("`{id}` n'est pas une entrée du backlog : `socle close` ne clôt que le backlog", id=e.id)
                     if commande == "close" else
                     trad("`{id}` n'est pas une entrée du backlog : `socle start` ne démarre que le backlog", id=e.id))
-    if e.basculee:
-        raise refus(trad("`{id}` est basculée dans la mémoire privée : sa copie privée se clôt", id=e.id)
-                    if commande == "close" else
-                    trad("`{id}` est basculée dans la mémoire privée : sa copie privée démarre", id=e.id))
     if e.statut in memoire.BACKLOG_CLOS:
         raise refus(trad("`{id}` est déjà clos (« {statut} »)", id=e.id, statut=e.statut))
     return e
@@ -207,7 +195,7 @@ def commencer(projet: config.Projet, ident: str, usage: str | None = None) -> st
     """Passe l'entrée ouverte `ident` du backlog en cours (`socle start`) :
     son statut, et, avec `usage`, l'utilisation de chaque fenêtre à son
     départ, son champ `utilisation-début` (ADR-0120). Refuse, par
-    `DemarrageRefuse`, une entrée inconnue, hors du backlog, basculée, close
+    `DemarrageRefuse`, une entrée inconnue, hors du backlog, close
     ou déjà en cours, un lot sans `usage`, et un `usage` illisible. Rend la
     valeur écrite, `None` sans `usage`."""
     from socle import migration
@@ -237,7 +225,7 @@ def clore(projet: config.Projet, ident: str, ref: str | None = None, usage: str 
     les closes, indexé si le fichier est suivi ; avec `usage`, l'utilisation
     de chaque fenêtre à sa fin, son champ `utilisation-fin`, qu'un lot exige
     (ADR-0120). Ne coche rien. Refuse, par `ClotureRefusee`, une entrée
-    inconnue, hors du backlog, close ou basculée, un lot sans `usage`, et
+    inconnue, hors du backlog ou close, un lot sans `usage`, et
     celle que les contrôles du backlog refuseraient close : son fichier
     revient alors comme avant. Rend (fichier d'avant, fichier d'après,
     référence ajoutée)."""
@@ -303,8 +291,7 @@ def commit_qui_clot(racine: Path, e: memoire.Entree) -> str | None:
     l'entrée (ADR-0117) : le plus ancien de l'historique de son fichier,
     rangement compris, qui l'a écrite sur une ligne de métadonnées, par son
     SHA court et son titre. `None` sans cette valeur, ou tant qu'aucun
-    commit ne l'a écrite. Dans le dépôt qui suit le fichier, celui de la
-    mémoire privée compris."""
+    commit ne l'a écrite."""
     mot = memoire.ref_ce_commit(e)
     if not mot:
         return None

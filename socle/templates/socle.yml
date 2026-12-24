@@ -40,22 +40,12 @@ jobs:
           python-version: "3.12"
 
       # La suite du projet (`socle roadmap`) dans le résumé de l'exécution,
-      # lisible sur GitHub sans agent. Avant la mémoire privée : rien de privé
-      # n'y entre. Elle informe : son échec ne fait pas échouer la CI.
+      # lisible sur GitHub sans agent. Elle informe : son échec ne fait pas
+      # échouer la CI.
       - name: Suite du projet
         continue-on-error: true
         run: python3 .socle/socle roadmap --format markdown >> "$GITHUB_STEP_SUMMARY"
 @@ETAPES_ADAPTATEUR@@
-      # Mode compagnon : la mémoire privée, au commit du verrou, avec une clé
-      # de déploiement. Sans les secrets (pull request d'un fork), elle reste
-      # indisponible et les contrôles le disent. Mode chiffré : le projet
-      # ajoute ici le déverrouillage de son outil (git-crypt unlock…).
-      - name: Mémoire privée
-        if: hashFiles('.socle/private.lock') != ''
-        env:
-          SOCLE_PRIVE_DEPOT: ${{ secrets.SOCLE_PRIVE_DEPOT }}
-          SOCLE_PRIVE_CLE: ${{ secrets.SOCLE_PRIVE_CLE }}
-        run: python3 .socle/socle private recover
       - name: Socle
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

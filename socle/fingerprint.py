@@ -14,15 +14,21 @@ from pathlib import Path
 from socle import config
 
 
+def couvre(chemin: str, dossier_moteur: str) -> bool:
+    """L'empreinte couvre-t-elle ce chemin du dépôt ? Ni les caches, ni les
+    fichiers cachés (un `.DS_Store` du clone source) : l'installeur ne les
+    copie pas, un clone frais ne les a pas."""
+    paquet = dossier_moteur.rstrip("/") + "/socle/"
+    if not chemin.startswith(paquet):
+        return chemin == config.LANCEUR
+    parties = chemin.removeprefix(paquet).split("/")
+    return (not chemin.endswith(".pyc") and "__pycache__" not in parties
+            and not any(p.startswith(".") for p in parties))
+
+
 def fichiers_moteur(racine: Path, dossier_moteur: str) -> list[Path]:
     paquet = racine / dossier_moteur / "socle"
-    # Ni les caches, ni les fichiers cachés (un `.DS_Store` du clone source) :
-    # l'installeur ne les copie pas, un clone frais ne les a pas.
-    res = [
-        p for p in paquet.rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
-        and not any(x.startswith(".") for x in p.relative_to(paquet).parts)
-    ]
+    res = [p for p in paquet.rglob("*") if p.is_file() and couvre(p.relative_to(racine).as_posix(), dossier_moteur)]
     lanceur = racine / config.LANCEUR
     if lanceur.is_file():
         res.append(lanceur)

@@ -112,7 +112,7 @@ def migrer_backlog(racine: Path, lg: str | None = None) -> Bilan:
     lg = lg or langue.du_projet(projet)
     mem = memoire.Memoire.charger(racine)
     entrees = {e.id: e for e in mem.entrees(memoire.BACKLOG)
-               if not e.archivee and not e.basculee and memoire.couche_attendue(e.fichier) == "backlog"}
+               if not e.archivee and memoire.couche_attendue(e.fichier) == "backlog"}
     demandes = {e.id: e for e in mem.entrees("D")}
     bilan = Bilan()
     deja = any(e.type != "B" for e in entrees.values())
@@ -127,7 +127,7 @@ def migrer_backlog(racine: Path, lg: str | None = None) -> Bilan:
     for e in sorted(entrees.values(), key=lambda x: x.id):
         f = forme_ecrite(e)
         if e.type == "B" and f in ("lot", "jalon"):
-            n = memoire.prochain_libre("L" if f == "lot" else "JA", pris, prive=e.prive)
+            n = memoire.prochain_libre("L" if f == "lot" else "JA", pris)
             pris.add(n)
             nouveaux[e.id] = n
             bilan.renumerotees.append((e.id, n))
@@ -173,7 +173,7 @@ def migrer_backlog(racine: Path, lg: str | None = None) -> Bilan:
             liste = []
             for d in memoire.dependances(e):
                 if e.statut not in memoire.BACKLOG_CLOS and forme(d) == "B" and d in entrees:
-                    t = memoire.prochain_libre("T", pris, prive=entrees[d].prive)
+                    t = memoire.prochain_libre("T", pris)
                     pris.add(t)
                     poses.append((t, entrees[d], nouvel))
                     liste.append(t)
@@ -242,7 +242,7 @@ def migrer_backlog(racine: Path, lg: str | None = None) -> Bilan:
 
     if nouveaux:
         cibles = [c for c in mem.fichiers if memoire.couche_attendue(c) == "backlog"]
-        cibles += [c for c in (ch.actif, ch.dans_prive(ch.actif)) if (racine / c).is_file()]
+        cibles += [c for c in (ch.actif,) if (racine / c).is_file()]
         for c in cibles:
             avant = textes.get(c, mem.fichiers[c].texte if c in mem.fichiers else (racine / c).read_text("utf-8"))
             apres = recrire(avant)
@@ -278,7 +278,7 @@ def migrer_backlog(racine: Path, lg: str | None = None) -> Bilan:
         dossier = b.fichier.rsplit("/", 1)[0]
         titre = recrire(b.titre)
         chemin = f"{dossier}/{t}-{memoire.nom_de_fichier(titre)}.md"
-        texte = (f"{langue.entete_fichier('backlog', 'privee' if b.prive else 'publique', lg)}\n"
+        texte = (f"{langue.entete_fichier('backlog', 'publique', lg)}\n"
                  f"# {t} — {titre}\n\n{langue.meta(lg, 'T', **champs)}\n\n"
                  f"{_texte(lg, 'corps', besoin=b.id, lot=lot)}\n\n## {langue.FAIT_QUAND[lg]}\n\n"
                  + "\n".join(cases) + "\n")

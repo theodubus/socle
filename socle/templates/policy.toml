@@ -103,34 +103,8 @@ allowed = []
 # [handoff]
 # week_ceiling = 75
 
-# Mémoire privée, au choix (`memory/private/`, même format que le reste) :
-# - "compagnon" : un dépôt privé cloné dans `memory/private/`, ignoré ici ; le
-#   verrou `.socle/private.lock` dit à quel commit privé correspond chaque commit
-#   public (`socle private lock`). En CI, les secrets SOCLE_PRIVE_DEPOT et
-#   SOCLE_PRIVE_CLE (clé de déploiement) le récupèrent. `socle private install
-#   --repo <adresse>` met tout en place, et dit les deux gestes sur GitHub.
-# - "chiffre" : les fichiers privés commités chiffrés par un filtre git
-#   (git-crypt ou équivalent) ; `.gitattributes` : `memory/private/** filter=…`.
-# Sans accès, la mémoire privée est signalée indisponible, jamais sautée.
-# Relecture humaine avant chaque publication vers le dépôt public :
-# "aucune", "chaque-push" ou "lots", au choix de l'humain.
-# Demandes et réponses privées : `requests = true` (publiques par défaut).
 # Langue de la mémoire : les mots-clés du format, les gabarits et les
 # messages du moteur, "fr" ou "en" ; la lecture accepte toutes les langues,
 # une mémoire existante n'a rien à réécrire. Sans ce réglage, le français.
 # [memory]
 # language = "fr"
-
-# [private]
-# mode = "compagnon"
-# review = "lots"
-# requests = false
-# L'adresse du dépôt privé (mode compagnon), que le démarrage d'une session
-# clone quand il manque. Écrite ici, son nom est public ; la variable
-# d'environnement SOCLE_PRIVE_DEPOT la donne sans la publier.
-# repo = "https://github.com/moi/projet-memoire"
-# Couches dont le contenu nouveau est privé par défaut ; sans ce réglage,
-# toutes sauf les demandes. Une entrée précise se place par `--private` ou
-# `--public`, et une entrée publique existante se bascule par
-# `socle private move <ID>`.
-# layers = ["canonique", "backlog", "decisions", "journal"]

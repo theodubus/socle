@@ -277,7 +277,7 @@ def estimer(mem: memoire.Memoire) -> tuple[tuple[float, memoire.Entree] | None,
     """Le coût estimé du prochain lot, fenêtre par fenêtre : le plus grand
     coût des trois lots clos les plus récents, par numéro, dont cette fenêtre
     compte, avec le lot qui le donne ; `None` sans aucun."""
-    lots = sorted((e for e in mem.entrees("L") if e.statut in memoire.BACKLOG_CLOS and not e.basculee),
+    lots = sorted((e for e in mem.entrees("L") if e.statut in memoire.BACKLOG_CLOS),
                   key=_numero, reverse=True)
     couts = [(cout_mesure(e), e) for e in lots]
     res = []
@@ -531,9 +531,8 @@ def ecrire(projet: config.Projet, chaine: int = 0, attente: str | None = None, p
                                         "({fenetres}), par `socle start` puis `socle close` avec `--usage` ; `--cost "
                                         "<cinq heures>,<semaine>` le donne, en points de chaque fenêtre",
                                         fenetres=", ".join(manquent)))
-        # Un lot privé ne se nomme pas dans la passation, publique.
         cout = tuple(e[0] for e in estime)
-        sources = [langue.mot(langue.TEXTES, "lot-prive", lg) if e[1].prive else e[1].id for e in estime]
+        sources = [e[1].id for e in estime]
     # Le plafond de la semaine que règle la politique : la passation le
     # note, et seulement lui ; sans réglage, elle reste telle qu'avant.
     semaine = plafond_de_la_semaine(projet) if programmee else None
@@ -692,8 +691,11 @@ def trouver(projet: config.Projet) -> Trouvee:
     que son retrait n'est pas dans la branche par défaut ; sinon, sa garde
     sur `origin/<sa branche>`, sa tête le dernier commit qui a écrit son
     estampille, son heure `écrite`. Sa branche supprimée, la tête est le
-    commit de la branche par défaut qui l'y a portée, et la garde juge
-    aussi les ancêtres de celui-ci."""
+    commit de la branche par défaut qui l'y a portée. Apporté par un commit
+    de fusion, c'est celui de la session qui part, dont les ancêtres sont ce
+    qu'elle avait sous les yeux ; posé sur la branche par défaut même, par
+    un squash ou un rebase, ses ancêtres portent aussi le travail des
+    autres, et la garde les juge (B-0523)."""
     racine, chemin = projet.racine, projet.chemins.passation
     toutes = connues(projet)
     refus = _locale(projet, toutes)
@@ -713,9 +715,10 @@ def trouver(projet: config.Projet) -> Trouvee:
                           defaut=defaut or trad("la branche par défaut")))
         return Trouvee(p, Verdict(refus))
     tete = _ecrite_par(racine, ref, p, chemin) if outils.rev_existe(racine, ref) else None
-    ancetres = tete is None
+    ancetres = False
     if tete is None and defaut:
         tete = _ecrite_par(racine, defaut, p, chemin)
+        ancetres = tete in outils.git(racine, "rev-list", "--first-parent", defaut, check=False).split()
     if tete is None:
         refus.append(trad("la passation écrite à {heure} sur {ref} n'a été écrite par aucun commit de {ref} ni de "
                           "{defaut} : `git fetch {distant}` d'abord", heure=p.heure, ref=ref,
@@ -842,10 +845,12 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
     d'avant a continué sans la réécrire, B-0412). Une pull request fusionnée par un commit de fusion pendant
     l'attente fait de `tete` un ancêtre de la branche par défaut : la
     session repart de celle-ci ; fusionnée par squash, son commit refuse.
-    Avec `ancetres`, quand `tete` est le commit de la branche par défaut qui
-    a porté la passation, ses ancêtres qui touchent la mémoire, écrits (date
-    d'auteur) après `depuis`, refusent aussi : la mémoire d'une autre
-    session, fusionnée avant le squash ou le rebase."""
+    Avec `ancetres`, quand `tete` est un squash ou un rebase de la
+    passation, ses ancêtres qui touchent la mémoire, écrits (date d'auteur)
+    après `depuis`, refusent aussi : la mémoire d'une autre session,
+    fusionnée avant lui. Ceux qui nomment la même session que `tete` sont
+    de la session qui part, commités entre `handoff write` et la passation,
+    puis rejoués par le rebase (B-0523)."""
     racine = projet.racine
     ref = ref.removeprefix("refs/remotes/")
     if not outils.rev_existe(racine, tete):
@@ -893,7 +898,9 @@ def juger(projet: config.Projet, ref: str, tete: str, depuis: datetime | None = 
         sortie = outils.git(racine, "log", "--no-merges", "--full-history", f"--since={quand}",
                             "--format=%H%x00%at%x00%s", tete, "--", memoire_, check=False)
         commits = [c.split("\0") for c in sortie.splitlines() if c.count("\0") == 2]
-        commits = [(sha, sujet) for sha, date, sujet in commits if sha != tete and int(date) > seuil]
+        partie = sessions.nommee_par(racine, tete)
+        commits = [(sha, sujet) for sha, date, sujet in commits if sha != tete and int(date) > seuil
+                   and not (partie and sessions.nommee_par(racine, sha) == partie)]
         if commits:
             refus.append(trad("{tete} porte parmi ses ancêtres {n} commit(s) écrit(s) après {heure} qui touche(nt) "
                               "{memoire}/ (le dernier : {sha} {sujet}) : une autre session a travaillé sur le projet "

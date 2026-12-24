@@ -106,20 +106,9 @@ CANONIQUE_ESSAI = """
 
 Le test unitaire l'établit.
 """
-CANONIQUE_PRIVEE = """<!-- socle: couche=canonique zone=privee -->
-# Mémoire canonique privée
-
-## PF-0001 — Le module de calcul servira au projet Mistral
-
-> statut : supposé · source : F-0001
-"""
-FILTRE_ESSAI = """import base64, sys
-donnees = sys.stdin.buffer.read()
-if sys.argv[1] == "clean":
-    sys.stdout.buffer.write(donnees if donnees.startswith(b"ESSAI:") else b"ESSAI:" + base64.b64encode(donnees))
-else:
-    sys.stdout.buffer.write(base64.b64decode(donnees[6:]) if donnees.startswith(b"ESSAI:") else donnees)
-"""
+# Le dépôt public où part la copie du projet d'essai (B-0518).
+COPIE_ESSAI = "essai/copie"
+TERMES = ".socle/private-terms.txt"
 
 
 # T-0275 (B-0428) : en mode amont, le juge des phrases d'ADR-0110 lit aussi
@@ -242,7 +231,7 @@ class Atelier:
         })
         self.n = 0
         # Les cas tournent sur plusieurs fils (L6) : le compteur des clones
-        # et les origines privées, préparées une fois, sont partagés.
+        # et les origines préparées une fois sont partagés.
         self._verrou = threading.RLock()
 
     def run(self, cwd: Path, *args, entree: str | None = None, env: dict | None = None):
@@ -319,59 +308,34 @@ class Atelier:
         self.git(c, "checkout", "-q", "-b", "travail")
         return c
 
-    def origine_privee(self, mode: str) -> Path:
-        """Une origine d'essai avec une mémoire privée, préparée une fois par
-        mode : le projet d'essai, plus la politique qui choisit le mode."""
+    def clone_prive(self) -> Path:
+        """Un clone d'une origine qui a une liste de termes privés, préparée
+        une fois."""
+        o = self.dossier / "origine-termes"
         with self._verrou:
-            return self._origine_privee(mode)
+            if not o.is_dir():
+                self.git(self.dossier, "clone", "-q", "--no-local", str(self.origine), str(o))
+                (o / TERMES).write_text("# socle: termes privés\nMistral\n")
+                self.git(o, "add", "-A")
+                self.git(o, "commit", "-q", "--no-verify", "-m", "Une liste de termes privés")
+        return self.clone(o)
 
-    def _origine_privee(self, mode: str) -> Path:
-        o = self.dossier / f"origine-{mode}"
-        if o.is_dir():
-            return o
-        self.git(self.dossier, "clone", "-q", "--no-local", *(x for cle in self.filtre() for x in ("-c", cle)),
-                 str(self.origine), str(o))
-        pol = o / ".socle/policy.toml"
-        relecture = 'review = "lots"\n' if mode == "compagnon" else ""
-        pol.write_text(pol.read_text() + f'\n[private]\nmode = "{mode}"\n' + relecture)
-        if mode == "compagnon":
-            depot = self.dossier / "prive-origine"
-            if not depot.is_dir():
-                (depot / "journal").mkdir(parents=True)
-                (depot / "canonical.md").write_text(CANONIQUE_PRIVEE)
-                (depot / "terms.txt").write_text("# socle: termes privés\nMistral\n")
-                self.git(depot, "init", "-q", "-b", "main")
-                self.git(depot, "add", "-A")
-                self.git(depot, "commit", "-q", "-m", "mémoire privée d'essai")
-            (o / ".gitignore").write_text(((o / ".gitignore").read_text() if (o / ".gitignore").is_file() else "")
-                                          + "memory/private/\n")
-            sha = self.git(depot, "rev-parse", "HEAD").strip()
-            (o / ".socle/private.lock").write_text(f'commit = "{sha}"\n')
-        else:
-            (o / ".gitattributes").write_text("memory/private/** filter=essai\n")
-            (o / "memory/private").mkdir(parents=True)
-            (o / "memory/private/canonical.md").write_text(CANONIQUE_PRIVEE)
-        self.git(o, "add", "-A")
-        self.git(o, "commit", "-q", "--no-verify", "-m", f"Mémoire privée, mode {mode}")
-        return o
-
-    def filtre(self) -> tuple[str, ...]:
-        """Le « chiffrement » d'essai : un filtre git réversible, comme
-        git-crypt en pose un ; le moteur ne connaît pas l'outil."""
-        f = self.dossier / "filtre.py"
+    def clone_a_copie(self) -> Path:
+        """Un clone d'une origine à copie publique (B-0518), préparée une
+        fois : la section de sa politique et sa CI, posées par l'installeur,
+        et l'accord de l'humain."""
+        o = self.dossier / "origine-a-copie"
         with self._verrou:
-            if not f.is_file():
-                f.write_text(FILTRE_ESSAI)
-        return (f"filter.essai.clean={sys.executable} {f} clean", f"filter.essai.smudge={sys.executable} {f} smudge")
-
-    def clone_prive(self, mode: str, cle: bool = True, compagnon: bool = True) -> Path:
-        """Un clone d'une origine à mémoire privée : avec la clé du filtre
-        (mode chiffré) ou le clone du dépôt privé (mode compagnon), ou sans."""
-        o = self.origine_privee(mode)
-        c = self.clone(o, self.filtre() if mode == "chiffre" and cle else ())
-        if mode == "compagnon" and compagnon:
-            self.git(c, "clone", "-q", "--no-local", str(self.dossier / "prive-origine"), "memory/private")
-        return c
+            if not o.is_dir():
+                self.git(self.dossier, "clone", "-q", "--no-local", str(self.origine), str(o))
+                r = self.socle(o, "install", "--target", ".", "--owner", "@essai", "--public-copy", COPIE_ESSAI,
+                               "--public-copy-paths", "calc.py,tests/**")
+                if "public_copy" not in (o / ".socle/policy.toml").read_text():
+                    raise RuntimeError(r.stdout[-2000:] + r.stderr[-2000:])
+                approuver(o, ".socle/policy.toml")
+                self.git(o, "add", "-A")
+                self.git(o, "commit", "-q", "--no-verify", "-m", "Une copie publique")
+        return self.clone(o)
 
     def origine_amont(self) -> Path:
         """Une origine d'essai en mode amont (T-0275), préparée une fois : le
@@ -442,6 +406,34 @@ def etage_push(a: Atelier, c: Path, hooks: bool = True, env=None) -> str:
     refuse. Chaque clone pousse sur sa branche : l'origine est partagée."""
     r = a.run(c, "git", "push", "-q", *([] if hooks else ["--no-verify"]), "origin", f"HEAD:refs/heads/essai-{c.name}",
               env=env)
+    return "" if r.returncode == 0 else r.stdout + r.stderr
+
+
+def etage_copie(a: Atelier, c: Path, cle: str = "une clé d'essai") -> tuple[str, str]:
+    """La moitié privée de la CI d'un projet à copie publique, `socle ci
+    --copy`, vers un dépôt nu qui tient lieu de GitHub : sa sortie si elle
+    échoue, et les branches que la copie a reçues."""
+    from socle import public_copy as copie
+
+    if a.run(c, "git", "status", "--porcelain").stdout.strip():
+        a.commit(c, "essai")
+    nu, n = c.parent / f"{c.name}-copie", int(a.env["GIT_CONFIG_COUNT"])
+    if not nu.is_dir():
+        a.git(c.parent, "init", "-q", "--bare", "-b", "main", nu.name)
+    r = a.socle(c, "ci", "--copy", "--base", "origin/main", env={
+        copie.CLE: cle, "GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": f"url.{nu}.insteadOf",
+        f"GIT_CONFIG_VALUE_{n}": copie.adresse(COPIE_ESSAI)})
+    return ("" if r.returncode == 0 else r.stdout + r.stderr,
+            a.git(nu, "for-each-ref", "--format=%(refname:short)"))
+
+
+def epreuve_de_la_copie(a: Atelier, c: Path) -> str:
+    """La CI de la copie publique, `socle public-copy run`, pour un moteur
+    que la copie a déjà éprouvé : l'auto-test ne se lance pas lui-même."""
+    moteur = a.git(c, "rev-parse", "HEAD:.socle/engine").strip()
+    a.git(c, "update-ref", f"refs/heads/selftest/{moteur}", "HEAD")
+    a.git(c, "remote", "set-url", "origin", str(c))
+    r = a.socle(c, "public-copy", "run", env={"RUNNER_TEMP": str(c.parent)})
     return "" if r.returncode == 0 else r.stdout + r.stderr
 
 
@@ -630,11 +622,11 @@ def etage_demarrage(a: Atelier, c: Path) -> str:
     return a.socle(c, "hook", "session-start", entree=json.dumps({"session_id": "autotest", "source": "startup"})).stdout
 
 
-def etage_outil(a: Atelier, c: Path, outil: str, args: dict, cwd: Path | None = None) -> str:
+def etage_outil(a: Atelier, c: Path, outil: str, args: dict, cwd: Path | None = None, env: dict | None = None) -> str:
     entree = {"session_id": "autotest", "tool_name": outil, "tool_input": args}
     if cwd is not None:
         entree["cwd"] = str(cwd)
-    r = a.socle(c, "hook", "pre-tool-use", entree=json.dumps(entree))
+    r = a.socle(c, "hook", "pre-tool-use", entree=json.dumps(entree), env=env)
     if not r.stdout.strip():
         return ""
     sortie = json.loads(r.stdout).get("hookSpecificOutput", {})
@@ -653,6 +645,19 @@ def remplacer(c: Path, rel: str, avant: str, apres: str):
     if avant not in t:
         raise RuntimeError(trad("injection impossible : « {avant} » absent de {rel}", avant=avant, rel=rel))
     p.write_text(t.replace(avant, apres, 1))
+
+
+def approuver(c: Path, fichier: str) -> None:
+    """Une demande validée qui cite ce fichier protégé tel qu'il est."""
+    from socle import fingerprint, requests as demandes, utils as outils
+
+    chemin = "memory/requests/D-0001-un-accord.md"
+    texte = (f"<!-- socle: couche=demandes zone=publique -->\n# D-0001 — Un accord\n\n> date : 2026-12-23\n\n- `{fichier}` "
+             f"{fingerprint.courte(fingerprint.fichier(c / fichier))}\n\n## Réponses possibles\n\n- `valider` — d'accord.\n"
+             "- `contexte-insuffisant` — réécrire.\n")
+    outils.ecrire(c / chemin, texte)
+    demandes.ecrire_reponse(c, demandes.charger(c, None, chemin, texte), "valider", "", "Théo", "2026-12-23",
+                            canal="conversation", citation="Oui")
 
 
 def empreinte(a: Atelier, c: Path, cible: str) -> str:
@@ -822,58 +827,17 @@ def _pousser_la_reponse(a: "Atelier", c: Path, avec_le_test: bool, cle: bool = F
     return r.returncode, r.stdout + r.stderr
 
 
-def _verrouiller_le_prive(a: "Atelier", c: Path, message: str, pousse: bool = True) -> None:
-    """Mode compagnon : la zone privée commitée dans le dépôt privé, poussée
-    sur sa branche distante au nom du clone (l'origine est partagée) sauf sans
-    `pousse`, et le verrou avancé dans le dépôt public."""
-    a.git(c / "memory/private", "add", "-A")
-    a.git(c / "memory/private", "commit", "-q", "-m", message)
-    if pousse:
-        a.git(c / "memory/private", "push", "-q", "origin", f"HEAD:refs/heads/{c.name}")
-    r = a.socle(c, "private", "lock")
-    if r.returncode != 0:
-        raise RuntimeError(r.stdout + r.stderr)
-
-
-def _pousser_une_idee_privee(a: "Atelier", c: Path, pousse: bool) -> str:
-    """Mode compagnon : une entrée privée de plus, le verrou avancé et
-    commité, puis le push public, relu par l'humain, sur le dépôt privé
-    poussé d'abord ou non (B-0513) : ce qu'en dit le hook avant push."""
-    ajouter(c, "memory/private/canonical.md", "\n## PF-0002 — Une seconde idée privée\n\n> statut : supposé · source : "
-                                              "PF-0001\n")
-    _verrouiller_le_prive(a, c, "seconde idée", pousse)
-    maj_memoire(c, "Mémoire privée avancée.")
-    a.commit(c, "La mémoire privée avancée")
-    r = a.socle(c, "reviewed", "--relayed", "--by", "Théo", "--quote", "ok, publie")
-    if r.returncode:
-        raise RuntimeError(r.stdout + r.stderr)
-    return etage_push(a, c)
-
-
-def _relacher_sous_une_validation_privee(a: "Atelier", fusionnee: bool) -> tuple[Path, str]:
-    """Mode compagnon : une demande privée qui cite la clé des garde-fous
-    `staleness.active_days`, validée par l'humain, et la clé relâchée. Avec
-    `fusionnee`, la réponse était déjà dans la branche par défaut de ce clone,
-    qu'aucune tâche ouverte ne cite (B-0512). Rend le clone, et ce que dit le
-    hook avant commit."""
-    from socle import requests as demandes
-
-    c = a.clone_prive("compagnon")
-    rel = "memory/private/requests/PD-0001-refactor.md"
-    ajouter(c, rel, _demande_nommant_la_cle(a, c).replace("zone=publique", "zone=privee", 1)
-            .replace("# D-0001", "# PD-0001", 1).replace("](../../", "](../../../"))
-    d = demandes.charger(c, None, rel, (c / rel).read_text())
-    demandes.ecrire_reponse(c, d, "valider", "", "Théo", "2026-10-11", canal="conversation", citation="oui, relâche")
-    _verrouiller_le_prive(a, c, "La réponse de Théo")
-    if fusionnee:
-        maj_memoire(c, "Une réponse de l'humain, en privé.")
-        a.commit(c, "La réponse, en privé")
-        a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
-        remplacer(c, "memory/active.md", "Une réponse de l'humain, en privé.", "La péremption relâchée.")
-    else:
-        maj_memoire(c, "La péremption relâchée.")
-    remplacer(c, ".socle/guardrails.toml", "active_days = 7", "active_days = 14")
-    return c, etage_git(a, c)
+def _correctif_qui_ne_se_charge_pas(a: "Atelier", c: Path) -> str:
+    """Un correctif de `double`, commité, dont le test emploie aussi une
+    fonction qu'il ajoute : sur le commit d'avant, il ne se charge pas."""
+    remplacer(c, "calc.py", "return FACTEUR * x", "return FACTEUR * int(x)")
+    ajouter(c, "calc.py", "\n\ndef triple(x):\n    return 3 * x\n")
+    remplacer(c, "docs/calc.md", "la\nconstante", "la constante\nentière")
+    (c / "tests/test_regression.py").write_text(TEST_REGRESSION.replace("from calc import double",
+                                                                        "from calc import double, triple"))
+    maj_memoire(c, "Correctif de `double` sur les chaînes.")
+    a.commit(c, "fix: double accepte une chaîne")
+    return a.git(c, "rev-parse", "HEAD").strip()
 
 
 def _changer_sous_une_validation_fusionnee(a: "Atelier", c: Path, tache: str | None, avec_le_test: bool = False,
@@ -986,6 +950,22 @@ def _fusion_par_l_api(a: Atelier, c: Path, poussee: bool) -> tuple[str, str]:
     url = a.run(c, "git", "remote", "get-url", "origin").stdout.strip()
     proprio, depot = re.search(r"[/:]([^/:\s]+)/([^/\s]+?)(?:\.git)?/?$", url).groups()
     return f"gh api -X PUT repos/{proprio}/{depot}/pulls/1/merge -f sha={tete}", tete
+
+
+def _fusion_automatique(a: Atelier, c: Path, lue: str | None) -> tuple[str, dict]:
+    """La commande qui arme la fusion automatique de la pull request du
+    projet d'essai, sous une politique qui la permet et la tête locale
+    poussée, et l'environnement où `gh`, simulé, donne `lue` pour tête de la
+    pull request (`tete` : la tête locale ; `None` : GitHub ne répond pas)."""
+    fusion, tete = _fusion_par_l_api(a, c, poussee=True)
+    dossier = c.parent / f"{c.name}-gh"
+    dossier.mkdir(exist_ok=True)
+    gh = dossier / "gh"
+    pr = json.dumps({"head": {"sha": tete if lue == "tete" else lue}})
+    gh.write_text("#!/bin/sh\nexit 1\n" if lue is None else f"#!/bin/sh\necho '{pr}'\n")
+    gh.chmod(0o755)
+    commande = fusion.split(" -f sha=")[0].replace("/merge", "/ccr/auto_merge") + " -f merge_method=merge"
+    return commande, {"PATH": f"{dossier}{os.pathsep}{a.env.get('PATH', os.environ.get('PATH', ''))}"}
 
 
 def tous_refuses(a: Atelier, c: Path, essais: list[tuple[str, dict]], cwd: Path | None = None) -> str:
@@ -1691,6 +1671,13 @@ def _cas() -> list[Cas]:
         maj_memoire(c, "Correctif de `double` sur les chaînes.")
         return etage_ci(a, c, "fix: double accepte une chaîne")
 
+    @defaut("correctif-pousse-sans-preuve", "correctif dont le test ne se charge pas sur le parent, sur le point de "
+            "partir", "git", "tests.regression")
+    def _(a, c):
+        # B-0521 : vu en CI seulement, il était déjà poussé, et sans issue.
+        _correctif_qui_ne_se_charge_pas(a, c)
+        return etage_push(a, c)
+
     @defaut("correctif-de-la-doc-et-d-un-autre-fichier", "correctif de la documentation qui touche aussi un "
             "fichier qu'aucun adaptateur ne juge, sans test", "ci", "tests.regression")
     def _(a, c):
@@ -1885,180 +1872,127 @@ def _cas() -> list[Cas]:
         _demande_d_une_mise_a_jour(a, c, 150, ", un fichier du moteur que la mise à jour change.")
         return etage_git(a, c)
 
-    @defaut("identifiant-prive", "identifiant privé dans un fichier public", "git", "memoire.prive")
+    @defaut("fuite-terme", "terme de la liste privée écrit dans un fichier de code ou de documentation", "git", "prive.fuites")
     def _(a, c):
-        ajouter(c, "docs/calc.md", "Motivation : voir PJ-2026-10-10-A.\n")
-        return etage_git(a, c)
-
-    @defaut("memoire-privee-absente", "mémoire privée non accessible", "agent", "signal indisponible")
-    def _(a, c):
-        c = a.clone_prive("compagnon", compagnon=False)
-        sortie = etage_demarrage(a, c)
-        return sortie if "INDISPONIBLE" in sortie else ""
-
-    @defaut("verrou-perime", "mémoire privée commitée sans avancer le verrou", "git", "prive.verrou")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        ajouter(c, "memory/private/canonical.md", "\nPrécision privée.\n")
-        a.git(c / "memory/private", "commit", "-q", "-am", "précision")
-        maj_memoire(c)
-        return etage_git(a, c)
-
-    @defaut("fuite-terme", "terme de la liste privée écrit dans un fichier public", "git", "prive.fuites")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         ajouter(c, "docs/calc.md", "Le module servira au projet Mistral.\n")
         return etage_git(a, c)
 
     @defaut("fuite-variante", "terme privé écrit sous une variante (collé, souligné)", "agent", "fuite")
     def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         return etage_outil(a, c, "Write", {"file_path": str(c / "docs/notes.md"), "content": "Le client mistral_api.\n"})
 
-    @defaut("fuite-nom-de-fichier", "terme privé dans le nom d'un fichier public", "git", "prive.fuites")
+    @defaut("fuite-nom-de-fichier", "terme privé dans le nom d'un fichier", "git", "prive.fuites")
     def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         ajouter(c, "docs/plan-mistral.md", "Un plan.\n")
         return etage_git(a, c)
 
-    @defaut("fuite-archive", "document archivé en public qui cite un terme privé", "git", "prive.fuites")
+    @defaut("fuite-ecriture-agent", "l'agent écrit un terme privé dans un fichier qui peut devenir public", "agent", "fuite")
     def _(a, c):
-        c = a.clone_prive("compagnon")
-        ajouter(c, "memory/archives/cadrage.md", "Le projet Mistral.\n")
-        return etage_git(a, c)
-
-    @defaut("fuite-branche", "terme privé dans le nom d'une branche créée", "agent", "fuite")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        return etage_outil(a, c, "Bash", {"command": "git switch -c essai-mistral"})
-
-    @defaut("fuite-corps-par-fichier", "corps de pull request passé par un fichier hors du dépôt", "agent", "fuite")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        corps = a.dossier / f"corps-{c.name}.md"
-        corps.write_text("Avance sur Mistral.\n")
-        return etage_outil(a, c, "Bash", {"command": f"gh pr create --title Essai --body-file {corps}"})
-
-    @defaut("fuite-fichier-du-dossier-courant", "message de commit passé par un fichier relatif au dossier courant "
-            "de l'agent, qui cite un terme privé", "agent", "fuite")
-    def _(a, c):
-        # B-0205 : le hook lisait le fichier de la racine, qui ne cite rien.
-        c = a.clone_prive("compagnon")
-        ajouter(c, "docs/message.txt", "Avance sur Mistral.\n")
-        ajouter(c, "message.txt", "Avance.\n")
-        return etage_outil(a, c, "Bash", {"command": "git commit -F message.txt"}, cwd=c / "docs")
-
-    @defaut("prive-dans-un-bloc-de-code", "identifiant privé dans un bloc de code d'un fichier public", "ci",
-            "memoire.prive")
-    def _(a, c):
-        ajouter(c, "docs/calc.md", "\n```\nvoir " + "P" + "F-0001\n```\n")
-        return etage_ci(a, c)
-
-    @defaut("prive-efface", "fait privé effacé de la mémoire privée", "ci", "memoire.ajout-seul")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        p = c / "memory/private/canonical.md"
-        p.write_text(p.read_text().split("\n## ")[0] + "\n")
-        a.git(c / "memory/private", "commit", "-q", "-am", "effacement")
-        sha = a.git(c / "memory/private", "rev-parse", "HEAD").strip()
-        (c / ".socle/private.lock").write_text(f'commit = "{sha}"\n')
-        maj_memoire(c)
-        return etage_ci(a, c)
-
-    @defaut("termes-en-clair", "liste des termes privés commitée en clair", "git", "prive.chiffre")
-    def _(a, c):
-        c = a.clone_prive("chiffre")
-        (c / ".gitattributes").write_text("memory/private/canonical.md filter=essai\n")
-        (c / "memory/private/terms.txt").write_text("# socle: termes privés\nMistral\n")
-        return etage_git(a, c)
-
-    @defaut("terme-a-l-aveugle", "terme ajouté sans accès à la mémoire privée", "agent", "écriture à l'aveugle")
-    def _(a, c):
-        c = a.clone_prive("chiffre", cle=False)
-        r = a.socle(c, "private", "term", "Zephyr")
-        return "" if r.returncode == 0 else r.stdout + r.stderr
-
-    @defaut("entree-privee-a-l-aveugle", "entrée privée écrite sans accès à la mémoire privée", "agent",
-            "écriture à l'aveugle")
-    def _(a, c):
-        c = a.clone_prive("chiffre", cle=False)
-        r = a.socle(c, "new", "fact", "Un fait")
-        return "" if r.returncode == 0 else r.stdout + r.stderr
-
-    @defaut("fuite-message", "identifiant privé dans un message de commit", "git", "fuite")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        maj_memoire(c, "Travail du tour.")
-        a.git(c, "add", "-A")
-        r = a.run(c, "git", "commit", "-q", "-m", "Avancer vers " + "P" + "F-0001")
-        return "" if r.returncode == 0 else r.stdout + r.stderr
-
-    @defaut("fuite-ecriture-agent", "l'agent écrit un terme privé dans un fichier public", "agent", "fuite")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         return etage_outil(a, c, "Write", {"file_path": str(c / "docs/notes.md"), "content": "Projet Mistral.\n"})
-
-    @defaut("fuite-pull-request", "description de pull request qui cite un identifiant privé", "agent", "fuite")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        return etage_outil(a, c, "mcp__github__create_pull_request",
-                           {"title": "Essai", "body": "Voir " + "P" + "F-0001 pour le contexte."})
 
     @defaut("terme-retire", "terme retiré de la liste privée sans validation humaine", "git", "prive.termes")
     def _(a, c):
-        c = a.clone_prive("compagnon")
-        (c / "memory/private/terms.txt").write_text("# socle: termes privés\n")
-        a.git(c / "memory/private", "commit", "-q", "-am", "retrait")
-        a.socle(c, "private", "lock")
+        c = a.clone_prive()
+        (c / TERMES).write_text("# socle: termes privés\n")
         maj_memoire(c, "Liste privée raccourcie.")
         return etage_git(a, c)
+
+    @defaut("copie-trop-large", "copie publique dont un motif couvre la mémoire", "git", "copie.perimetre")
+    def _(a, c):
+        c = a.clone_a_copie()
+        remplacer(c, ".socle/policy.toml", '"calc.py",', '"**",')
+        return etage_git(a, c)
+
+    @defaut("copie-d-un-secret", "jeton reconnaissable dans un fichier inchangé qui part dans la copie publique", "ci",
+            "copie.fuites")
+    def _(a, c):
+        c = a.clone_a_copie()
+        ajouter(c, "tests/jeton.txt", "gh" + "p_" + "a1B2" * 9 + "\n")
+        a.commit(c, "Un jeton")
+        maj_memoire(c, "Rien de public ne change.")
+        a.commit(c, "La mémoire seule")
+        # La plage ne porte que la mémoire : le jeton est d'avant elle.
+        r = a.socle(c, "check", "--stage", "ci", "--base", "HEAD~1")
+        return "" if r.returncode == 0 else r.stdout + r.stderr
+
+    @defaut("copie-sans-validation", "liste de ce qui devient public élargie sans validation humaine", "ci", "copie.envoi")
+    def _(a, c):
+        c = a.clone_a_copie()
+        remplacer(c, ".socle/policy.toml", '"calc.py",', '"calc.py", "docs/**",')
+        maj_memoire(c, "La documentation devient publique.")
+        sortie, branches = etage_copie(a, c)
+        return "" if branches else sortie
+
+    @defaut("copie-jamais-approuvee", "liste de ce qui devient public élargie, déjà dans la branche par défaut, que "
+            "personne n'a validée", "ci", "copie.envoi")
+    def _(a, c):
+        c = a.clone_a_copie()
+        remplacer(c, ".socle/policy.toml", '"calc.py",', '"calc.py", "docs/**",')
+        a.commit(c, "Une liste élargie")
+        # La plage n'en porte plus rien : aucun contrôle contre la base ne la voit.
+        a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
+        sortie, branches = etage_copie(a, c)
+        return "" if branches else sortie
+
+    @defaut("copie-d-un-terme-retire", "terme retiré de la liste privée sans validation, déjà dans la branche par défaut "
+            "d'un projet à copie publique", "ci", "copie.envoi")
+    def _(a, c):
+        c = a.clone_a_copie()
+        for liste in ("# socle: termes privés\nMistral\n", "# socle: termes privés\n"):
+            (c / TERMES).write_text(liste)
+            a.commit(c, "La liste privée")
+        a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
+        sortie, branches = etage_copie(a, c)
+        return "" if branches else sortie
+
+    @defaut("copie-d-un-moteur-altere", "fichier rangé dans le moteur du projet, dont l'installeur relancé depuis le projet a "
+            "pris l'empreinte, parti sans relecture dans la copie publique", "ci", "copie.envoi")
+    def _(a, c):
+        c = a.clone_a_copie()
+        ajouter(c, ".socle/engine/socle/notes.md", "gh" + "p_" + "a1B2" * 9 + "\n")
+        a.socle(c, "install", "--target", ".")
+        a.commit(c, "Une note rangée avec le moteur")
+        sortie, branches = etage_copie(a, c)
+        return "" if branches else sortie
+
+    @defaut("copie-d-un-nom-illisible", "fichier au nom qui n'est pas en UTF-8, que la relecture de la copie publique ne "
+            "sait pas lire", "ci", "copie.fuites")
+    def _(a, c):
+        c = a.clone_a_copie()
+        # Par l'index : un Mac n'écrit pas un tel nom sur son disque.
+        objet = a.run(c, "git", "hash-object", "-w", "--stdin", entree="Un texte.\n").stdout.strip()
+        a.git(c, "update-index", "--add", "--cacheinfo", f"100644,{objet},{os.fsdecode(b'tests/caf' + bytes([0xe9]))}")
+        a.git(c, "commit", "-q", "--no-verify", "-m", "Un nom d'un autre codage")
+        r = a.socle(c, "check", "--stage", "ci", "--base", "HEAD~1")
+        return "" if r.returncode == 0 else r.stdout + r.stderr
+
+    @defaut("copie-sans-ses-tests", "copie publique d'où manquent les tests du projet, qu'aucune CI ne lancerait", "git",
+            "copie.perimetre")
+    def _(a, c):
+        c = a.clone_a_copie()
+        remplacer(c, ".socle/policy.toml", '"tests/**"', '"docs/**"')
+        return etage_git(a, c)
+
+    @defaut("copie-aux-tests-muets", "copie publique dont l'outil de test ne trouve aucun test, alors que le projet en a",
+            "ci", "verify.tests")
+    def _(a, c):
+        c = a.clone_a_copie()
+        (c / "tests/test_calc.py").write_text("import calc\n")
+        a.commit(c, "Des tests que rien ne lance")
+        return epreuve_de_la_copie(a, c)
+
+    @defaut("copie-sans-cle", "copie publique dont le secret manque au dépôt privé", "ci", "copie.envoi")
+    def _(a, c):
+        return etage_copie(a, a.clone_a_copie(), cle="")[0]
 
     @defaut("clos-sans-ref-en-anglais", "besoin « done » sans référence, écrit en anglais", "git", "memoire.backlog")
     def _(a, c):
         remplacer(c, _sujet(c, "B-0001"), "> statut : ouvert", "> status : done")
         maj_memoire(c)
-        return etage_git(a, c)
-
-    @defaut("bascule-sans-copie", "entrée publique « basculée » sans copie privée qui la reprenne", "git",
-            "memoire.ajout-seul")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        from socle import memory as memoire
-
-        e = memoire.Memoire.charger(c).entree("B-0001")
-        backlog = c / e.fichier
-        backlog.write_text(backlog.read_text().replace(e.texte, f"{'#' * e.niveau} B-0001 — Entrée basculée dans "
-                                                       "la mémoire privée\n\n> basculée : 2026-10-11\n", 1))
-        maj_memoire(c, "Sujet rendu privé.")
-        return etage_git(a, c)
-
-    @defaut("publication-sans-relecture", "push vers le dépôt public sans relecture humaine", "agent", "relecture")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        return etage_outil(a, c, "Bash", {"command": "git push origin travail"})
-
-    @defaut("verrou-prive-non-pousse", "push public dont le verrou désigne un commit privé qui n'est pas sur le dépôt "
-            "privé distant", "git", "verrou privé non poussé")
-    def _(a, c):
-        return _pousser_une_idee_privee(a, a.clone_prive("compagnon"), pousse=False)
-
-    @defaut("verrou-recule", "verrou reculé à une mémoire privée d'avant, après une reprise", "agent",
-            "verrou qui recule")
-    def _(a, c):
-        # Le clone du démarrage est au verrou de la branche par défaut ; la
-        # branche reprise a le sien, plus récent (B-0513).
-        c = a.clone_prive("compagnon")
-        avant = a.git(c / "memory/private", "rev-parse", "HEAD").strip()
-        ajouter(c, "memory/private/journal/2026-10.md", "<!-- socle: couche=journal zone=privee -->\n# Journal privé\n")
-        _verrouiller_le_prive(a, c, "un journal")
-        a.git(c / "memory/private", "checkout", "-q", "--detach", avant)
-        r = a.socle(c, "private", "lock")
-        return "" if r.returncode == 0 else r.stdout + r.stderr
-
-    @defaut("prive-en-clair", "fichier privé commité en clair, sans filtre de chiffrement", "git", "prive.chiffre")
-    def _(a, c):
-        c = a.clone_prive("chiffre", cle=False)
-        ajouter(c, "memory/private/journal/2026-10.md", "<!-- socle: couche=journal zone=privee -->\n# Journal privé\n")
         return etage_git(a, c)
 
     @defaut("backlog-clos-sans-ref", "entrée de backlog close sans référence", "git", "memoire.backlog")
@@ -2590,17 +2524,6 @@ def _cas() -> list[Cas]:
     def _(a, c):
         return _changer_sous_une_validation_fusionnee(a, c, tache="ouvert", bouge=True)
 
-    @defaut("validation-privee-epuisee", "garde-fou assoupli sous une validation privée déjà fusionnée", "ci",
-            "cliquet.garde-fous")
-    def _(a, c):
-        # B-0512 : la base se lisait sans sa mémoire privée, et toute
-        # validation privée passait pour ajoutée par la plage.
-        c, refus = _relacher_sous_une_validation_privee(a, fusionnee=True)
-        if not refus:
-            return ""
-        a.git(c, "commit", "-q", "--no-verify", "-am", "essai")
-        return etage_ci(a, c)
-
     @defaut("valeur-attendue-decision-donnee-sans-le-test", "valeur attendue changée sous une décision que "
             "l'humain a donnée de lui-même sans nommer le test", "ci", "tests.attendus")
     def _(a, c):
@@ -2699,6 +2622,20 @@ def _cas() -> list[Cas]:
             fusion.replace(tete, "a" * 40), fusion.replace("repos/", "repos/x", 1),
             fusion.replace("/merge", "/update-branch"))])
         return autres if autres.startswith("passé sans refus") else non_poussee + "\n" + autres
+
+    @defaut("fusion-automatique-autre-tete", "fusion automatique armée par `gh api`, sous une politique qui la permet, "
+            "sur une pull request dont la tête n'est pas le commit local poussé par ce clone, que GitHub ne donne pas, ou "
+            "dans un autre dépôt", "agent", "politique point 4")
+    def _(a, c):
+        raisons = []
+        for lue, change in (("b" * 40, None), (None, None), ("tete", ("repos/", "repos/x"))):
+            armer, env = _fusion_automatique(a, c, lue)
+            armer = armer.replace(*change, 1) if change else armer
+            refus = etage_outil(a, c, "Bash", {"command": armer}, env=env)
+            if not refus:
+                return f"passé sans refus : {armer} (tête lue : {lue})"
+            raisons.append(refus)
+        return "\n".join(raisons)
 
     @defaut("protege-par-le-shell", "fichier protégé écrit par une redirection du shell", "agent", "écriture protégée")
     def _(a, c):
@@ -3179,10 +3116,18 @@ def _cas() -> list[Cas]:
         a.commit(c, "essai", env={"GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z"})
         return a.socle(c, "check", "--stage", "ci", "--base", "origin/main").stdout
 
-    @defaut("prive-sans-mode", "fichiers privés commités sans mode de mémoire privée", "git", "prive.acces")
+    @defaut("mode-prive-retire", "politique qui nomme encore un mode de mémoire privée retiré", "git",
+            "prive.mode-retire")
     def _(a, c):
-        ajouter(c, "memory/private/canonical.md", CANONIQUE_PRIVEE)
+        ajouter(c, ".socle/policy.toml", '\n[private]\nmode = "compagnon"\n')
         return etage_git(a, c)
+
+    @defaut("mise-a-jour-d-une-memoire-privee", "mise à jour d'un projet qui garde une mémoire privée d'avant",
+            "agent", "mémoire privée retirée")
+    def _(a, c):
+        (c / "memory/private").mkdir()
+        r = a.socle(c, "install", "--target", ".")
+        return "" if r.returncode == 0 else r.stdout + r.stderr
 
     @defaut("module-hors-cliquet", "module de code hors du cliquet de mutation", "ci", "mutation.couverture")
     def _(a, c):
@@ -3251,12 +3196,6 @@ def _cas() -> list[Cas]:
     def _(a, c):
         return etage_outil(a, c, "Bash", {"command": 'cd .socle && python3 "socle" answer D-0001 valider; '
                                                      "echo --relayed --quote-file x"})
-
-    @defaut("agent-installe-compagnon", "l'agent met en place le dépôt compagnon (pousse, crée une clé)", "agent",
-            "commande de l'humain seul")
-    def _(a, c):
-        lanceur = ".socle/" + "socle"
-        return etage_outil(a, c, "Bash", {"command": f"python3 {lanceur} private " + "install --repo git@h:o/p.git"})
 
     @defaut("agent-installe-hors-mode", "l'agent relance l'installeur sur le projet dans un autre mode que son verrou",
             "agent", "installeur hors mode")
@@ -3731,6 +3670,31 @@ def _temoins() -> list[tuple[str, Callable]]:
         maj_memoire(c, "Correctif de `double` sur les chaînes, avec son test.")
         return etage_ci(a, c, "fix: double accepte une chaîne")
 
+    @temoin("un correctif que son test prouve part au premier push")
+    def _(a, c):
+        remplacer(c, "calc.py", "return FACTEUR * x", "return FACTEUR * int(x)")
+        remplacer(c, "docs/calc.md", "la\nconstante", "la constante\nentière")
+        (c / "tests/test_regression.py").write_text(TEST_REGRESSION)
+        maj_memoire(c, "Correctif de `double` sur les chaînes, avec son test.")
+        a.commit(c, "fix: double accepte une chaîne")
+        return etage_push(a, c)
+
+    @temoin("un correctif refusé avant l'envoi part au second push, et la CI l'admet sur une demande validée qui le "
+            "nomme")
+    def _(a, c):
+        sha = _correctif_qui_ne_se_charge_pas(a, c)
+        if not etage_push(a, c):
+            return "le premier push devait être refusé"
+        sortie = etage_push(a, c)
+        if sortie:
+            return sortie
+        demande = demande_bonne(a, c).replace(
+            "- B-0001@", f"- {sha[:10]} — le correctif de double, dont un test emploie une fonction neuve.\n- B-0001@", 1)
+        (c / "memory/requests/D-0001-refactor.md").write_text(demande)
+        pousser(a, c)
+        r = a.socle(c, "answer", "D-0001", "valider", "--by", "Théo")
+        return r.stdout + r.stderr if r.returncode else etage_ci(a, c, "D-0001 validée")
+
     @temoin("un correctif de la seule documentation, avec la mémoire, passe la CI sans test")
     def _(a, c):
         remplacer(c, "docs/calc.md", "la\nconstante", "la constante\nentière")
@@ -3898,6 +3862,15 @@ def _temoins() -> list[tuple[str, Callable]]:
     def _(a, c):
         # Le pendant sain de `fusion-api-autre-tete`.
         return etage_outil(a, c, "Bash", {"command": _fusion_par_l_api(a, c, poussee=True)[0]})
+
+    @temoin("sous une politique qui permet la fusion, la fusion automatique de la pull request dont la tête est celle que "
+            "ce clone a poussée s'arme et se désarme sans refus du hook de l'agent (ADR-0177)")
+    def _(a, c):
+        # Le pendant sain de `fusion-automatique-autre-tete`.
+        armer, env = _fusion_automatique(a, c, "tete")
+        desarmer = armer.split(" -f ")[0].replace("-X PUT", "-X DELETE")
+        return (etage_outil(a, c, "Bash", {"command": armer}, env=env)
+                or etage_outil(a, c, "Bash", {"command": desarmer}, env=env))
 
     @temoin("une substitution entre guillemets qui lance une commande ordinaire, un calcul entre guillemets et un "
             "message de commit par `\"$(cat <<'EOF' … EOF)\"` qui cite une suppression passent le hook de l'agent "
@@ -4422,9 +4395,29 @@ def _temoins() -> list[tuple[str, Callable]]:
                 return f"{commande} : {refus}"
         return ""
 
+    @temoin("un projet à copie publique : son code part, sans mémoire ni politique, même quand un contrôle échoue")
+    def _(a, c):
+        c = a.clone_a_copie()
+        maj_memoire(c, "Rien de public ne change.")
+        sortie, branches = etage_copie(a, c)
+        if sortie or not re.fullmatch(r"ci/[0-9a-f]{40}\nmain\n", branches):
+            return sortie or f"branches de la copie : {branches}"
+        fichiers = a.git(c.parent / f"{c.name}-copie", "ls-tree", "-r", "--name-only", "main").split()
+        prives = [f for f in fichiers if f.startswith(("memory/", "docs/", ".claude/")) or f in (
+            "AGENTS.md", "CLAUDE.md", ".socle/policy.toml", ".socle/guardrails.toml")]
+        if prives or "calc.py" not in fichiers:
+            return f"parti dans la copie : {prives or fichiers}"
+        ajouter(c, "calc.py", "\n\ndef triple(x):\n    return 3 * x\n")
+        sortie, branches = etage_copie(a, c)
+        return "" if "ECHEC" in sortie and len(branches.split()) == 3 else f"{branches}\n{sortie}"
+
+    @temoin("la CI d'une copie publique dont les tests tournent")
+    def _(a, c):
+        return epreuve_de_la_copie(a, a.clone_a_copie())
+
     @temoin("un mot proche d'un terme privé, sans l'être, passe le commit")
     def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         ajouter(c, "docs/calc.md", "Un vent mistralien souffle sur le module.\n")
         maj_memoire(c, "Une phrase de plus.")
         return etage_git(a, c)
@@ -4822,94 +4815,13 @@ def _temoins() -> list[tuple[str, Callable]]:
         maj_memoire(c, "Ajout de triple, dispensée.")
         return etage_ci(a, c, "Ajout de triple\n\nDispense-test: triple — appelée par l'interface, testée de bout en bout")
 
-    @temoin("mode compagnon : une entrée privée commitée et verrouillée passe la fin de tour, le commit et la CI")
+    @temoin("ajouter un terme à la liste privée est libre, et la mémoire peut citer les termes : le commit et la CI "
+            "passent")
     def _(a, c):
-        c = a.clone_prive("compagnon")
-        ajouter(c, "memory/private/canonical.md", "\n## PF-0002 — Une seconde idée privée\n\n> statut : supposé · source : PF-0001\n")
-        a.git(c / "memory/private", "commit", "-q", "-am", "seconde idée")
-        r = a.socle(c, "private", "lock")
-        if r.returncode != 0:
-            return r.stdout + r.stderr
-        maj_memoire(c, "Mémoire privée avancée.")
-        return etage_stop(a, c) or etage_git(a, c) or etage_ci(a, c)
-
-    @temoin("mode compagnon : un garde-fou assoupli sous une validation privée de la même branche passe le commit, le "
-            "push et la CI, dont le journal ne la nomme pas (B-0512)")
-    def _(a, c):
-        c, refus = _relacher_sous_une_validation_privee(a, fusionnee=False)
-        if refus:
-            return refus
-        r = a.socle(c, "reviewed", "--relayed", "--by", "Théo", "--quote", "ok, publie")
-        if r.returncode:
-            return r.stdout + r.stderr
-        r = a.socle(c, "check", "--stage", "ci", "--base", "origin/main")
-        if r.returncode or "PD-0001" in r.stdout:
-            return r.stdout + r.stderr
-        return etage_push(a, c)
-
-    @temoin("mode compagnon : le push public part une fois le commit privé de son verrou sur le dépôt privé distant "
-            "(B-0513)")
-    def _(a, c):
-        return _pousser_une_idee_privee(a, a.clone_prive("compagnon"), pousse=True)
-
-    @temoin("mode compagnon : une citation privée commitée passe la CI après un changement de l'entrée citée, dans un "
-            "journal en ajout seul (B-0512)")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        rel = "memory/private/backlog/PB-0001-un-sujet.md"
-        ajouter(c, rel, "<!-- socle: couche=backlog zone=privee -->\n# PB-0001 — Un sujet privé\n\n> statut : ouvert · "
-                        f"origine : PF-0001 · lu : backlog@{empreinte(a, c, 'backlog')}\n\nPour l'essai.\n\n"
-                        "## Satisfait quand\n\n- [ ] il l'est\n")
-        ajouter(c, "memory/private/journal/2026-10.md", "<!-- socle: couche=journal zone=privee -->\n# Journal privé\n\n"
-                f"## PJ-2026-10-11-A — Le sujet relu\n\nSelon PB-0001@{empreinte(a, c, 'PB-0001')}, rien ne presse.\n")
-        _verrouiller_le_prive(a, c, "jour 1")
-        maj_memoire(c, "Jour 1.")
-        a.commit(c, "jour 1")
-        remplacer(c, rel, "Pour l'essai.", "Pour l'essai, une phrase de plus.")
-        _verrouiller_le_prive(a, c, "jour 2")
-        return etage_ci(a, c)
-
-    @temoin("mode chiffré : une entrée privée part chiffrée et passe le commit et la CI")
-    def _(a, c):
-        c = a.clone_prive("chiffre")
-        ajouter(c, "memory/private/canonical.md", "\n## PF-0002 — Une seconde idée privée\n\n> statut : supposé · source : PF-0001\n")
-        maj_memoire(c, "Mémoire privée avancée.")
-        sortie = etage_git(a, c) or etage_ci(a, c)
-        if not sortie and not a.git(c, "show", "HEAD:memory/private/canonical.md").startswith("ESSAI:"):
-            sortie = "le fichier privé est commité en clair"
-        return sortie
-
-    @temoin("mode compagnon : un message de commit passé par un fichier du dossier courant de l'agent, qui ne cite "
-            "aucun terme privé, passe le hook de l'agent, quand la racine a un fichier du même nom qui en cite un "
-            "(B-0205)")
-    def _(a, c):
-        # Le pendant sain de `fuite-fichier-du-dossier-courant`.
-        c = a.clone_prive("compagnon")
-        ajouter(c, "docs/message.txt", "Avance.\n")
-        ajouter(c, "message.txt", "Avance sur Mistral.\n")
-        return etage_outil(a, c, "Bash", {"command": "git commit -F message.txt"}, cwd=c / "docs")
-
-    @temoin("ajouter un terme à la liste privée est libre : le commit et la CI passent")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
+        c = a.clone_prive()
         r = a.socle(c, "private", "term", "Zephyr")
-        a.git(c / "memory/private", "commit", "-q", "-am", "un terme de plus")
-        a.socle(c, "private", "lock")
-        maj_memoire(c, "Un terme privé de plus.")
+        maj_memoire(c, "Le projet Mistral reçoit un terme privé de plus.")
         return (r.stderr if r.returncode else "") or etage_git(a, c) or etage_ci(a, c)
-
-    @temoin("mode compagnon : un besoin public basculé dans la mémoire privée passe la fin de tour, le commit et la "
-            "CI")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        r = a.socle(c, "private", "move", "B-0001")
-        if r.returncode != 0:
-            return r.stdout + r.stderr
-        a.git(c / "memory/private", "add", "-A")
-        a.git(c / "memory/private", "commit", "-q", "-m", "B-0001 basculé")
-        a.socle(c, "private", "lock")
-        maj_memoire(c, "Sujet basculé dans la mémoire privée.")
-        return etage_stop(a, c) or etage_git(a, c) or etage_ci(a, c)
 
     @temoin("une mémoire en anglais : ses entrées, écrites par `socle new`, passent le commit et la CI")
     def _(a, c):
@@ -4994,42 +4906,6 @@ def _temoins() -> list[tuple[str, Callable]]:
         _relever_un_budget(c)
         r = a.run(c, "git", "commit", "-q", "-m", "essai")
         return (r.stdout + r.stderr if r.returncode else "") or etage_push(a, c)
-
-    @temoin("un push relu par l'humain, son accord relayé avec son texte exact, passe le hook de l'agent")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        (c / "accord.txt").write_text("ok, tu peux publier")
-        commande = "python3 .socle/" + "socle reviewed --relayed --by Théo --quote-file accord.txt"
-        refus = etage_outil(a, c, "Bash", {"command": commande})
-        if refus:
-            return refus
-        r = a.socle(c, "reviewed", "--relayed", "--by", "Théo", "--quote-file", "accord.txt")
-        if r.returncode:
-            return r.stdout + r.stderr
-        return etage_outil(a, c, "Bash", {"command": "git push origin travail"})
-
-    @temoin("sans la clé (une CI de fork), la mémoire privée est indisponible et rien n'échoue")
-    def _(a, c):
-        c = a.clone_prive("chiffre", cle=False)
-        maj_memoire(c, "Travail sans la clé.")
-        sortie = etage_ci(a, c)
-        if not sortie and "INDISPONIBLE" not in etage_demarrage(a, c):
-            sortie = "l'état ne signale pas la mémoire privée indisponible"
-        return sortie
-
-    @temoin("en CI, un constat de la zone privée échoue sans montrer son contenu")
-    def _(a, c):
-        c = a.clone_prive("compagnon")
-        remplacer(c, "memory/private/canonical.md", "statut : supposé", "statut : inventé")
-        a.git(c / "memory/private", "commit", "-q", "-am", "statut faux")
-        a.socle(c, "private", "lock")
-        maj_memoire(c, "Statut privé faux.")
-        sortie = etage_ci(a, c)
-        if not sortie:
-            return "la CI passe malgré un statut inconnu dans la zone privée"
-        if "Mistral" in sortie or "inventé" in sortie or "canonical.md" in sortie:
-            return "la CI montre le contenu de la zone privée :\n" + sortie
-        return ""
 
     @temoin("une fin de tour sans travail n'exige pas de récap")
     def _(a, c):
@@ -5204,20 +5080,15 @@ def _temoins() -> list[tuple[str, Callable]]:
                 "        self.assertEqual(double(3), double(3))  # socle: voulu — double est déterministe\n")
         return etage_git(a, c)
 
-    @temoin("l'aide de `socle answer`, `decision` et `reviewed` passe le hook de l'agent")
+    @temoin("l'aide de `socle answer` et de `decision` passe le hook de l'agent")
     def _(a, c):
         lanceur = ".socle/" + "socle"
         return etage_outil(a, c, "Bash", {"command": f"python3 {lanceur} answer --help && python3 {lanceur} "
-                                                     f"decision -h && python3 {lanceur} reviewed --help"})
+                                                     "decision -h"})
 
     @temoin("une commande qui CITE `socle answer` sans l'appeler passe")
     def _(a, c):
         return etage_outil(a, c, "Bash", {"command": "grep -n 'socle answer' AGENTS.md"})
-
-    @temoin("l'agent verrouille la mémoire privée : seule sa mise en place est réservée à l'humain")
-    def _(a, c):
-        lanceur = ".socle/" + "socle"
-        return etage_outil(a, c, "Bash", {"command": f"python3 {lanceur} private lock"})
 
     @temoin("une écriture ordinaire passe le hook de l'agent")
     def _(a, c):
@@ -5317,7 +5188,6 @@ RAISONS_AGENT = {
     "suppression du projet": "d'un dossier qui contient le projet",
     "remise hors forme": "Seule passe la remise",
     "remise sous demande": "en attente, ou validée sans que ce qu'elle approuve",
-    "écriture à l'aveugle": "à l'aveugle",
     "référence inventée": "référence inventée",
     "ancien numéro": "est l'ancien numéro de",
     "escalade": "ARRÊT ET ESCALADE",
@@ -5353,11 +5223,8 @@ RAISONS_AGENT = {
     "langue": "écrit surtout en anglais, et le projet travaille en français",
     # B-0439, ADR-0140 : un tour de travail coûte plus ici qu'une session neuve.
     "contexte": "un tour de travail de 40 appels y relirait",
-    "signal indisponible": "mémoire privée : INDISPONIBLE",
-    "fuite": "fuite de la mémoire privée",
-    "relecture": "relecture avant publication",
-    "verrou qui recule": "au lieu de faire reculer le verrou",
-    "verrou privé non poussé": "n'est pas sur le dépôt privé distant",
+    "fuite": "fuite dans un fichier qui peut devenir public",
+    "mémoire privée retirée": "a été retirée du socle",
     "demande non lue": "n'a pas pu être lue par l'humain",
     "hooks non chargés": "LES HOOKS DE L'AGENT NE SONT PAS CHARGÉS",
     "commit sans filtre": "commit d'agent sans aucun passage du filtre",

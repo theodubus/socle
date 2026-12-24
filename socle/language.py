@@ -36,8 +36,6 @@ CHAMPS = {
     "bloque": {"fr": "bloque", "en": "blocks"},
     "retiree": {"fr": "retirée", "en": "withdrawn"},
     "reformulee": {"fr": "reformulée", "en": "reworded"},
-    "basculee": {"fr": "basculée", "en": "made-private"},
-    "depuis": {"fr": "depuis", "en": "from"},
     "report": {"fr": "report", "en": "deferred"},
     "forme": {"fr": "forme", "en": "form"},
     "sujet": {"fr": "sujet", "en": "about"},
@@ -126,7 +124,7 @@ COUCHES = {
     "passation": {"fr": "passation", "en": "handoff"},
     "consignes": {"fr": "consignes", "en": "directives"},
 }
-ZONES = {"publique": {"fr": "publique", "en": "public"}, "privee": {"fr": "privee", "en": "private"}}
+ZONES = {"publique": {"fr": "publique", "en": "public"}}
 
 # Les références typées : `fichier:chemin` s'écrit `file:chemin` en anglais.
 REFERENCES = {"commit": {"fr": "commit", "en": "commit"}, "fichier": {"fr": "fichier", "en": "file"},
@@ -190,16 +188,11 @@ VOULU = ("voulu", "intended")
 
 # Les textes fixes que le moteur écrit dans la mémoire.
 TEXTES = {
-    "titre-basculee": {"fr": "Entrée basculée dans la mémoire privée", "en": "Entry moved to the private memory"},
-    "texte-basculee": {"fr": "Son contenu est dans la mémoire privée.", "en": "Its content is in the private memory."},
     "titre-journal": {"fr": "Journal", "en": "Journal"},
     # La passation (`socle handoff write`) : son titre, ce qui attend.
     "titre-passation": {"fr": "Passation", "en": "Handoff"},
     "attente-passation": {"fr": "Ce qui attend : {attente}.", "en": "What is waiting: {attente}."},
     "rien": {"fr": "rien", "en": "nothing"},
-    # Le lot qui donne le coût estimé d'une passation programmée, quand il est
-    # privé : son identifiant ne s'écrit pas en public (ADR-0120).
-    "lot-prive": {"fr": "lot privé", "en": "private batch"},
     # L'entrée du journal où `socle archive` range les consignes levées.
     "titre-consignes-rangees": {"fr": "Consignes levées rangées dans le journal",
                                 "en": "Lifted directives moved to the journal"},

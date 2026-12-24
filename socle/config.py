@@ -69,28 +69,22 @@ class Chemins:
     journal: str
     demandes: str
     archives: str
-    prive: str
-    termes: str
+    termes: str  # les termes privés d'un dépôt privé, que rien de public ne contient
     reponse: str  # le suffixe d'une réponse humaine, à côté de sa demande
     lock: str
     politique: str
     garde_fous: str
     adaptateur: str
-    prive_lock: str
     moteur: str  # le dossier du moteur installé
     adaptateurs: str = ".socle/adapters"  # les adaptateurs des autres langages
-    passation: str = "memory/handoff.md"  # la passation à une session neuve, publique seule
+    passation: str = "memory/handoff.md"  # la passation à une session neuve
     consignes: str = "memory/directives.md"  # les consignes durables de l'humain, une par entrée
-
-    def dans_prive(self, chemin: str) -> str:
-        """Le miroir d'un chemin de la mémoire dans la zone privée."""
-        return self.prive + chemin[len(self.memoire):] if chemin.startswith(self.memoire + "/") else chemin
 
 
 FORMAT_ACTUEL = Chemins("memory", "memory/canonical.md", "memory/active.md", "memory/backlog",
-                        "memory/decisions", "memory/journal", "memory/requests", "memory/archives", "memory/private",
-                        "memory/private/terms.txt", ".answer.toml", ".socle/engine.lock", ".socle/policy.toml",
-                        ".socle/guardrails.toml", ".socle/adapter.toml", ".socle/private.lock", ".socle/engine")
+                        "memory/decisions", "memory/journal", "memory/requests", "memory/archives", ".socle/private-terms.txt",
+                        ".answer.toml", ".socle/engine.lock", ".socle/policy.toml",
+                        ".socle/guardrails.toml", ".socle/adapter.toml", ".socle/engine")
 # Le format de la mémoire, que le verrou note.
 FORMAT = 4
 
@@ -432,9 +426,6 @@ class Projet:
         # (ADR-0051), que la politique les nomme ou non.
         if ch.adaptateurs + "/**" not in res:
             res.append(ch.adaptateurs + "/**")
-        # La zone privée suit les règles de la zone publique : une réponse
-        # humaine privée est protégée comme une réponse publique.
-        res += [ch.dans_prive(m) for m in res if m.startswith(ch.memoire + "/") and not m.startswith(ch.prive + "/")]
         if self.mode == MODE_AMONT:
             # Dans le dépôt amont, le moteur EST la source : le protéger
             # empêcherait de le fabriquer.

@@ -28,9 +28,6 @@ TRANSITIONS_ADR = {
 }
 
 
-est_prive = memoire.est_prive
-
-
 # --------------------------------------------------------------------------
 # Format
 # --------------------------------------------------------------------------
@@ -55,13 +52,9 @@ def format_memoire(ctx, r):
         if f.couche != attendue:
             r.erreur("memoire.format", trad("couche déclarée « {couche} », l'emplacement impose « {attendue} »",
                                             couche=f.couche, attendue=attendue), chemin, 1)
-        zone_lieu = "privee" if est_prive(chemin) else "publique"
         if f.zone not in memoire.ZONES:
-            r.erreur("memoire.format", trad("zone non déclarée (`zone=publique` ou `zone=privee`)"), chemin, 1)
-        elif f.zone != zone_lieu:
-            r.erreur("memoire.format", trad("zone déclarée « {zone} » dans un emplacement « {zone_lieu} »",
-                                            zone=f.zone, zone_lieu=zone_lieu), chemin, 1)
-        _format_entrees(r, chemin, f, attendue, zone_lieu == "privee")
+            r.erreur("memoire.format", trad("zone non déclarée (`zone=publique`)"), chemin, 1)
+        _format_entrees(r, chemin, f, attendue)
         # Un titre mal formé fait disparaître l'entrée de toute lecture
         #.
         for ligne, titre in f.illisibles:
@@ -89,7 +82,7 @@ def format_memoire(ctx, r):
                                                 "prochain libre", ancien=ancien, id=e.id), d.fichier, d.ligne)
 
 
-def _format_entrees(r, chemin, f, couche, prive):
+def _format_entrees(r, chemin, f, couche):
     nom = chemin.rsplit("/", 1)[-1]
     if couche == "actif":
         for e in f.entrees:
@@ -120,9 +113,6 @@ def _format_entrees(r, chemin, f, couche, prive):
         elif not nom.startswith(premiers[0].id):
             r.erreur("memoire.format", trad("le nom du fichier doit commencer par {id}", id=premiers[0].id), chemin)
     for e in f.entrees:
-        if e.prive != prive:
-            r.erreur("memoire.format", trad("`{id}` : un identifiant privé commence par P", id=e.id) if prive
-                     else trad("`{id}` : un identifiant public ne commence pas par P", id=e.id), chemin, e.ligne)
         if e.parent is not None:
             if couche != "journal" or e.type not in ("F", "C", *memoire.BACKLOG):
                 r.erreur("memoire.format", trad("`{id}` imbriqué hors d'une archive de journal", id=e.id), chemin, e.ligne)
@@ -132,19 +122,9 @@ def _format_entrees(r, chemin, f, couche, prive):
                                             id=e.id, couche=couche), chemin, e.ligne)
             continue
         if couche == "journal":
-            date = e.id.lstrip("P")[2:12]
+            date = e.id[2:12]
             if not nom.startswith(date[:7]):
                 r.erreur("memoire.format", trad("`{id}` est daté hors du mois de son fichier", id=e.id), chemin, e.ligne)
-        if e.basculee:
-            # Ni titre ni texte propres : ce sont eux qui sont privés.
-            if prive:
-                r.erreur("memoire.format", trad("`{id}` : seule une entrée publique se bascule", id=e.id), chemin, e.ligne)
-            if e.titre not in langue.textes("titre-basculee") or \
-                    _norm(e.corps) not in {"", *(_norm(x) for x in langue.textes("texte-basculee"))}:
-                r.erreur("memoire.format", trad("`{id}` basculée garde un titre ou un texte : seuls « "
-                                                "{titre} » et « {texte} » restent en public",
-                                                id=e.id, titre=memoire.TITRE_BASCULEE, texte=memoire.TEXTE_BASCULEE), chemin, e.ligne)
-            continue
         statuts = memoire.STATUTS.get(e.type)
         if statuts is not None:
             if not e.statut:
@@ -208,7 +188,7 @@ def _existe(ctx, chemin: str, historique: bool = False) -> bool:
     chemin = chemin.strip("/")
     if _existe_tel_quel(ctx, chemin) or historique and _a_existe(ctx, chemin):
         return True
-    return _basculee(ctx, chemin) is not None or _dans_une_rustine(ctx, chemin)
+    return _dans_une_rustine(ctx, chemin)
 
 
 RUSTINE = re.compile(r"^\+\+\+ b/(\S+)", re.M)
@@ -249,34 +229,6 @@ def _a_existe(ctx, chemin: str) -> bool:
     return chemin in connus
 
 
-def _basculee(ctx, chemin: str) -> str | None:
-    """Le fichier qui remplace celui d'une décision basculée dans la mémoire
-    privée (`ADR-0003-basculee.md` pour `ADR-0003-un-titre.md`), ou
-    d'un sujet du backlog."""
-    remplacant = _nom_basculee(chemin)
-    return remplacant if remplacant and _existe_tel_quel(ctx, remplacant) else None
-
-
-def _nom_basculee(chemin: str) -> str | None:
-    dossier, _, nom = chemin.rpartition("/")
-    m = re.match(r"^((?:ADR|JA|B|T|L)-\d{4})-.+\.md$", nom)
-    if not m or not memoire.est_memoire(chemin):
-        return None
-    remplacant = f"{dossier}/{m[1]}-{BASCULEE}.md"
-    return remplacant if remplacant != chemin else None
-
-
-BASCULEE = "basculee"
-
-
-def _alias(ctx, chemin: str) -> str:
-    """Le chemin tel qu'il existe : le sien, ou celui du fichier qui remplace
-    une décision basculée."""
-    if _existe_tel_quel(ctx, chemin.strip("/")):
-        return chemin
-    return _basculee(ctx, chemin) or chemin
-
-
 def _lien_d_un_ancien_nom(ctx, chemin_doc: str, lien: str) -> bool:
     """Un lien relatif d'une couche gelée, écrit quand son fichier avait un
     autre nom : lu depuis l'un de ses anciens emplacements, il mène à un
@@ -291,9 +243,9 @@ def _lien_d_un_ancien_nom(ctx, chemin_doc: str, lien: str) -> bool:
 def _citables(ctx) -> set[str]:
     """Les fichiers qu'une référence peut désigner : ceux de l'arbre jugé
     (un commit, l'index au commit) ; sur l'arbre de travail, ceux que git
-    suit, l'index compris, et le clone du dépôt privé. Un fichier présent sur
-    le disque seulement manque à un clone neuf : la CI le dirait absent
-    (B-0166). Hors d'un dépôt, ceux du disque."""
+    suit, l'index compris. Un fichier présent sur le disque seulement manque à
+    un clone neuf : la CI le dirait absent (B-0166). Hors d'un dépôt, ceux du
+    disque."""
     ens = ctx._cache.get("ensemble")
     if ens is None:
         ens = set(ctx.fichiers)
@@ -302,7 +254,7 @@ def _citables(ctx) -> set[str]:
         if ctx.tete is None and outils.a_des_commits(ctx.racine):
             suivis = outils.fichiers_suivis(ctx.racine)
             if suivis is not None:
-                ens &= set(suivis) | set(memoire.fichiers_compagnon(ctx.racine))
+                ens &= set(suivis)
         ctx._cache["ensemble"] = ens
     return ens
 
@@ -375,7 +327,6 @@ def references(ctx, r):
     ancien numéro se résout vers l'entrée renumérotée (ADR-0083)."""
     defs = ctx.memoire.definitions()
     anciens = ctx.memoire.anciens()
-    prive_dispo = any(est_prive(c) for c in ctx.memoire.fichiers)
     autres: dict[str, list[tuple[str, int, str]]] = {}
     textes = textes_scannes(ctx)
     connus = depots_connus(ctx, textes.values())
@@ -399,9 +350,6 @@ def references(ctx, r):
         gele = memoire.couche_attendue(chemin) in COUCHES_GELEES
         demande = memoire.couche_attendue(chemin) == "demandes"
         for ident, ligne in memoire.mentions(texte):
-            if ident.startswith("P"):
-                if not est_prive(chemin) or not prive_dispo:
-                    continue  # fuite : `memoire.prive` ; indisponible : signalé à part
             if ident not in defs and ident not in anciens:
                 signaler(trad("`{ident}` ne désigne aucune entrée de la mémoire", ident=ident), chemin, ligne, ident)
         for i, ligne, code in memoire.lignes_hors_code(texte):
@@ -444,13 +392,12 @@ def ajoutes_par_une_branche_jetable(ctx, chemins) -> set[str]:
     """Hors de la CI, sur une branche jetable, les fichiers qu'elle ajoute :
     absents de la base, son point de divergence avec la branche par défaut
     (D-0087). Un ensemble vide sinon : sans base, rien ne dit ce qu'elle
-    ajoute ; avant un push, chaque branche qui part doit être jetable. La
-    mémoire privée reste jugée : aucune CI ne la relit."""
+    ajoute ; avant un push, chaque branche qui part doit être jetable."""
     noms = ctx.branches if ctx.branches is not None else [outils.branche_courante(ctx.racine)]
     if ctx.etage == "ci" or not ctx.base or not noms or not all(ctx.projet.branche_jetable(n) for n in noms):
         return set()
     base = set(ctx.fichiers_base)
-    return {c for c in chemins if c not in base and not memoire.est_prive(c)}
+    return {c for c in chemins if c not in base}
 
 
 def verifier_ref(ctx, type_: str, cible: str, historique: bool = False) -> str | None:
@@ -501,18 +448,10 @@ def _verifier_lien(ctx, chemin_doc: str, dossier: str, cible: str, historique: b
     # Une couche gelée ne voit vérifiés que ses fichiers : le titre qu'une
     # ancre visait a pu changer depuis.
     if ancre and cible_n.endswith(".md") and not historique:
-        lieu = _alias(ctx, cible_n)
-        texte = ctx.lire(lieu)
-        if texte is not None and ancre not in ancres(texte) and not _ancre_deplacee(ctx, lieu, ancre):
+        texte = ctx.lire(cible_n)
+        if texte is not None and ancre not in ancres(texte):
             return trad("ancre morte : {cible}", cible=cible)
     return None
-
-
-def _ancre_deplacee(ctx, chemin: str, ancre: str) -> bool:
-    """L'ancre d'une entrée basculée en privé, écrite avant : elle n'a plus
-    son titre."""
-    f = ctx.memoire.fichiers.get(chemin)
-    return f is not None and any(e.basculee and ancre.startswith(liens.ancre(e.id) + "--") for e in f.entrees)
 
 
 # Ce qui précède `:` sans désigner un dépôt : un schéma d'URL, un type de
@@ -612,7 +551,7 @@ def _faute_absent(ctx, chemin: str, faute: str) -> str:
     """La faute d'un fichier lié ou référencé hors des fichiers suivis :
     avertie s'il est à ajouter (`AAjouter`), refusée sinon."""
     c = chemin.strip("/")
-    if ctx.tete is None and (_a_ajouter(ctx, c) or _a_ajouter(ctx, _nom_basculee(c) or c)):
+    if ctx.tete is None and _a_ajouter(ctx, c):
         return AAjouter(trad("{faute} — non suivi par git, à ajouter (`git add`)", faute=faute))
     return faute
 
@@ -629,25 +568,6 @@ def _a_ajouter(ctx, chemin: str) -> bool:
             hors_index.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
         ctx._cache["a-ajouter"] = hors_index
     return chemin in hors_index
-
-
-@controle("memoire.prive")
-def prive(ctx, r):
-    """Aucun identifiant privé dans un fichier public : le public ne référence
-    jamais le privé. Un bloc de code et une archive sont publics comme le
-    reste."""
-    moteur = ctx.projet.dossier_moteur.rstrip("/") + "/"
-    for chemin in ctx.fichiers:
-        if est_prive(chemin) or chemin.startswith(moteur):
-            continue
-        texte = ctx.lire(chemin)
-        if texte is None or "\0" in texte[:4096] or len(texte) > 2_000_000:
-            continue
-        for ligne, contenu in enumerate(texte.splitlines(), start=1):
-            for m in memoire.ID_RE.finditer(contenu):
-                if m["prive"] and memoire.id_valide(m["type"], m["num"]):
-                    r.erreur("memoire.prive", trad("identifiant privé `{ident}` dans un fichier public",
-                                                   ident=m.group(0)), chemin, ligne)
 
 
 # --------------------------------------------------------------------------
@@ -686,16 +606,13 @@ def lectures(ctx, r):
     version que l'agent a pu lire (`socle.readings`) ; une
     décision, une demande ou une entrée du backlog nouvelles prouvent ce
     qu'elles ont lu avant d'être écrites. Une consigne de l'humain citée
-    dans la mémoire porte toujours son empreinte. La mémoire privée se juge
-    contre la sienne, au verrou de la base et de chaque commit de la plage ;
-    là où elle ne se lit pas, rien d'elle ne se refuse (ADR-0169)."""
+    dans la mémoire porte toujours son empreinte."""
     from socle import readings as lp
 
-    mem, base, privee_lue = ctx.memoire, ctx.memoire_base, ctx.base_privee_lue
+    mem, base = ctx.memoire, ctx.memoire_base
     defs = mem.definitions()
     nouveaux = set(defs) - set(base.definitions())
-    plage = lp.Plage(ctx.racine, base, mem, [c["sha"] for c in ctx.commits], privee_lue)
-    non_jugees = 0
+    plage = lp.Plage(ctx.racine, base, mem, [c["sha"] for c in ctx.commits])
     # Un ancien numéro (ADR-0083) se résout, et son empreinte se juge contre
     # l'entrée qui le porte désormais.
     anciens = mem.anciens()
@@ -707,9 +624,6 @@ def lectures(ctx, r):
             if (ident not in defs and ident not in anciens) or lp.deja_citee(soi, f"{ident}@{h}", base, avant):
                 continue
             if not lp.entree_lue(plage, chemin, soi, ident, h):
-                if est_prive(chemin) and not plage.privee_lue:
-                    non_jugees += 1
-                    continue
                 r.erreur("memoire.lectures", trad("`{ident}@{h}` ne correspond pas à la version actuelle de "
                                                   "{ident} (lue avant un changement, ou inventée) : la relire, "
                                                   "`python3 .socle/socle show {ident}`, et citer l'empreinte "
@@ -719,28 +633,18 @@ def lectures(ctx, r):
             if lp.deja_citee(soi, f"{index}@{h}", base, avant):
                 continue
             if not lp.index_lu(plage, chemin, soi, index, h):
-                if not plage.privee_lue:
-                    # L'index compte les entrées privées, où qu'il soit cité.
-                    non_jugees += 1
-                    continue
                 r.erreur("memoire.lectures", trad("`{index}@{h}` ne correspond à aucune version récente de "
                                                   "l'index : le relire, `python3 .socle/socle show --index "
                                                   "{index}`, et citer l'empreinte affichée", index=index, h=h),
                          chemin, ligne)
 
-    if non_jugees:
-        r.indisponible("memoire.lectures", trad("mémoire privée illisible ici, à la base ou à un commit de la plage : "
-                                                "{n} citation(s) non jugée(s)", n=non_jugees))
-
-    _consignes_citees(ctx, r, mem, base, defs, privee_lue)
+    _consignes_citees(ctx, r, mem, base, defs)
 
     # Ce que les entrées nouvelles doivent prouver avoir lu.
     for ident in sorted(nouveaux):
         e = defs[ident][0]
-        if e.archivee or (e.prive and not privee_lue):
+        if e.archivee:
             continue
-        if e.depuis and all(d in defs and defs[d][0].basculee for d in e.depuis):
-            continue  # la copie privée d'une entrée basculée : ce n'est pas une entrée nouvelle
         if e.type == "ADR" and not any(i == "decisions" for i, _, _ in memoire.citations_index(e.texte)):
             r.erreur("memoire.lectures", trad("décision nouvelle `{ident}` sans `lu : decisions@…` : consulter "
                                               "l'index des décisions avant d'en ajouter une (`socle show "
@@ -761,7 +665,7 @@ def lectures(ctx, r):
                                                   "show {cite}`", ident=ident, cite=cite), e.fichier, e.ligne)
 
 
-def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs: dict, privee_lue: bool):
+def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs: dict):
     """Une consigne de l'humain citée dans un fichier de la mémoire, journal
     et chantier actif compris, porte l'empreinte de la version lue
     (`C-0003@1a2b3c4d`), que seul `socle show` imprime avec son texte exact :
@@ -770,30 +674,22 @@ def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs:
     (hors de toute entrée, dans le même fichier), ne se rejuge pas ; la
     question d'une décision prise en séance, recopiée de la conversation,
     non plus ; ni une consigne née dans la plage jugée, que l'agent vient
-    d'écrire (B-0372). Le refus donne l'empreinte de la version actuelle.
-    Sans la mémoire privée de la base (`privee_lue` faux), un fichier privé
-    ne se juge pas : ce qu'il citait déjà ne se connaît pas."""
+    d'écrire (B-0372). Le refus donne l'empreinte de la version actuelle."""
     from socle import readings as lp
 
     defs_base = base.definitions()
 
     def nee_dans_la_plage(i: str) -> bool:
-        # Une consigne renumérotée (ADR-0083), ou une copie privée d'une
-        # consigne publique (`depuis`), n'est pas neuve : son autre numéro
-        # était à la base. Une consigne privée ne naît dans la plage que si
-        # la zone privée de la base se lit et ne la porte pas ; illisible,
-        # jamais (revue de L-0052).
-        e = defs[i][0]
-        if e.prive and not privee_lue:
-            return False
-        return i not in defs_base and not any(a in defs_base for a in (*e.anciens, *e.depuis))
+        # Une consigne renumérotée (ADR-0083) n'est pas neuve : son autre
+        # numéro était à la base.
+        return i not in defs_base and not any(a in defs_base for a in defs[i][0].anciens)
 
     def nues_a_la_base(i: str) -> set[str]:
         return {x for x, _ in memoire.mentions_nues(defs_base[i][0].texte, ("C",))} if i in defs_base else set()
 
     for chemin, f in sorted(mem.fichiers.items()):
         nues = memoire.mentions_nues(f.texte, ("C",))
-        if not nues or (est_prive(chemin) and not privee_lue):
+        if not nues:
             continue
         exemptes = _mentions_de_seance(f)
         avant = None
@@ -810,7 +706,7 @@ def _consignes_citees(ctx, r, mem: memoire.Memoire, base: memoire.Memoire, defs:
                     avant = {i for i, _ in memoire.mentions_nues(ctx.lire_base(chemin) or "", ("C",))}
                 if ident in avant:
                     continue
-            elif any(ident in nues_a_la_base(i) for i in (soi.id, *soi.depuis, *soi.anciens)):
+            elif any(ident in nues_a_la_base(i) for i in (soi.id, *soi.anciens)):
                 continue
             r.erreur("memoire.lectures", trad("`{ident}`, une consigne de l'humain, cité sans son empreinte : son "
                                               "texte exact se lit avant de s'appuyer sur elle, `python3 "
@@ -875,7 +771,7 @@ def preuves(ctx, r):
                 r.erreur("memoire.preuves", trad("`{id}` réfuté sans `refutation` qui pointe vers la mesure",
                                                  id=e.id), e.fichier, e.ligne)
         elif e.statut == "valide":
-            cites = [c for t, c in e.refs("validation") if t == "id" and c.lstrip("P").startswith("D-")]
+            cites = [c for t, c in e.refs("validation") if t == "id" and c.startswith("D-")]
             if not cites:
                 r.erreur("memoire.preuves", trad("`{id}` « validé » sans `validation : D-NNNN` — ce statut ne "
                                                  "s'écrit que par l'humain, via une demande", id=e.id), e.fichier, e.ligne)
@@ -912,8 +808,6 @@ def backlog(ctx, r):
     un bloquant sans la forme `- Bloquant : <sa cause>` est refusée : l'historique du lot ne la compterait pas parmi
     les bloquants de sa passe."""
     for e in ctx.memoire.entrees(memoire.BACKLOG):
-        if e.basculee:
-            continue
         if not e.refs("origine"):
             r.erreur("memoire.backlog", trad("`{id}` sans `origine` (entrée de journal, commit ou demande)",
                                              id=e.id), e.fichier, e.ligne)
@@ -958,8 +852,8 @@ def ordre(ctx, r):
     besoins ouverts, ni un lot sur des tâches ouvertes, ni une entrée sur une
     demande sans réponse. Sa priorité, si elle en a une, est haute ou
     basse."""
-    sujets = {e.id: e for e in ctx.memoire.entrees(memoire.BACKLOG) if not e.archivee and not e.basculee}
-    demandes = {e.id: e for e in ctx.memoire.entrees("D") if not e.basculee}
+    sujets = {e.id: e for e in ctx.memoire.entrees(memoire.BACKLOG) if not e.archivee}
+    demandes = {e.id: e for e in ctx.memoire.entrees("D")}
     for e in sujets.values():
         p = memoire.priorite(e)
         if p is not None and p not in memoire.PRIORITES:
@@ -968,7 +862,7 @@ def ordre(ctx, r):
         if "apres" not in e.meta:
             continue
         refs = e.refs("apres")
-        if not refs or any(t != "id" or not re.fullmatch(r"P?(?:B|T|L|JA|D)-\d{4}", c) for t, c in refs):
+        if not refs or any(t != "id" or not re.fullmatch(r"(?:B|T|L|JA|D)-\d{4}", c) for t, c in refs):
             r.erreur("memoire.ordre", trad("`{id}` : `après` ne nomme que des entrées du backlog ou des demandes "
                                            "({valeur})", id=e.id, valeur=e.meta["apres"]), e.fichier, e.ligne)
         if e.statut == "fait":
@@ -1016,9 +910,9 @@ def formes(ctx, r):
     que si l'une l'est, ou, sans tâche, sur ses cases (ADR-0119). Ce qui est
     clos avant la migration reste tel quel :
     la forme se juge sur les entrées ouvertes, la clôture sur une clôture
-    nouvelle, celle d'une entrée privée contre la zone privée de la base."""
+    nouvelle."""
     mem, base = ctx.memoire, ctx.memoire_base
-    entrees = {e.id: e for e in mem.entrees(memoire.BACKLOG) if not e.archivee and not e.basculee}
+    entrees = {e.id: e for e in mem.entrees(memoire.BACKLOG) if not e.archivee}
     anciens = mem.anciens()
     defs_base = base.definitions() if base is not None else None
     lots_de: dict[str, list[str]] = {}
@@ -1086,11 +980,10 @@ def formes(ctx, r):
                 r.erreur("memoire.formes", trad("`{id}` est une tâche : sa section est « Fait quand », qu'un test "
                                                 "vérifie ; « Satisfait quand » est celle d'un besoin", id=e.id),
                          e.fichier, e.ligne)
-        if defs_base is None or (e.prive and not ctx.base_privee_lue):
+        if defs_base is None:
             continue
-        # L'entrée à la base, sous son numéro, sous l'ancien, ou celle dont une
-        # copie privée vient (une bascule n'est pas une entrée nouvelle).
-        avant = next((defs_base[i][0] for i in (e.id, *e.anciens, *e.depuis) if i in defs_base), None)
+        # L'entrée à la base, sous son numéro ou sous l'ancien.
+        avant = next((defs_base[i][0] for i in (e.id, *e.anciens) if i in defs_base), None)
         if avant is None and (memoire.est_besoin(e) or memoire.est_tache(e)) \
                 and not memoire.section_de(e).search(e.corps):
             r.erreur("memoire.formes", trad("`{id}` : entrée nouvelle ({forme}) sans sa section « {section} »", id=e.id,
@@ -1119,13 +1012,10 @@ def formes(ctx, r):
 SANS_PLACE = {"nouveau": a_traduire("un besoin nouveau"), "sorti": a_traduire("un besoin sorti d'un jalon ouvert")}
 
 
-def _est_nouvelle(e: memoire.Entree, connus: dict | None, defs: dict) -> bool:
-    """Une entrée que la base ne connaît pas. Renumérotée (ADR-0083), ou
-    copie privée d'une entrée basculée, elle n'est pas nouvelle : son autre
-    numéro était à la base. `connus` à `None`, une base illisible ici : rien
-    n'y est nouveau."""
-    return connus is not None and e.id not in connus and not any(a in connus for a in e.anciens) \
-        and not (e.depuis and all(d in defs and defs[d][0].basculee for d in e.depuis))
+def _est_nouvelle(e: memoire.Entree, connus: dict) -> bool:
+    """Une entrée que la base ne connaît pas. Renumérotée (ADR-0083), elle
+    n'est pas nouvelle : son autre numéro était à la base."""
+    return e.id not in connus and not any(a in connus for a in e.anciens)
 
 
 def _paragraphes(texte: str) -> list[str]:
@@ -1158,10 +1048,8 @@ def gabarit(ctx, r):
     et une entrée d'avant la base ne se juge pas : son reste de gabarit peut
     encore se remplir (`_seulement_rempli`), sans que rien l'exige."""
     defs, defs_base = ctx.memoire.definitions(), ctx.memoire_base.definitions()
-    # Une zone privée illisible à la base n'a rien de nouveau.
-    defs_privees = defs_base if ctx.base_privee_lue else None
     for _, (e, *_) in sorted(defs.items()):
-        if e.archivee or e.type not in _gabarits() or not _est_nouvelle(e, defs_privees if e.prive else defs_base, defs):
+        if e.archivee or e.type not in _gabarits() or not _est_nouvelle(e, defs_base):
             continue
         paragraphes, trous = _gabarits()[e.type]
         reste = next((p for p in _paragraphes(e.corps) if p in paragraphes), None) \
@@ -1188,40 +1076,31 @@ def reserve(ctx, r):
     mem, base = ctx.memoire, ctx.memoire_base
     g, gb = memoire.Graphe(mem), memoire.Graphe(base)
     a_trier = [e for e in memoire.reserve(g) if not memoire.pour_l_humain(e)]
-    seuils = {p: memoire.plus_haut_lot(base, p) for p in (False, True)}
-    non_tries = [e for e in a_trier
-                 if not memoire.raison_de_reserve(e) or (memoire.tri_de(e) or 0) < seuils[e.prive]]
+    seuil = memoire.plus_haut_lot(base)
+    non_tries = [e for e in a_trier if not memoire.raison_de_reserve(e) or (memoire.tri_de(e) or 0) < seuil]
     dits: set[str] = set()
     for i, j in sorted(g.entrees.items()):
         if not non_tries or not memoire.est_jalon(j) or j.statut not in memoire.BACKLOG_CLOS or not gb.ouvert(i):
             continue
-        # Un jalon public ne nomme pas un besoin privé : il le compte.
-        nommes = [e.id for e in non_tries if j.prive or not e.prive]
-        caches = len(non_tries) - len(nommes)
-        ids = ", ".join(nommes) + (trad(" et {n} de la mémoire privée", n=caches) if caches and nommes else "")
         dits |= {e.id for e in non_tries}
         r.erreur("memoire.reserve", trad("`{jalon}` se clôt sur une réserve non triée : {ids} ; avant de clore un "
                                          "jalon, chaque besoin de la réserve rejoint un jalon à venir, reste en "
                                          "réserve, sa raison et son tri récrits ({champs}), ou se propose à "
                                          "l'humain pour abandon, par une demande que sa raison nomme",
-                                         jalon=i, ids=ids or trad("{n} de la mémoire privée", n=caches),
-                                         champs=memoire.champs_de_reserve(mem, j.prive)), j.fichier, j.ligne)
+                                         jalon=i, ids=", ".join(e.id for e in non_tries),
+                                         champs=memoire.champs_de_reserve(mem)), j.fichier, j.ligne)
     if not memoire.jalons_ouverts(g):
         return
-    defs, defs_base = mem.definitions(), base.definitions()
-    sortis = memoire.attendus_des_jalons(gb)
-    # Un besoin privé se juge contre la zone privée de la base ; illisible,
-    # il n'est jamais nouveau (revue de L-0052).
-    defs_privees = defs_base if ctx.base_privee_lue else None
+    defs_base, sortis = base.definitions(), memoire.attendus_des_jalons(gb)
     for e in a_trier:
         if e.id in dits or memoire.raison_de_reserve(e):
             continue
-        nouveau = _est_nouvelle(e, defs_privees if e.prive else defs_base, defs)
-        if nouveau or e.id in sortis or any(d in sortis for d in e.depuis):
+        nouveau = _est_nouvelle(e, defs_base)
+        if nouveau or e.id in sortis:
             r.erreur("memoire.reserve", trad("`{id}`, {quoi}, n'a pas de place : {ranger} ; à sa création, `socle new "
                                              "need \"…\" --milestone JA-NNNN` ou `--reserve \"<raison>\"`", id=e.id,
                                              quoi=trad(SANS_PLACE["nouveau" if nouveau else "sorti"]),
-                                             ranger=memoire.comment_ranger(g, e.prive)), e.fichier, e.ligne)
+                                             ranger=memoire.comment_ranger(g)), e.fichier, e.ligne)
 
 
 # --------------------------------------------------------------------------
@@ -1234,13 +1113,9 @@ def budgets(ctx, r):
     """Chaque couche et le fichier d'instructions ont un plafond de taille."""
     budgets = ctx.projet.gf("budgets", defaut={}) or {}
     couverts = set()
-    # La zone privée suit les budgets de la zone publique : mêmes formats,
-    # mêmes contrôles (cadrage, règles de classement, point 5).
     ch = ctx.projet.chemins
-    miroirs = {c: ch.memoire + "/" + memoire.hors_zone_privee(c) for c in ctx.fichiers if est_prive(c)}
     # Un sujet rangé avec les clos garde le plafond d'un sujet.
-    miroirs = {c: memoire.hors_des_clos(miroirs.get(c, c)) for c in ctx.fichiers
-               if c in miroirs or memoire.parmi_les_clos(c)}
+    miroirs = {c: memoire.hors_des_clos(c) for c in ctx.fichiers if memoire.parmi_les_clos(c)}
     for motif, b in budgets.items():
         vises = set(outils.filtrer(ctx.fichiers, [motif])) | {c for c, m in miroirs.items() if outils.correspond(m, [motif])}
         for chemin in sorted(vises):
@@ -1280,20 +1155,6 @@ def budgets(ctx, r):
             elif "max_lines" in b and lignes > b["max_lines"]:
                 r.erreur("memoire.budgets", trad("{lignes} lignes pour un budget de {budget} ({motif}) : archiver "
                                                  "dans le journal", lignes=lignes, budget=b['max_lines'], motif=motif), chemin)
-    # Le chantier actif public et privé s'injectent ensemble au démarrage,
-    # dans la même part de sa borne (ADR-0071) : le budget du chantier actif
-    # juge leur somme, qui n'y est alors jamais coupée.
-    actif, actif_prive = ch.actif, ch.dans_prive(ch.actif)
-    budget = ctx.projet.budget_octets(actif)
-    if budget is not None and actif in ctx.fichiers and actif_prive in ctx.fichiers:
-        public, prive = ctx.lire(actif) or "", ctx.lire(actif_prive) or ""
-        tailles = [len(public.encode("utf-8")), len(prive.encode("utf-8"))]
-        # Seul au-delà, chacun l'a déjà dit ; chiffré, le privé ne se mesure pas.
-        if memoire.lisible(prive) and max(tailles) <= budget < sum(tailles):
-            r.erreur("memoire.budgets", trad("{public} + {prive} octets pour le chantier actif public et privé, qui "
-                                             "partagent une part de la sortie du démarrage, pour un budget de "
-                                             "{budget} à eux deux : archiver dans le journal", public=tailles[0],
-                                             prive=tailles[1], budget=budget), actif_prive)
     # Le fichier d'instructions est AGENTS.md ; tant qu'une adoption garde
     # CLAUDE.md comme source (renommage en attente), c'est lui qui est relu.
     instructions = [config.INSTRUCTIONS]
@@ -1383,31 +1244,11 @@ def _titres_a_plat(t: str) -> str:
 @controle("memoire.ajout-seul", base=True)
 def ajout_seul(ctx, r):
     """Journal et décisions en ajout seul ; un fait ne disparaît pas, ne change
-    qu'avec une nouvelle preuve, et se barre quand il est réfuté. La mémoire
-    privée aussi, relue à la base."""
-    from socle import private as prive
-
-    avec_privee, avant = prive.mode(ctx.projet) is not None, ctx.memoire_base.definitions()
-    _comparer(ctx, r, {i: d for i, d in avant.items() if not (avec_privee and d[0].prive)}, ctx.memoire.definitions())
-    apres = prive.memoire_privee(ctx) if avec_privee and ctx.base_privee_lue else None
-    if apres is not None:
-        _comparer(ctx, r, {i: d for i, d in avant.items() if d[0].prive}, apres.definitions())
-    elif avec_privee:
-        r.indisponible("memoire.ajout-seul", trad("mémoire privée illisible ici : son ajout seul n'est pas "
-                                                  "vérifié"))
-
-    # Une réponse privée aussi, contre la zone privée de la base (ADR-0169) ;
-    # illisible d'un côté, c'est dit plus haut.
-    if apres is not None:
-        zone_base = prive.zone_a(ctx.projet, ctx.base) or {}
-        zone_tete = prive.zone_a(ctx.projet, ctx.tete) or {} if ctx.tete else \
-            {c: outils.lire_a(ctx.racine, None, c) for c in zone_base if memoire.est_reponse(c)}
-    else:
-        zone_base = zone_tete = {}
-    publiques = (c for c in ctx.fichiers_base if not (avec_privee and est_prive(c)))
-    for c in sorted({c for c in (*publiques, *zone_base) if memoire.est_reponse(c)}):
-        avant_, apres_ = (zone_base[c], zone_tete.get(c)) if c in zone_base else (ctx.lire_base(c), ctx.lire(c))
-        if avant_ != apres_:
+    qu'avec une nouvelle preuve, et se barre quand il est réfuté."""
+    _comparer(ctx, r, ctx.memoire_base.definitions(), ctx.memoire.definitions())
+    reponses_base = {c for c in ctx.fichiers_base if memoire.est_reponse(c)}
+    for c in sorted(reponses_base):
+        if ctx.lire(c) != ctx.lire_base(c):
             r.erreur("memoire.ajout-seul", trad("réponse humaine modifiée ou supprimée : elle est définitive"), c)
 
 
@@ -1418,15 +1259,6 @@ def _comparer(ctx, r, avant: dict, apres: dict):
     for ident, defs in avant.items():
         a = defs[0]
         b = apres.get(ident, [anciens.get(ident)])[0]
-        if a.basculee:
-            if b is None or not b.basculee or _norm(a.texte) != _norm(b.texte):
-                r.erreur("memoire.ajout-seul", trad("`{ident}` basculée dans la mémoire privée : elle reste "
-                                                    "telle quelle", ident=ident),
-                         (b or a).fichier, (b or a).ligne)
-            continue
-        if b is not None and b.basculee:
-            _bascule(ctx, r, a, b)
-            continue
         if a.type == "J":
             if b is None:
                 r.erreur("memoire.ajout-seul", trad("entrée de journal `{ident}` supprimée (le journal est en "
@@ -1495,28 +1327,6 @@ def _comparer(ctx, r, avant: dict, apres: dict):
                                                     "jamais. Une consigne que l'humain modifie est une consigne "
                                                     "nouvelle, et sa parole lève l'ancienne", ident=ident),
                          b.fichier, b.ligne)
-
-
-def _bascule(ctx, r, a: memoire.Entree, b: memoire.Entree):
-    """Une entrée publique basculée dans la mémoire privée : une copie
-    privée qui cite `depuis : <identifiant>` en reprend le texte, sans quoi la
-    bascule serait un effacement."""
-    from socle import private as prive
-
-    privee = prive.memoire_privee(ctx) if prive.mode(ctx.projet) else None
-    if privee is None and prive.mode(ctx.projet):
-        r.avertir("memoire.ajout-seul", trad("`{id}` basculée : sa copie privée ne se lit pas ici", id=a.id), b.fichier, b.ligne)
-        return
-    copies = [e for e in privee.entrees() if e.prive and a.id in e.depuis] if privee else []
-    if not copies:
-        r.erreur("memoire.ajout-seul", trad("`{id}` basculée sans copie privée qui la reprenne (`depuis : "
-                                            "{id}`) : son contenu serait perdu ; `socle private move` fait les "
-                                            "deux", id=a.id), b.fichier, b.ligne)
-        return
-    if not any(_norm(a.corps) in _norm(c.corps) and a.titre == c.titre for c in copies):
-        r.erreur("memoire.ajout-seul", trad("`{id}` basculée : sa copie privée n'en reprend ni le titre ni le "
-                                            "texte", id=a.id),
-                 b.fichier, b.ligne)
 
 
 def _seulement_rempli(a: memoire.Entree, b: memoire.Entree) -> bool:

@@ -85,8 +85,9 @@ bornes.
 
 D'abord le rangement (skill `socle-batch`, « Changer de session ») :
 l'entrée du journal qui dit la passation, sans les liens que seul le récap
-donnera ; les réveils de la session retirés. Puis, avec `--scheduled`
-pour une session programmée :
+donnera ; les réveils et les branches locales de brouillon retirés ;
+aucun calcul laissé dans le conteneur, qui s'archive ; l'attente dite
+dans `--waiting`. Puis, avec `--scheduled` pour une session programmée :
 
 ```sh
 python3 .socle/socle handoff write --chain <n> --waiting "<ce qui attend>"

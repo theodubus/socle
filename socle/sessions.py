@@ -128,21 +128,42 @@ def depart_de_la_session(racine: Path, environnement: dict | None = None) -> dat
 SESSION_CLOUD = re.compile(r"\bsession_([A-Za-z0-9]+)\b")
 
 
-def du_commit(racine: Path, sha: str, environnement: dict | None = None) -> str | None:
-    """La session cloud qui a fait le commit `sha`, par son identifiant
+def nommee_par(racine: Path, sha: str) -> str | None:
+    """La session cloud que nomme le commit `sha`, par son identifiant
     (`session_…`), lu dans son dernier trailer `Claude-Session` ; `None`
-    sans ce trailer, ou quand c'est la session en cours (B-0469). Le format
-    est celui de Claude Code, que le moteur ne fait que lire."""
-    environnement = os.environ if environnement is None else environnement
+    sans ce trailer. Le format est celui de Claude Code, que le moteur ne
+    fait que lire."""
     message = outils.git(racine, "log", "-1", "--format=%B", sha, "--", check=False)
     valeurs = outils.trailers(message).get("claude-session", [])
     m = SESSION_CLOUD.search(valeurs[-1]) if valeurs else None
-    if m is None:
-        return None
-    courante = environnement.get("CLAUDE_CODE_REMOTE_SESSION_ID", "")
-    if courante and courante.rpartition("_")[2] == m.group(1):
-        return None
-    return m.group(0)
+    return m.group(0) if m else None
+
+
+def du_commit(racine: Path, sha: str, environnement: dict | None = None) -> str | None:
+    """La session cloud qui a fait le commit `sha` (`nommee_par`) ; `None`
+    aussi quand c'est la session en cours (B-0469)."""
+    environnement = os.environ if environnement is None else environnement
+    nommee = nommee_par(racine, sha)
+    courante = environnement.get("CLAUDE_CODE_REMOTE_SESSION_ID", "").rpartition("_")[2]
+    return None if nommee and courante and nommee == f"session_{courante}" else nommee
+
+
+def a_nommer(source: str, environnement: dict | None = None) -> list[str]:
+    """La ligne qui fait nommer une session cloud avec sa première action,
+    que le hook de démarrage met en tête de l'état (B-0520, ADR-0180) : écrite
+    dans un skill seul, la règle ne valait qu'une fois ce skill chargé. À
+    l'ouverture de la session seulement (`source` à `startup`) : reprise ou
+    compactée, elle a son nom. Vide hors du cloud."""
+    from socle import hooks
+
+    environnement = os.environ if environnement is None else environnement
+    if source != "startup" or environnement.get(hooks.SESSION_CLOUD) != "true":
+        return []
+    suffixe = environnement.get("CLAUDE_CODE_REMOTE_SESSION_ID", "").rpartition("_")[2]
+    ident = f"session_{suffixe}" if suffixe else trad("son identifiant, que donne `get_session`")
+    return [trad("!! session à nommer avec ta première action, avant toute lecture : `python3 .socle/socle session-title "
+                 "running \"<sujet>\"`, puis `set_session_title` avec la ligne imprimée (`session_id` : {ident}) ; le "
+                 "sujet vient du message reçu, même provisoire", ident=ident)]
 
 
 def depot(projet: config.Projet) -> str:

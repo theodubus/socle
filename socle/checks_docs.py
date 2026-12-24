@@ -257,14 +257,12 @@ def copie(ctx, r):
     minimum = ctx.projet.gf("nocopy", "min_chars", defaut=200)
     ch = ctx.projet.chemins
     exclus = ctx.projet.exclusions_docs() + list(ctx.projet.gf("nocopy", "exclude", defaut=[])) + [
-        f"{ch.demandes}/**", f"{ch.dans_prive(ch.demandes)}/**"]
-    consignes = {ch.consignes, ch.dans_prive(ch.consignes)}
-    journaux = (f"{ch.journal}/", f"{ch.dans_prive(ch.journal)}/")
+        f"{ch.demandes}/**"]
     vus: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for chemin, texte in ctx.textes(["**/*.md"], exclus).items():
-        if chemin in consignes:
+        if chemin == ch.consignes:
             texte = "\n".join("" if l.lstrip().startswith(">") else l for l in texte.splitlines())
-        elif chemin.startswith(journaux):
+        elif chemin.startswith(ch.journal + "/"):
             texte = sans_citations_des_consignes_rangees(chemin, texte)
         for debut, p in paragraphes(texte):
             if len(p) >= minimum:

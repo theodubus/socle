@@ -553,6 +553,12 @@ def etat_du_balayage(projet: config.Projet, fichiers: list[str],
     # outil doit avoir le sien.
     trouves = [workflow_de_balayage(c, fichiers, lire) for c in caps]
     flux = trouves[0] if all(trouves) else None
+    from socle import public_copy as copie
+
+    if flux is None and copie.declaree(projet):
+        return "indisponible", trad("pas de balayage planifié dans un projet à copie publique : il y prendrait des "
+                                    "heures de minutes privées. Le lancer sur un ordinateur : `python3 "
+                                    ".socle/socle mutation-run --record`"), None, None
     if flux is None:
         return "erreur", (trad("aucun workflow ne lance le balayage de mutation : le cliquet ne se mesure "
                                "jamais. Relancer l'installeur, qui pose `{workflow}`", workflow=WORKFLOW)), None, None

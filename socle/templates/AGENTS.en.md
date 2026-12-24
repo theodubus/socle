@@ -50,8 +50,6 @@ An identifier is computed (`python3 .socle/socle new <type> "title"`), it is
 never guessed. In case of conflict, the order of authority is: the code and
 the tests, then the canonical memory, then the journal.
 
-**Private memory**, if the policy chooses one (`[private] mode`): nothing private is copied to public, neither a `P…` identifier, nor its content, nor in a commit message, a pull request or a comment; unavailable (the state says so), nothing is concluded about what depends on it. How to work with it: the skill `socle-private-memory`.
-
 ### Autonomy policy (`.socle/policy.toml`, changed by the human only)
 
 1. **Loosening a guardrail** (`.socle/guardrails.toml`) requires an approved request; tightening is free. Declaring third-party files, which no check judges (`[thirdparty] paths`), loosens.
@@ -103,9 +101,8 @@ must be read again. `socle new` puts in the index fingerprint.
 ### Skills
 
 A rare procedure has its skill, loaded on its description:
-`socle-request` (requests), `socle-private-memory` (the private memory),
-`socle-batch` (running a batch), `socle-handoff` (handing over to a new
-session), `socle-review` (the review of a batch),
+`socle-request` (requests), `socle-batch` (running a batch), `socle-handoff`
+(handing over to a new session), `socle-review` (the review of a batch),
 `socle-direction-review` (the direction review), `socle-update`
 (updating the socle) and `socle-resume` (in a cloud session, at every
 turn that acts: resuming after a usage limit),
@@ -172,7 +169,7 @@ guardrails (`proto/` by default).
 
 - complete a head SHA, invent an identifier or a reference;
 - write to a protected file (policy, adapter, engine lock, hooks, CI, human answers), nor by an inline script a text that cites its path: the write or edit tool writes it;
-- answer on the human's behalf (`socle answer` without `--relayed` and a quote), or run `socle approve` or `socle private install`, which are for the human only;
+- answer on the human's behalf (`socle answer` without `--relayed` and a quote), or run `socle approve`, which is for the human only;
 - bypass a hook (`--no-verify`);
 - ask the human a question in the agent's question widget.
 
@@ -181,7 +178,7 @@ guardrails (`proto/` by default).
 | Where | What |
 | --- | --- |
 | `.claude/settings.json` | Claude Code hooks: `SessionStart` (derived state; in a cloud session, the adapter's tools), `PreToolUse` (refusals), `Stop` (end-of-turn checks) |
-| `.socle/git-hooks/` | git hooks: `pre-commit` (fast checks), `prepare-commit-msg` (`Socle-Hooks`, `Socle-Hooks-Since-Commit` trailers), `commit-msg` (private memory leaks; as warnings, a function with neither test nor waiver, a fix without a test, an agent commit without its hooks), `pre-push` (`verify --fast` on the last commit, the pushed range judged as in CI, review before publication) |
+| `.socle/git-hooks/` | git hooks: `pre-commit` (fast checks), `prepare-commit-msg` (`Socle-Hooks`, `Socle-Hooks-Since-Commit` trailers), `commit-msg` (as warnings, a function with neither test nor waiver, a fix without a test, an agent commit without its hooks), `pre-push` (`verify --fast` on the last commit, the pushed range judged as in CI) |
 | `.github/workflows/socle.yml` | CI: adapter capabilities, all checks against the base, socle self-test, the project's roadmap as summary |
 @@LIGNE_MUTATION@@
 | `.git/socle/hooks.log` | local trace of every hook that fires, not versioned, shared by all worktrees |

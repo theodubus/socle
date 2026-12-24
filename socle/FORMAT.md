@@ -20,13 +20,12 @@ memory/
   requests/D-0001-*.answer.toml   la réponse de l'humain, et elle seule
   handoff.md              la passation à une session neuve, tant qu'elle attend
   archives/               documents archivés tels quels (cadrage…), non lus par les contrôles
-  private/                zone privée, même arborescence (voir « La zone privée »)
 ```
 
 Les noms sont en anglais pour tous les projets, quelle que soit la langue de
 la mémoire ; la configuration du socle suit (`.socle/policy.toml`,
 `.socle/guardrails.toml`, `.socle/adapter.toml`, `.socle/engine.lock`,
-`.socle/private.lock`, le moteur sous `.socle/engine/`). Le verrou note le
+le moteur sous `.socle/engine/`). Le verrou note le
 format de la mémoire (`format = 3`).
 Les couches gardent leurs noms internes (`canonique`, `actif`, `demandes`…)
 dans l'en-tête des fichiers : c'est le vocabulaire du format, pas un chemin.
@@ -34,8 +33,7 @@ dans l'en-tête des fichiers : c'est le vocabulaire du format, pas un chemin.
 ## En-tête
 
 La première ligne non vide de chaque fichier déclare sa couche et sa zone.
-L'emplacement impose la couche ; la zone est celle de l'emplacement
-(`publique` sous `memory/`, `privee` sous `memory/private/`).
+L'emplacement impose la couche ; la zone est toujours `publique`.
 
 ```markdown
 <!-- socle: couche=canonique zone=publique -->
@@ -75,9 +73,7 @@ Les métadonnées sont des paires `clé : valeur` séparées par un point média
 | Consignes | `C-` et quatre chiffres | `C-0003` |
 | Journal | `J-` date et lettre, `Z` puis `AA` | `J-2026-10-10-A` |
 
-Dans la zone privée, l'identifiant prend un `P` devant (`PF-0001`,
-`PC-0001`, `PJ-2026-10-10-A`) : un fichier public qui en cite un est une fuite, et le
-contrôle la voit même sans accès à la zone privée. Un identifiant se calcule
+Un identifiant se calcule
 (`socle next-id`, `socle new`), il ne se devine pas ; `socle new` saute
 ceux que prennent les branches distantes et les correctifs suivis du dépôt
 (`*.patch`, `*.diff`), ceux d'une passation. L'entrée que `socle new`
@@ -185,8 +181,7 @@ consigne dans la mémoire prouve qu'il a été lu (voir « Lecture prouvée »).
 
 ### Passation
 
-Un seul fichier, `handoff.md`, public : jamais dans la zone privée, où il
-serait hors des couches connues. La session qui passe la main l'écrit
+Un seul fichier, `handoff.md`. La session qui passe la main l'écrit
 (`socle handoff write`), le commite en dernier et le pousse ; la session
 neuve le trouve sur les branches distantes (`socle handoff check`), et son
 premier commit le retire. Il ne définit aucun identifiant ; son estampille,
@@ -226,8 +221,7 @@ pourcentage, de plus de 0 à 100 ; 75 sans ce réglage) ; à 100, la semaine
 ne borne pas. Une autre valeur refuse la passation programmée.
 L'`utilisation` de chaque fenêtre, les cinq heures puis la semaine, avec
 sa remise à zéro, telle que l'agent la passe (`--usage`) ; le `coût`
-estimé du lot, avec le lot clos qui le donne (un lot privé ne s'y nomme
-pas), ou `(--cost)` quand l'agent le donne ; quand la politique règle le
+estimé du lot, avec le lot clos qui le donne, ou `(--cost)` quand l'agent le donne ; quand la politique règle le
 plafond de la semaine, et seulement alors, `plafond-semaine` le note en
 dernier (`· plafond-semaine : 100 %`). Un `départ` illisible est refusé.
 `socle handoff check` l'imprime, ou la minute qui suit s'il est passé :
@@ -389,9 +383,7 @@ met ses déplacements dans l'index ; le contrôle du backlog refuse une
 entrée mal rangée, et la mise à jour range un projet existant, dans
 l'arbre de travail seul, pour que sa demande se commite sans eux. Une
 entrée rangée garde son identifiant et le plafond
-d'une entrée. Une bascule en privé copie le fichier sous `private/backlog/`
-(ou son sous-dossier des clos), et un fichier public garde l'identifiant,
-comme pour une décision.
+d'une entrée.
 
 L'ordre du travail se tient au backlog. Une entrée attend d'autres
 entrées par `après : B-0012, B-0014`, et une demande, `après : D-0007`,
@@ -688,121 +680,34 @@ texte cité. Elle autorise ce qu'elle nomme comme une demande validée. Ce
 texte, comme une question posée, n'a pas à prouver ses lectures ; un
 identifiant que seul le titre cite se prouve.
 
-## La zone privée
+## Les termes privés
 
-Une mémoire privée est une option, choisie par l'humain dans la politique
-(`[private] mode`). Elle vit sous `memory/private/`, avec la même
-arborescence, les mêmes formats, statuts et contrôles, et les mêmes budgets
-de taille que la zone publique ; ses identifiants prennent un `P` devant.
-Le privé peut citer le public, jamais l'inverse.
+Un dépôt privé peut rendre publique une part de son code. La liste
+`.socle/private-terms.txt` nomme ce qui ne doit jamais y paraître, un client
+ou un nom de code : un terme par ligne, `#` pour un commentaire, `re:` devant
+une expression régulière. Elle est commitée en clair : elle n'a sa place que
+dans un dépôt privé. Sans elle, aucun de ces contrôles ne tourne.
 
-| Mode | Où vit la mémoire privée | Ce que le moteur vérifie |
-| --- | --- | --- |
-| `compagnon` | le clone d'un dépôt privé dans `memory/private/`, que le dépôt public ignore | aucun fichier privé n'est commité dans le dépôt public ; le verrou `.socle/private.lock` désigne le commit du dépôt privé qui va avec chaque commit public ; rien de privé ne reste hors commit |
-| `chiffre` | dans le dépôt public, chiffrée par un filtre git (git-crypt ou équivalent) | aucun fichier privé n'est commité en clair ; un filtre couvre `memory/private/` dans `.gitattributes` |
+La recherche ignore la casse et les accents, trouve les mots d'un terme
+séparés par n'importe quels séparateurs ou par rien (`acme corp`,
+`acme_corp`, `AcmeCorp`), et ne prend que des mots entiers (une frontière :
+un séparateur, un passage minuscule-majuscule ou lettre-chiffre). Un terme
+trouvé n'est jamais réécrit, seulement désigné par son rang dans la liste.
 
-Le moteur ne connaît pas l'outil de chiffrement : un fichier privé est
-lisible quand sa première ligne porte l'en-tête du socle (celui de la
-mémoire, ou `# socle: termes privés` pour la liste des termes), chiffré
-sinon. Sans accès à la mémoire privée, rien n'y est écrit : ni une entrée
-(`socle new`), ni un terme.
+Elle porte sur les fichiers modifiés, et sur le nom des nouveaux, à la fin
+du tour, au commit et en CI ; le hook de l'agent la fait dès l'écriture. La
+mémoire, `.claude/`, `AGENTS.md`, `CLAUDE.md` et `.socle/`, hors les
+adaptateurs, ne deviennent jamais publics : les termes s'y écrivent
+librement.
 
-**Indisponible.** Sans le clone du dépôt privé, ou sans la clé, la mémoire
-privée est indisponible : l'état dérivé l'écrit au démarrage, et les
-contrôles qui en dépendent le signalent, sans passer en silence. Un fichier
-privé chiffré ici compte pour absent : il n'est ni lu ni jugé.
+L'agent ajoute un terme librement (`socle private term <terme>`) ; en retirer
+un exige une demande validée qui cite la liste et son empreinte nouvelle.
 
-**Le verrou** (mode compagnon) s'écrit par `socle private lock`, une
-fois les changements privés commités dans le dépôt privé ;
-`socle private extract` remet la mémoire privée au commit du verrou, après un
-retour à un ancien commit du code, ou quand le verrou a avancé par le dépôt
-public ; le commit du verrou perdu, au dernier que ce dépôt privé a. Le
-verrou ne recule pas : `private lock` refuse une mémoire privée d'avant lui.
-Le hook avant push refuse une branche publique dont le verrou désigne un
-commit que le dépôt privé distant n'a pas : le dépôt privé se pousse
-d'abord, sur une branche du nom de la publique.
-
-**La récupérer.** En CI, `socle private recover` la clone au verrou avec les
-secrets `SOCLE_PRIVE_DEPOT` et `SOCLE_PRIVE_CLE`. Ailleurs, le démarrage d'une
-session de Claude Code le fait seul quand elle manque, et la même commande à
-la demande, avec l'accès git de la session, à l'adresse que l'humain a
-donnée : `[private] repo` de la politique, qui rend ce nom public, sinon la
-variable d'environnement `SOCLE_PRIVE_DEPOT`.
-
-**À un commit public**, la mémoire privée est celle du commit que son verrou
-désigne, ou ce que le filtre déchiffre. C'est la base des contrôles : une
-citation privée déjà commitée ne se rejuge pas, une validation privée couvre
-ce que couvrirait la même en public, et une réponse privée est aussi
-définitive. Quand elle ne s'y lit pas, une citation privée n'est pas jugée,
-ce qui se signale, et aucune validation privée ne compte.
-
-**En CI**, le journal d'un dépôt public est public : un constat de la zone
-privée n'y montre ni son texte ni son chemin, et un constat public n'y nomme
-aucune entrée privée.
-
-**Le contenu nouveau est privé par défaut** quand une mémoire privée existe,
-couche par couche : `[private] layers` nomme les couches dont `socle new`
-écrit les entrées sous `memory/private/` (`canonique`, `backlog`,
-`decisions`, `journal`, `consignes`, `demandes`). Sans ce réglage, toutes le
-sont sauf les consignes de l'humain, qui ne le sont que si la politique les
-nomme, et les demandes, qui ne sont privées, réponses comprises, que si l'humain l'a
-choisi (`[private] requests = true`), car il doit pouvoir les lire là où il
-lit ; en mode chiffré, GitHub n'en montre que le chiffré, et l'agent les
-donne en entier dans la conversation. Entrée par entrée, `--private` ou
-`--public` l'emporte sur la couche : c'est ainsi qu'une consigne de
-l'humain (« celle-ci en privé ») s'applique.
-
-**Une entrée publique se bascule** dans la mémoire privée
-(`socle private move <ID>`) : un fait, une entrée du backlog, une entrée de
-journal ou une décision. Une copie privée, sous un identifiant privé, en reprend le
-titre et le texte et cite `depuis : <ID>`. L'entrée publique garde son
-identifiant, pour que les renvois restent valides, et rien d'autre :
-
-```markdown
-## B-0005 — Entrée basculée dans la mémoire privée
-
-> basculée : 2026-10-12
-
-Son contenu est dans la mémoire privée.
-```
-
-Le fichier d'une décision basculée prend le nom `ADR-NNNN-basculee.md` ;
-les liens vers son ancien nom, et les ancres vers l'ancien titre d'une
-entrée basculée, restent valides. Une entrée basculée ne change plus ;
-une bascule sans copie privée qui reprenne son texte est un effacement, et
-l'ajout seul la refuse. Une demande ne se bascule pas : elle se retire et se
-pose à nouveau en privé ; une entrée de journal qui archive des faits non
-plus. L'historique public garde l'ancien texte : seule une réécriture de
-l'historique l'efface, et c'est à l'humain de la faire.
-
-**La liste des termes privés** (`memory/private/terms.txt`) nomme ce qui ne
-doit jamais paraître en public : un terme par ligne, `#` pour un
-commentaire, `re:` devant une expression régulière ; la recherche ignore la
-casse et les accents, trouve les mots d'un terme séparés par n'importe quels
-séparateurs ou par rien (`acme corp`, `acme_corp`, `AcmeCorp`), et ne prend
-que des mots entiers (une frontière : un séparateur, un passage
-minuscule-majuscule ou lettre-chiffre). Sa première ligne
-est `# socle: termes privés`. L'agent y ajoute librement
-(`socle private term <terme>`) ; en retirer un exige une demande validée qui
-cite la liste et son empreinte nouvelle. Un terme trouvé n'est jamais
-réécrit, seulement désigné par son rang dans la liste.
-
-**Les fuites** se cherchent à trois étages : le hook de l'agent (écritures
-hors de la zone privée et noms des fichiers nouveaux, messages de commit,
-pull requests et commentaires, y compris le texte qu'une commande publie
-depuis un fichier, noms des branches créées ou poussées), les hooks git
-(message de commit, nom de la branche poussée), et la CI (fichiers publics
-modifiés et noms des nouveaux, archives comprises, messages des commits,
-nom de la branche). Un identifiant privé se cherche aussi dans les blocs de
-code d'un fichier public. Avec une mémoire privée, le document de cadrage
-s'archive dans sa zone.
-
-**La relecture avant publication** se règle par projet
-(`[private] review`) : `aucune`, `chaque-push` ou `lots`. Avec les deux
-dernières, un push vers le dépôt public attend que l'humain ait relu le
-commit qui part : il le dit (`socle reviewed`), ou l'agent relaie son accord
-donné dans la conversation, avec son texte exact
-(`socle reviewed --relayed --by <nom> --quote-file <fichier>`).
+**La mémoire privée** des versions 0.3.2 et d'avant, dans un second dépôt ou
+chiffrée, n'est plus lue. Un projet qui la garde (`[private]` dans sa
+politique, `.socle/private.lock` ou `memory/private/`) l'apprend par
+`prive.mode-retire`, et l'installeur refuse de le mettre à jour, sans rien
+effacer.
 
 ## Langue de la mémoire
 
@@ -849,8 +754,6 @@ interne, que `socle show` dit dans la langue du projet.
 | champ `bloque` | bloque | blocks |
 | champ `retiree` | retirée | withdrawn |
 | champ `reformulee` | reformulée | reworded |
-| champ `basculee` | basculée | made-private |
-| champ `depuis` | depuis | from |
 | champ `report` | report | deferred |
 | champ `forme` | forme | form |
 | champ `sujet` | sujet | about |
@@ -914,7 +817,6 @@ interne, que `socle show` dit dans la langue du projet.
 | couche `demandes` | demandes | requests |
 | couche `passation` | passation | handoff |
 | zone `publique` | publique | public |
-| zone `privee` | privee | private |
 | référence `commit` | commit | commit |
 | référence `fichier` | fichier | file |
 | référence `cmd` | cmd | cmd |
@@ -948,10 +850,7 @@ pour toutes les décisions, `backlog@…` pour le backlog ouvert).
 `socle show --index decisions|backlog` les impriment avec le texte.
 L'empreinte d'index que `socle new` et `socle show --index` font citer
 est celle du dernier commit, sous les lignes de l'arbre : un changement
-pas encore commité, un statut passé à « en cours », ne la périme pas. Elle
-compte les entrées privées, au commit que le verrou désigne ; un fichier
-public peut aussi citer l'index public seul, celui que voit une session sans
-accès au privé.
+pas encore commité, un statut passé à « en cours », ne la périme pas.
 
 Citer `ADR-NNNN@xxxxxxxx`, c'est montrer qu'on a lu cette version-là. Une
 citation ajoutée doit désigner la version actuelle de l'entrée, ou celle du

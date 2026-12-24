@@ -10,6 +10,7 @@ from __future__ import annotations
 import codecs
 import difflib
 import hashlib
+import json
 import os
 import re
 import stat
@@ -403,7 +404,11 @@ def branche_courante(racine: Path) -> str | None:
 
 
 def branche_par_defaut(racine: Path) -> str | None:
-    """`origin/main`, `origin/master`, ou ce que pointe `origin/HEAD`."""
+    """Ce que pointe `origin/HEAD`, sinon la branche que donne l'événement
+    d'une CI, sinon `origin/main` ou `origin/master`. Un `git fetch` récent
+    pose lui-même `origin/HEAD`, et ne la suit pas quand la branche par
+    défaut change de nom : vers une branche disparue, elle ne compte
+    qu'après les autres."""
     return _branche_par_defaut(racine)[0]
 
 
@@ -415,16 +420,30 @@ def branche_par_defaut_devinee(racine: Path) -> bool:
     return _branche_par_defaut(racine)[1]
 
 
+def branche_de_l_evenement() -> str | None:
+    """Le nom de la branche par défaut que donne l'événement de GitHub, dans
+    une CI, dont le clone n'a pas `origin/HEAD` ; `None` ailleurs."""
+    try:
+        evenement = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        return evenement["repository"]["default_branch"]
+    except (KeyError, OSError, TypeError, ValueError):
+        return None
+
+
 def _branche_par_defaut(racine: Path) -> tuple[str | None, bool]:
     r = subprocess.run(
         ["git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
         cwd=racine, capture_output=True, text=True,
     )
-    if r.returncode == 0 and r.stdout.strip():
-        return r.stdout.strip().removeprefix("refs/remotes/"), False
-    for nom in ("origin/main", "origin/master", "main", "master"):
+    pointee = r.stdout.strip().removeprefix("refs/remotes/") if r.returncode == 0 else ""
+    if pointee and rev_existe(racine, pointee):
+        return pointee, False
+    evenement = branche_de_l_evenement()
+    for nom in (*([f"origin/{evenement}"] if evenement else []), "origin/main", "origin/master", "main", "master"):
         if rev_existe(racine, nom):
             return nom, False
+    if pointee:
+        return pointee, False
     # Un dépôt neuf n'a parfois encore que sa branche de travail : ce qui est
     # déjà poussé sert alors de base, plutôt que pas de base du tout.
     r = subprocess.run(

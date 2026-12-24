@@ -423,8 +423,11 @@ def poses_par_la_mise_a_jour(ctx) -> set[str]:
     écrit. Un passage lancé depuis le projet recalcule l'empreinte du moteur
     sans le copier : il n'écrit `copied` que si le moteur n'a pas changé
     depuis la copie. Posés par elle : le verrou, le moteur et son lanceur,
-    que cette empreinte couvre, et les fichiers que le verrou nomme sous
-    `[installed]` avec l'empreinte qu'ils ont encore."""
+    que cette empreinte couvre, les fichiers que le verrou nomme sous
+    `[installed]` avec l'empreinte qu'ils ont encore, et les skills que le
+    socle n'a plus, partis."""
+    from socle import installer as installeur
+
     projet = ctx.projet
     verrou = projet.lock
     chemin_verrou = projet.chemins.lock
@@ -437,10 +440,12 @@ def poses_par_la_mise_a_jour(ctx) -> set[str]:
     res = {chemin_verrou}
     res |= {str(p.relative_to(ctx.racine)).replace("\\", "/")
             for p in empreinte.fichiers_moteur(ctx.racine, projet.dossier_moteur)}
-    # L'installeur remplace le dossier du moteur en bloc : ce qui en
-    # disparaît, l'empreinte retrouvée, vient de lui.
+    # L'installeur remplace le dossier du moteur en bloc, et retire les
+    # skills que le socle n'a plus : ce qui disparaît là, l'empreinte
+    # retrouvée, vient de lui.
     paquet = projet.dossier_moteur + "/socle/"
-    res |= {c for c in ctx.changes if c.startswith(paquet) and not (ctx.racine / c).exists()}
+    retires = {f"{installeur.SKILLS}/{nom}/SKILL.md" for nom in installeur.SKILLS_RETIRES}
+    res |= {c for c in ctx.changes if (c.startswith(paquet) or c in retires) and not (ctx.racine / c).exists()}
     installes = verrou.get("installed")
     for c, attendue in (installes.items() if isinstance(installes, dict) else ()):
         p = ctx.racine / c

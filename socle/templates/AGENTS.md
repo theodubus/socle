@@ -52,8 +52,6 @@ Un identifiant se calcule (`python3 .socle/socle new <type> "titre"`), il ne
 se devine pas. En cas de conflit, l'ordre d'autorité est : le code et les
 tests, puis la mémoire canonique, puis le journal.
 
-**Mémoire privée**, si la politique en choisit une (`[private] mode`) : rien de privé ne se recopie en public, ni un identifiant `P…`, ni son contenu, ni dans un message de commit, une pull request ou un commentaire ; indisponible (l'état le dit), on ne conclut pas sur ce qui en dépend. Comment y travailler : le skill `socle-private-memory`.
-
 ### Politique d'autonomie (`.socle/policy.toml`, modifiée par l'humain seul)
 
 1. **Assouplir un garde-fou** (`.socle/guardrails.toml`) exige une demande validée ; durcir est libre. Déclarer des fichiers tiers, qu'aucun contrôle ne juge (`[thirdparty] paths`), assouplit.
@@ -108,9 +106,9 @@ refusée : relire l'entrée. `socle new` pose l'empreinte de l'index.
 ### Les skills
 
 Une procédure rare a son skill, chargé sur sa description :
-`socle-request` (les demandes), `socle-private-memory` (la mémoire
-privée), `socle-batch` (mener un lot), `socle-handoff` (passer la main
-à une session neuve), `socle-review` (la revue d'un lot),
+`socle-request` (les demandes), `socle-batch` (mener un lot),
+`socle-handoff` (passer la main à une session neuve), `socle-review` (la
+revue d'un lot),
 `socle-direction-review` (la revue de cap), `socle-update` (la mise à
 jour du socle) et `socle-resume` (en session cloud, à chaque tour qui
 agit : reprendre après une limite d'usage), posés par l'installeur dans
@@ -175,7 +173,7 @@ des garde-fous (`proto/` par défaut).
 
 - compléter un SHA de tête, inventer un identifiant ou une référence ;
 - écrire dans un fichier protégé (politique, adaptateur, verrou du moteur, hooks, CI, réponses humaines), ni par un script en ligne un texte qui cite son chemin : l'outil d'écriture ou d'édition l'écrit ;
-- répondre à la place de l'humain (`socle answer` sans `--relayed` ni citation), ou lancer `socle approve` ou `socle private install`, réservés à l'humain ;
+- répondre à la place de l'humain (`socle answer` sans `--relayed` ni citation), ou lancer `socle approve`, réservé à l'humain ;
 - contourner un hook (`--no-verify`) ;
 - poser une question à l'humain dans le widget de questions de l'agent.
 
@@ -184,7 +182,7 @@ des garde-fous (`proto/` par défaut).
 | Où | Quoi |
 | --- | --- |
 | `.claude/settings.json` | hooks de Claude Code : `SessionStart` (état dérivé ; en session cloud, les outils de l'adaptateur), `PreToolUse` (refus), `Stop` (contrôles de fin de tour) |
-| `.socle/git-hooks/` | hooks git : `pre-commit` (contrôles rapides), `prepare-commit-msg` (trailers `Socle-Hooks`, `Socle-Hooks-Since-Commit`), `commit-msg` (fuites de la mémoire privée ; en avertissement, une fonction sans test ni dispense, un correctif sans test, un commit d'agent sans ses hooks), `pre-push` (`verify --fast` sur le dernier commit, la plage qui part jugée comme en CI, relecture avant publication) |
+| `.socle/git-hooks/` | hooks git : `pre-commit` (contrôles rapides), `prepare-commit-msg` (trailers `Socle-Hooks`, `Socle-Hooks-Since-Commit`), `commit-msg` (en avertissement, une fonction sans test ni dispense, un correctif sans test, un commit d'agent sans ses hooks), `pre-push` (`verify --fast` sur le dernier commit, la plage qui part jugée comme en CI) |
 | `.github/workflows/socle.yml` | CI : capacités de l'adaptateur, tous les contrôles contre la base, auto-test du socle, la suite du projet en résumé |
 @@LIGNE_MUTATION@@
 | `.git/socle/hooks.log` | trace locale de chaque hook qui tire, non versionnée, commune aux worktrees |

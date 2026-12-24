@@ -19,14 +19,18 @@ montré qu'il peut échouer.
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from socle import config, language as langue, utils as outils, tests_reader as tests_lecture
+from socle import config, language as langue, utils as outils, tests_reader as tests_lecture, verification
 from socle.messages import a_traduire, trad
 from socle.context import controle
 
@@ -809,7 +813,9 @@ def regression(ctx, r):
     """Tout correctif livre un test qui échoue sur le commit parent et passe sur
     le correctif, vérifié en l'exécutant."""
     cap = ctx.projet.adaptateur.get("capabilities", {}).get("regression", {})
-    correctifs = [c for c in ctx.commits if len(c["parents"]) == 1 and est_correctif(ctx.projet, c["message"])]
+    correctifs = correctifs_de(ctx.projet, ctx.commits)
+    if ctx.partants is not None:
+        correctifs = [c for c in correctifs if c["sha"] in ctx.partants]
     if ctx.projet.plusieurs_adaptateurs:
         correctifs = [c for c in correctifs if corrige_son_code(ctx, c["parents"][0], c["sha"])]
     if not correctifs:
@@ -870,41 +876,97 @@ def regression(ctx, r):
                 if noms and "module_command" in cap else None
         if commande is None:
             ailleurs = trad(" ; ni test changé dans un module de code") if "module_command" in cap else ""
-            r.erreur("tests.regression", trad("correctif sans test de régression : {sha} « {sujet} » (aucun "
-                                              "fichier de {liste} ajouté ou modifié{ailleurs})",
-                                              sha=sha[:10], sujet=sujet, liste=', '.join(motifs), ailleurs=ailleurs))
+            _refuser_ou_admettre(ctx, r, sha, trad(
+                "correctif sans test de régression : {sha} « {sujet} » (aucun fichier de {liste} ajouté ou "
+                "modifié{ailleurs})", sha=sha[:10], sujet=sujet, liste=', '.join(motifs), ailleurs=ailleurs),
+                trad("lui ajouter un test qui échoue sur le commit d'avant"))
             continue
-        sur_parent = _executer_superpose(ctx, parent, fichiers, commande, cap)
+        try:
+            sur_parent = _executer_superpose(ctx, parent, fichiers, commande, cap)
+        except subprocess.TimeoutExpired:
+            if ctx.echeance is not None:
+                r.erreur("tests.regression", trad("{sha} « {sujet} » : pas jugé avant l'envoi, trop long ici ; la CI, "
+                                                  "elle, le jugera", sha=sha[:10], sujet=sujet))
+                continue
+            # Le test ne finit pas sur le parent : il y échoue, et le prouve
+            # s'il finit sur le correctif, celui d'une boucle sans fin.
+            sur_parent = (HORS_DELAI, "")
         if sur_parent is None:
-            r.erreur("tests.regression", trad("{sha} : impossible de préparer le commit parent", sha=sha[:10]))
+            _refuser_ou_admettre(ctx, r, sha, trad("{sha} : impossible de préparer le commit parent", sha=sha[:10]),
+                                 trad("une fois que `git worktree add` passe ici"))
             continue
         code_parent, sortie = sur_parent
+        if ctx.partants is not None and (code_parent == 127 or verification.OUTIL_ABSENT.search(sortie)):
+            r.avertir("tests.regression", trad("{sha} « {sujet} » : pas jugé avant l'envoi, l'outil de test manque "
+                                               "ici ; la CI, elle, le jugera", sha=sha[:10], sujet=sujet))
+            continue
         if code_parent == 0:
-            admise = _admis_par(ctx, sha)
-            if admise:
-                r.avertir("tests.regression", trad("{sha} « {sujet} » : son test passe déjà sur le parent ; admis "
-                                                   "par {id}, une demande validée qui nomme ce commit",
-                                                   sha=sha[:10], sujet=sujet, id=admise))
-                continue
-            r.erreur("tests.regression", trad("{sha} « {sujet} » : son test passe déjà sur le parent — il ne "
-                                              "prouve pas le correctif ; si sa preuve dépend de l'environnement, "
-                                              "une demande validée qui nomme ce commit l'admet", sha=sha[:10],
-                                              sujet=sujet))
+            _refuser_ou_admettre(ctx, r, sha, trad(
+                "{sha} « {sujet} » : son test passe déjà sur le parent, il ne prouve pas le correctif",
+                sha=sha[:10], sujet=sujet), trad("récrire son test pour qu'il échoue sans le correctif"))
             continue
         # Un test qui ne se charge pas sur le parent (une compilation cassée,
         # un import manquant) y échoue pour une autre raison que le défaut
         #.
         chargement = re.search(cap["load_error"], sortie) if cap.get("load_error") else None
         if chargement:
-            r.erreur("tests.regression", trad("{sha} « {sujet} » : son test ne se charge pas sur le parent (« "
-                                              "{erreur} ») : il y échoue pour une autre raison que le défaut. "
-                                              "L'écrire contre ce qui existe déjà sur le parent",
-                                              sha=sha[:10], sujet=sujet, erreur=chargement.group(0).strip()[:80]))
+            _refuser_ou_admettre(ctx, r, sha, trad(
+                "{sha} « {sujet} » : son test ne se charge pas sur le parent (« {erreur} ») : il y échoue pour une "
+                "autre raison que le défaut", sha=sha[:10], sujet=sujet, erreur=chargement.group(0).strip()[:80]),
+                trad("n'y laisser que les tests écrits contre ce qui existe déjà sur le parent, et mettre les autres "
+                     "dans le commit d'après"))
             continue
-        code = (_executer_superpose(ctx, sha, {}, commande, cap) or (None, ""))[0]
+        try:
+            code = (_executer_superpose(ctx, sha, {}, commande, cap) or (None, ""))[0]
+        except subprocess.TimeoutExpired:
+            if ctx.echeance is None:
+                _refuser_ou_admettre(ctx, r, sha, trad(
+                    "{sha} « {sujet} » : son test de régression ne finit pas sur le correctif, dans le délai de "
+                    "l'adaptateur ({delai} s)", sha=sha[:10], sujet=sujet, delai=cap.get("timeout", DELAI_D_UN_TEST)),
+                    trad("y corriger le code ou le test"))
+            # Avant l'envoi, le test échoue déjà sur le parent sans y manquer
+            # de se charger : le reste est à la CI.
+            continue
         if code != 0:
-            r.erreur("tests.regression", trad("{sha} « {sujet} » : son test de régression échoue sur le "
-                                              "correctif lui-même", sha=sha[:10], sujet=sujet))
+            _refuser_ou_admettre(ctx, r, sha, trad(
+                "{sha} « {sujet} » : son test de régression échoue sur le correctif lui-même", sha=sha[:10],
+                sujet=sujet), trad("y corriger le code ou le test"))
+
+
+# Le délai d'un rejeu quand l'adaptateur n'en dit rien, en secondes ; et le
+# code d'une commande qui l'a passé, celui de `timeout`.
+DELAI_D_UN_TEST, HORS_DELAI = 1800, 124
+
+
+def correctifs_de(projet, commits: list[dict]) -> list[dict]:
+    """Les correctifs de ces commits, sans les fusions."""
+    return [c for c in commits if len(c["parents"]) == 1 and est_correctif(projet, c["message"])]
+
+
+def _refuser_ou_admettre(ctx, r, sha: str, faute: str, remede: str) -> None:
+    """Le refus d'un correctif, avec l'issue qui lui reste (B-0521). Pas
+    encore poussé, il se refait. Poussé, un commit de plus n'y change rien,
+    le contrôle rejouant chaque correctif de la plage, et le refaire
+    demanderait un push forcé : seule une demande validée qui le nomme
+    l'admet, quelle que soit la faute (ADR-0182)."""
+    admise = _admis_par(ctx, sha)
+    if admise:
+        r.avertir("tests.regression", trad("{faute} ; admis par {id}, une demande validée qui nomme ce commit",
+                                           faute=faute, id=admise))
+    elif est_pousse(ctx.racine, sha):
+        r.erreur("tests.regression", trad("{faute}. Il est déjà poussé : un commit de plus n'y change rien, et le "
+                                          "refaire demanderait un push forcé. L'issue : une demande que l'humain "
+                                          "valide, qui nomme le commit {sha} et dit ce qui prouve la correction",
+                                          faute=faute, sha=sha[:10]))
+    else:
+        r.erreur("tests.regression", trad("{faute}. Il n'est pas encore poussé : le refaire avant l'envoi, {remede} "
+                                          "(`git commit --amend` si c'est le dernier commit, sinon `git reset --soft "
+                                          "{sha}~1`, puis recommiter)", faute=faute, remede=remede, sha=sha[:10]))
+
+
+def est_pousse(racine: Path, sha: str) -> bool:
+    """Une branche distante que ce clone connaît contient-elle ce commit ?"""
+    return bool(outils.git(racine, "for-each-ref", "--count=1", "--contains", sha, "refs/remotes", check=False).strip())
 
 
 # Un correctif qui ne touche aucun fichier qu'un adaptateur juge (D-0088).
@@ -1066,6 +1128,24 @@ def commande_regression(cap: dict, tests: list[str]) -> str:
     )
 
 
+def _lancer_en_groupe(commande: str, dossier: Path, delai: float) -> tuple[int, str]:
+    """Le code et la sortie d'une commande du shell ; au-delà du délai, elle
+    s'arrête avec tout ce qu'elle a lancé, que le shell seul arrêté laisserait
+    tourner, et sa sortie se ferait attendre d'autant."""
+    p = subprocess.Popen(commande, shell=True, cwd=dossier, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, text=True, errors="replace", start_new_session=True)
+    try:
+        sortie, _ = p.communicate(timeout=delai)
+    except BaseException:  # le délai, ou l'humain qui interrompt : dans sa session, elle n'en sait rien
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            # Un service qu'elle aurait détaché peut garder le tube ouvert.
+            p.communicate(timeout=5)
+        raise
+    return p.returncode, sortie
+
+
 def _executer_superpose(ctx, rev: str, fichiers: dict[str, str], commande: str, cap: dict) -> tuple[int, str] | None:
     """Exécute `commande` sur l'arbre de `rev`, où `fichiers` (chemin, texte)
     sont posés par-dessus, dans un worktree jetable. Rend le code de sortie
@@ -1090,9 +1170,10 @@ def _executer_superpose(ctx, rev: str, fichiers: dict[str, str], commande: str, 
             cible = arbre / t
             cible.parent.mkdir(parents=True, exist_ok=True)
             cible.write_text(contenu, encoding="utf-8")
-        p = subprocess.run(commande, shell=True, cwd=arbre, capture_output=True, text=True,
-                           timeout=cap.get("timeout", 1800))
-        return p.returncode, p.stdout + p.stderr
+        delai = cap.get("timeout", DELAI_D_UN_TEST)
+        if ctx.echeance is not None:
+            delai = min(delai, max(ctx.echeance - time.monotonic(), 0.1))
+        return _lancer_en_groupe(commande, arbre, delai)
     finally:
         outils.git_reussit(ctx.racine, "worktree", "remove", "--force", str(arbre))
         shutil.rmtree(atelier, ignore_errors=True)

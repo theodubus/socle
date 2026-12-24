@@ -56,7 +56,7 @@ commit, et en CI :
 flowchart LR
     A(["L'agent<br/>travaille"]) --> E1
     E1["<b>1. Pendant le tour</b><br/>hooks de l'agent<br/><br/>refuse une action<br/>irréversible, une référence<br/>inventée, une fin de tour<br/>aux contrôles rouges"] --> E2
-    E2["<b>2. Au commit, au push</b><br/>hooks git<br/><br/>juge ce qui part,<br/>trace les hooks de l'agent,<br/>arrête une fuite du privé"] --> E3
+    E2["<b>2. Au commit, au push</b><br/>hooks git<br/><br/>juge ce qui part,<br/>trace les hooks de l'agent"] --> E3
     E3["<b>3. Sur GitHub</b><br/>la CI<br/><br/>rejoue tout contre la base,<br/>et l'auto-test du socle<br/>si son moteur a changé"] --> F(["Fusion"])
 ```
 
@@ -142,16 +142,13 @@ PYTHONPATH=/tmp/socle python3 -m socle install --target . --owner @<propriétair
 | --- | --- |
 | `--adoption` | équipe un projet existant : les constats présents des contrôles qui échouent sont consignés et passent en avertissement, tout constat nouveau échoue, et la liste ne peut que se réduire |
 | `--mutation-caps <fichier>` | reprend des plafonds de mutation déjà mesurés (une table `[mutation.caps]` en TOML) au lieu de poser ces modules « à mesurer » |
-| `--private compagnon` | ajoute une mémoire privée, dans un dépôt privé à part |
-| `--review lots` | exige la relecture de l'humain avant toute publication |
 | `--language en` | mémoire et messages en anglais |
 | `--adapter <nom>` | impose le langage au lieu de le déduire : un adaptateur maintenu, ou le chemin du fichier d'un adaptateur propre au projet (`.toml`), jugé par le contrat des adaptateurs avant d'être posé |
 | `--human <nom>` | le nom de l'humain, qui signe les réponses que l'agent relaie ; par défaut son nom git, sauf en session cloud, où l'identité git est celle de l'agent |
 
 L'installeur termine par les étapes suivantes, chacune avec sa commande.
 Il rend 0 quand l'installation a réussi, même si un geste de l'humain
-l'attend (l'approbation de ses fichiers protégés, la mise en place d'un
-dépôt privé), 1 quand un autre contrôle échoue, et 2 quand il refuse
+l'attend (l'approbation de ses fichiers protégés), 1 quand un autre contrôle échoue, et 2 quand il refuse
 d'installer (un langage qu'il ne reconnaît pas, par exemple). Son audit
 lance les contrôles, pas la compilation ni les tests de l'adaptateur :
 `python3 .socle/socle verify --fast` les lance, avant le premier commit.
@@ -199,7 +196,7 @@ hooks git et la CI le contrôlent alors.
 
 ## État
 
-Version <!-- valeur:version -->0.3.2<!-- /valeur -->, en développement.
+Version <!-- valeur:version -->0.3.3<!-- /valeur -->, en développement.
 Le numéro dit s'il faut mettre à jour : le dernier chiffre monte pour des
 corrections qui peuvent attendre, le deuxième quand la mise à jour vaut la
 peine ; un projet en retard le dit au démarrage d'une session.

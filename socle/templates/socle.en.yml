@@ -40,22 +40,12 @@ jobs:
           python-version: "3.12"
 
       # The project's roadmap (`socle roadmap`) in the run's summary, readable
-      # on GitHub without an agent. Before the private memory: nothing private
-      # goes into it. It informs: its failure does not fail the CI.
+      # on GitHub without an agent. It informs: its failure does not fail the
+      # CI.
       - name: Project roadmap
         continue-on-error: true
         run: python3 .socle/socle roadmap --format markdown >> "$GITHUB_STEP_SUMMARY"
 @@ETAPES_ADAPTATEUR@@
-      # Companion mode: the private memory, at the commit of the lock, with a
-      # deploy key. Without the secrets (pull request from a fork), it stays
-      # unavailable and the checks say so. Encrypted mode: the project adds
-      # here the unlocking of its tool (git-crypt unlock…).
-      - name: Private memory
-        if: hashFiles('.socle/private.lock') != ''
-        env:
-          SOCLE_PRIVE_DEPOT: ${{ secrets.SOCLE_PRIVE_DEPOT }}
-          SOCLE_PRIVE_CLE: ${{ secrets.SOCLE_PRIVE_CLE }}
-        run: python3 .socle/socle private recover
       - name: Socle
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

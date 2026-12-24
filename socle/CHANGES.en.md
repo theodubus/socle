@@ -19,6 +19,92 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.3.3 — 2026-12-24
+
+## 2026-12-23-p — A renamed default branch no longer misleads the engine under a recent git
+
+Since its version 2.48, `git fetch` notes the default branch of the remote repository by itself, but does not correct that
+note when the branch changes its name. The engine believed it, and its checks failed on a branch that was gone. It now takes
+a branch that exists.
+
+To do: nothing.
+
+## 2026-12-23-o — The session that handed over no longer stays in the list, and the guard no longer takes its commits for another's
+
+Two defects of the handoff, seen by a human. The session that had written the handoff stayed in their list when the
+platform wrongly credited it with unpushed work, or when it still waited for a CI or a reminder: the next one now takes
+over that wait and archives it, with all the earlier ones that handed over. Only a turn or a computation still running there
+keeps them, until it finishes, a recurring task the human gave them, or work they asked of them since.
+
+And a request to resume could be refused as if another session had worked: it was enough that the previous session had
+committed between writing its handoff and committing it, once its branch was merged and deleted.
+
+To do: nothing.
+
+## 2026-12-23-n — The CI of a private project can run in a public copy of its code
+
+GitHub counts the CI minutes of a private repository, not those of a public one. A project can now
+stay private, memory and history included, and push its code alone to a public repository, where
+its tests and the socle's self-test run; the private repository only runs the checks, one to two
+minutes per push. The human says what may leave, in the policy, and nothing leaves without their
+approval; everything else stays, and what leaves is read again before it does. The agent reads the
+verdict of both halves with `socle public-copy result --wait`. The guide says when to choose this
+way and its steps, “A public copy for the CI of a private project”.
+
+The CI of a project whose default branch is named neither `main` nor `master` now recognises it too:
+it judges the first push of a branch from there, instead of without a base.
+
+To do: nothing; a project that declares no copy keeps its CI as it is.
+
+## 2026-12-23-m — A fix is judged before it leaves, and an approved request always admits it
+
+A fix delivers a test that fails on the commit before, which only the CI checked. Refused there, it
+was already pushed, with no way out: one more commit changes nothing, redoing it takes a forced
+push, and an approved request admitted it in two cases only. JustCook had to publish its branch
+again, with the human's agreement, to get out of it.
+
+The hook before the push now replays the tests of the fixes about to leave, three minutes at most,
+and refuses the one the CI would refuse, while the commit can still be redone. Each commit is
+judged only once: pushed again as it is, it leaves, and the CI decides. Once pushed, a request that
+the human approves and that names the commit admits it, whatever the fault. The refusal says which
+of the two ways out applies. A pull request already blocked by `tests.regression` is freed that way.
+
+To do: nothing.
+
+## 2026-12-23-l — A cloud session that opens is named with the agent's first action
+
+The name of a session (status, time, repository, subject) was only set if the agent loaded the
+`socle-resume` skill: some sessions worked for a long time without it, or until the end. The
+start-up state now asks for it at the top, with the command and the identifier of the session.
+
+To do: nothing.
+
+## 2026-12-23-k — The private memory, in a second repository or encrypted, is removed from the socle
+
+The two private memory modes (`[private] mode` of the policy) are gone: their commands, their
+checks, their page in the guide and the `socle-private-memory` skill go with them. No known
+project used them, and the second repository did not work in a cloud session. A project that keeps
+one loses nothing: the installer refuses to update it, and the `prive.mode-retire` check says what
+to do with it.
+
+The list of private terms stays, for a private repository whose code may become public. It lives
+in `.socle/private-terms.txt`, and `prive.fuites` refuses a changed file that contains one of its
+terms, outside the memory and the agent's instructions. Commit messages and pull requests are no
+longer judged: those of a private repository stay private. The review before publication (`socle
+reviewed`) goes too.
+
+To do: nothing; the update removes the skill itself, a protected file its request already cites.
+
+## 2026-12-23-j — The agent can arm GitHub's auto-merge, where it is allowed to merge
+
+Under a policy that allows the agent to merge, the hook lets through, in a cloud session, the
+request for the auto-merge of its pull request, and its cancellation: GitHub then merges by
+itself once the checks it requires are green. The hook reads the head of the pull request from
+GitHub, and refuses if it is not the last commit the agent pushed. The direct merge stays, and
+nothing changes under another policy.
+
+To do: nothing.
+
 # 0.3.2 — 2026-12-23
 
 ## 2026-12-23-c — A new session finds the project's private memory again, or says how

@@ -8,8 +8,7 @@ Le format est décrit dans `engine/socle/FORMAT.md`. En bref :
 - un identifiant est stable : `F-0001` (fait), `B-0001` (besoin),
   `T-0001` (tâche), `L-0001` (lot), `JA-0001` (jalon), `ADR-0001`
   (décision), `D-0001` (demande), `J-2026-10-10-A` (journal), `C-0001`
-  (consigne de l'humain) ; préfixé de `P` dans la zone privée (`PF-0001`,
-  `PJ-…`).
+  (consigne de l'humain).
 
 Ce module ne juge rien : il lit. Les contrôles vivent dans `controles_memoire`.
 """
@@ -40,12 +39,12 @@ TYPES = {
 BACKLOG = ("B", "T", "L", "JA")
 FORMES = {"B": "besoin", "T": "tache", "L": "lot", "JA": "jalon"}
 COUCHES = ("canonique", "actif", "consignes", "decisions", "journal", "backlog", "demandes", "passation")
-ZONES = ("publique", "privee")
+ZONES = ("publique",)
 
 # Un identifiant, où qu'il soit. La forme du numéro est vérifiée après coup :
 # `J-` exige une date et une lettre, les autres quatre chiffres.
 ID_RE = re.compile(
-    r"(?<![\w-])(?P<prive>P?)(?P<type>ADR|JA|F|B|T|L|D|J|C)-"
+    r"(?<![\w-])(?P<type>ADR|JA|F|B|T|L|D|J|C)-"
     r"(?P<num>\d{4}(?:-\d{2}-\d{2}-[A-Z]{1,2})?)(?![\w-])"
 )
 NUM_JOURNAL = re.compile(r"^\d{4}-\d{2}-\d{2}-[A-Z]{1,2}$")
@@ -55,14 +54,11 @@ NUM_SIMPLE = re.compile(r"^\d{4}$")
 # comme en CommonMark : « C# » garde le sien (B-0203).
 TITRE_RE = re.compile(r"^(?P<niveau>#{1,6})\s+(?P<reste>.*?)(?:\s+#+)?\s*$")
 ENTETE_ENTREE = re.compile(
-    r"^(?P<id>P?(?:ADR|JA|F|B|T|L|D|J|C)-[\d-]+[A-Z]{0,2})\s*[—–-]\s*(?P<titre>.+)$"
+    r"^(?P<id>(?:ADR|JA|F|B|T|L|D|J|C)-[\d-]+[A-Z]{0,2})\s*[—–-]\s*(?P<titre>.+)$"
 )
 # Un titre qui commence comme une entrée, lisible ou non.
-TITRE_D_ENTREE = re.compile(r"^P?(?:ADR|JA|F|B|T|L|D|J|C)-\d")
+TITRE_D_ENTREE = re.compile(r"^(?:ADR|JA|F|B|T|L|D|J|C)-\d")
 ENTETE_FICHIER = re.compile(r"<!--\s*socle\s*:(?P<corps>.*?)-->")
-# La liste des termes privés n'est pas un fichier de mémoire : son en-tête est
-# celui d'un texte brut, et la dit lisible comme l'autre.
-ENTETE_TERMES = "# socle: termes privés"
 CLOTURE_CODE = re.compile(r"^\s*(```|~~~)")
 
 # Statuts lisibles par machine, sous leur forme canonique (sans accents).
@@ -80,25 +76,12 @@ RESUME_DE_CONSIGNE = 120
 # clos, à l'écart des ouverts.
 DOSSIER_CLOS = "closed"
 
-# Une entrée publique basculée dans la mémoire privée : elle garde
-# son identifiant, pour que les renvois restent valides, et perd son titre et
-# son texte, repris par une copie privée qui cite `depuis : <identifiant>`.
-TITRE_BASCULEE = langue.TEXTES["titre-basculee"]["fr"]
-TEXTE_BASCULEE = langue.TEXTES["texte-basculee"]["fr"]
-
-
-# La mémoire et sa zone privée (même arborescence).
 DOSSIER = config.FORMAT_ACTUEL.memoire
-DOSSIER_PRIVE = config.FORMAT_ACTUEL.prive
 SUFFIXE_REPONSE = config.FORMAT_ACTUEL.reponse
 
 
 def est_memoire(chemin: str) -> bool:
     return chemin.startswith(DOSSIER + "/")
-
-
-def est_prive(chemin: str) -> bool:
-    return chemin.startswith(DOSSIER_PRIVE + "/")
 
 
 def est_reponse(chemin: str) -> bool:
@@ -127,55 +110,17 @@ def nom_de_fichier(titre: str) -> str:
     return s[:50].rstrip("-") or "sans-titre"
 
 
-def hors_zone_privee(chemin: str) -> str:
-    """Un chemin de la zone privée, relatif à elle (son chemin dans le dépôt
-    privé) ; inchangé hors de la zone privée."""
-    return chemin[len(DOSSIER_PRIVE) + 1:] if est_prive(chemin) else chemin
-
-
-def lisible(texte: str | None) -> bool:
-    """Un fichier de mémoire se lit en clair quand sa première ligne non vide
-    porte l'en-tête du socle ; chiffré, il ne se lit pas. La liste des termes
-    privés se reconnaît au sien."""
-    for ligne in (texte or "").splitlines():
-        if ligne.strip():
-            return bool(ENTETE_FICHIER.search(ligne)) or ligne.lstrip().startswith(ENTETE_TERMES)
-    return False
-
-
-def fichiers_compagnon(racine: Path) -> list[str]:
-    """Les fichiers du clone du dépôt privé (mode compagnon), que le dépôt
-    public ignore : `git ls-files` ne les voit pas."""
-    import os
-
-    p = racine / config.FORMAT_ACTUEL.prive
-    if not (p / ".git").exists():
-        return []
-    res = []
-    for dossier, sous, noms in os.walk(p):
-        sous[:] = [s for s in sous if s != ".git"]
-        res += [str((Path(dossier) / n).relative_to(racine)).replace(os.sep, "/") for n in noms]
-    return sorted(res)
-
-
 def id_valide(type_: str, num: str) -> bool:
     if type_ == "J":
         return bool(NUM_JOURNAL.match(num))
     return bool(NUM_SIMPLE.match(num))
 
 
-def sans_identifiant_prive(texte: str) -> str:
-    """Un texte destiné à un journal public, chaque identifiant privé remplacé
-    par ce qu'il est."""
-    return ID_RE.sub(lambda m: trad("(entrée privée)") if m["prive"] and id_valide(m["type"], m["num"]) else m.group(0),
-                     texte)
-
-
-def decouper_id(ident: str) -> tuple[bool, str, str] | None:
+def decouper_id(ident: str) -> tuple[str, str] | None:
     m = ID_RE.fullmatch(ident)
     if not m or not id_valide(m["type"], m["num"]):
         return None
-    return bool(m["prive"]), m["type"], m["num"]
+    return m["type"], m["num"]
 
 
 def fichier_journal(dossier: Path, mois: str, budget: int | None = None, ajout: int = 0) -> Path:
@@ -402,7 +347,6 @@ def references(valeur: str) -> list[tuple[str, str]]:
 class Entree:
     id: str
     type: str
-    prive: bool
     titre: str
     barre: bool
     meta: dict[str, str]
@@ -428,16 +372,6 @@ class Entree:
     @property
     def archivee(self) -> bool:
         return self.parent is not None
-
-    @property
-    def basculee(self) -> bool:
-        """Une entrée publique dont le contenu est passé dans la mémoire privée."""
-        return "basculee" in self.meta
-
-    @property
-    def depuis(self) -> list[str]:
-        """Les entrées publiques que cette copie privée reprend."""
-        return [c for t, c in self.refs("depuis") if t == "id"]
 
     @property
     def anciens(self) -> list[str]:
@@ -472,15 +406,10 @@ def couche_attendue(chemin: str) -> str | None:
     if not est_memoire(chemin) or not chemin.endswith(".md"):
         return None
     f = config.FORMAT_ACTUEL
-    prive = est_prive(chemin)
-    if prive:  # la zone privée reprend la même arborescence
-        chemin = f.memoire + "/" + hors_zone_privee(chemin)
     if chemin.startswith(f.archives + "/") or chemin == f.memoire + "/README.md":
         return None
-    # La passation se lit sur toutes les branches distantes, de tout clone :
-    # publique seule, jamais dans la zone privée.
     if chemin == f.passation:
-        return "inconnue" if prive else "passation"
+        return "passation"
     for couche, lieu in (("canonique", f.canonique), ("actif", f.actif), ("consignes", f.consignes)):
         if chemin == lieu:
             return couche
@@ -548,7 +477,7 @@ def analyser(chemin: str, texte: str) -> FichierMemoire:
             if TITRE_D_ENTREE.match(reste):
                 f.illisibles.append((i, reste))
             continue
-        prive, type_, _ = morceaux
+        type_ = morceaux[0]
         titre = m["titre"].strip()
         barre = titre.startswith("~~") and titre.endswith("~~") and len(titre) > 4
         bloc = lignes[i - 1 : fin]
@@ -564,7 +493,6 @@ def analyser(chemin: str, texte: str) -> FichierMemoire:
         e = Entree(
             id=m["id"],
             type=type_,
-            prive=prive,
             titre=titre.strip("~").strip() if barre else titre,
             barre=barre,
             meta=parser_meta(meta_lignes),
@@ -589,7 +517,6 @@ class Memoire:
     racine: Path
     rev: str | None
     fichiers: dict[str, FichierMemoire] = field(default_factory=dict)
-    illisibles: list[str] = field(default_factory=list)  # privés, chiffrés ici
     # Les demandes qui ont leur réponse, par le chemin de la demande : un sujet
     # qui en attend une est prêt une fois qu'elle est répondue (D-0064).
     repondues: set[str] = field(default_factory=set)
@@ -598,7 +525,7 @@ class Memoire:
     def charger(cls, racine: Path, rev: str | None = None) -> "Memoire":
         mem = cls(racine=racine, rev=rev)
         if rev is None:
-            chemins = sorted(set(outils.fichiers_courants(racine)) | set(fichiers_compagnon(racine)))
+            chemins = sorted(outils.fichiers_courants(racine))
         else:
             chemins = outils.fichiers_a(racine, rev)
         mem.repondues = {demande_de_reponse(c) for c in chemins if est_reponse(c)}
@@ -609,9 +536,6 @@ class Memoire:
         for c in chemins:
             texte = textes.get(c) if rev is not None else outils.lire_a(racine, rev, c)
             if texte is None:
-                continue
-            if est_prive(c) and not lisible(texte):
-                mem.illisibles.append(c)
                 continue
             mem.fichiers[c] = analyser(c, texte)
         return mem
@@ -644,19 +568,18 @@ class Memoire:
         désormais."""
         return self.entree(ident) or self.anciens().get(ident)
 
-    def prochain_id(self, type_: str, prive: bool = False, date: str | None = None,
+    def prochain_id(self, type_: str, date: str | None = None,
                     pris_ailleurs: set[str] = frozenset()) -> str:
         """Le prochain identifiant libre d'un type. Calculé, jamais deviné :
         deux sessions qui devinent tombent sur le même. `pris_ailleurs` : ceux
         que d'autres branches ont déjà pris. Un ancien numéro reste pris."""
-        return prochain_libre(type_, set(self.definitions()) | set(self.anciens()) | set(pris_ailleurs), prive,
-                              date)
+        return prochain_libre(type_, set(self.definitions()) | set(self.anciens()) | set(pris_ailleurs), date)
 
 
-def prochain_libre(type_: str, pris: set[str], prive: bool = False, date: str | None = None) -> str:
+def prochain_libre(type_: str, pris: set[str], date: str | None = None) -> str:
     """Le premier identifiant d'un type que `pris` ne contient pas : le
     numéro qui suit le plus grand, ou la lettre suivante du jour."""
-    prefixe = ("P" if prive else "") + type_ + "-"
+    prefixe = type_ + "-"
     if type_ == "J":
         if date is None:
             raise ValueError(trad("un identifiant de journal exige une date"))
@@ -672,12 +595,12 @@ def prochain_libre(type_: str, pris: set[str], prive: bool = False, date: str | 
 
 
 def rang_au_journal(ident: str) -> tuple[str, int, str]:
-    """Où se range une entrée du journal, publique ou privée : par sa date,
+    """Où se range une entrée du journal : par sa date,
     puis par sa lettre dans l'ordre où `_lettres` les donne, `Z` avant `AA`.
     Triés comme du texte, les identifiants mettaient `Z` après `AD` : dès la
     vingt-septième entrée d'une journée, l'état donnait celle du matin pour
     la dernière (B-0510)."""
-    date, _, lettre = ident.lstrip("P")[2:].rpartition("-")
+    date, _, lettre = ident[2:].rpartition("-")
     return date, len(lettre), lettre
 
 
@@ -702,7 +625,7 @@ def _lettres():
 # Ça ne prouve pas qu'on a compris ; ça prouve qu'on a lu, et quelle version.
 
 CITATION_RE = re.compile(
-    r"(?<![\w-])(?P<id>P?(?:ADR|JA|F|B|T|L|D|J|C)-\d{4}(?:-\d{2}-\d{2}-[A-Z]{1,2})?)@(?P<empreinte>[0-9a-f]{8})(?![\w-])"
+    r"(?<![\w-])(?P<id>(?:ADR|JA|F|B|T|L|D|J|C)-\d{4}(?:-\d{2}-\d{2}-[A-Z]{1,2})?)@(?P<empreinte>[0-9a-f]{8})(?![\w-])"
 )
 INDEX_RE = re.compile(r"(?<![\w-])(?P<index>decisions|backlog)@(?P<empreinte>[0-9a-f]{8})(?![\w-])")
 INDEX_TYPES = {"decisions": ("ADR",), "backlog": BACKLOG}
@@ -743,7 +666,7 @@ def lignes_index(mem: "Memoire", index: str, sauf: set[str] = frozenset()) -> li
     """Une ligne par entrée : décisions en vigueur ou non, backlog non clos."""
     res = []
     for e in mem.entrees(INDEX_TYPES[index]):
-        if e.archivee or e.basculee or e.id in sauf:
+        if e.archivee or e.id in sauf:
             continue
         if index == "backlog" and e.statut in BACKLOG_CLOS:
             continue
@@ -801,7 +724,7 @@ def pour_l_humain(e: Entree) -> bool:
 def type_d_id(ident: str) -> str | None:
     """Le type d'un identifiant (`T`, `JA`…), `None` s'il n'en est pas un."""
     morceaux = decouper_id(ident)
-    return morceaux[1] if morceaux else None
+    return morceaux[0] if morceaux else None
 
 
 # Ce que chaque forme attend par `après` (D-0123, point 2) : un besoin, des
@@ -1032,13 +955,13 @@ class Ordre:
 class Graphe:
     """Ce que les entrées du backlog attendent, lu une fois sur leurs
     `après` : l'ordre que l'état dit (`ordre`) et la suite du projet
-    (`socle roadmap`) le calculent de même. Une entrée archivée ou basculée
-    en privé n'y est pas ; sa copie privée, si elle se lit, y est."""
+    (`socle roadmap`) le calculent de même. Une entrée archivée n'y est
+    pas."""
 
     def __init__(self, mem: "Memoire"):
         self.mem = mem
-        self.entrees = {e.id: e for e in mem.entrees(BACKLOG) if not e.archivee and not e.basculee}
-        self.demandes = {e.id: e for e in mem.entrees("D") if not e.basculee}
+        self.entrees = {e.id: e for e in mem.entrees(BACKLOG) if not e.archivee}
+        self.demandes = {e.id: e for e in mem.entrees("D")}
         self.ouverts = sorted(i for i in self.entrees if self.ouvert(i))
 
     def ouvert(self, i: str) -> bool:
@@ -1250,12 +1173,10 @@ def attendus_des_jalons(g: Graphe) -> set[str]:
 
 def reserve(g: Graphe) -> list[Entree]:
     """Les besoins de la réserve, par identifiant : ouverts, qu'aucun jalon
-    ouvert ne nomme dans son `après`, ni sous l'identifiant public d'où
-    vient une copie privée (`depuis`). La seule définition : la feuille de
+    ouvert ne nomme dans son `après`. La seule définition : la feuille de
     route, l'état et le contrôle de la réserve la lisent."""
     attendus = attendus_des_jalons(g)
-    return [g.entrees[i] for i in g.ouverts if est_besoin(g.entrees[i]) and i not in attendus
-            and not any(d in attendus for d in g.entrees[i].depuis)]
+    return [g.entrees[i] for i in g.ouverts if est_besoin(g.entrees[i]) and i not in attendus]
 
 
 def raison_de_reserve(e: Entree) -> str:
@@ -1264,56 +1185,55 @@ def raison_de_reserve(e: Entree) -> str:
     return nettoyer(e.meta.get("reserve", ""))
 
 
-def _numero_de_lot(ident: str, prive: bool) -> int | None:
+def _numero_de_lot(ident: str) -> int | None:
     m = ID_RE.fullmatch(nettoyer(ident))
-    if m is None or m["type"] != "L" or bool(m["prive"]) != prive or not NUM_SIMPLE.match(m["num"]):
+    if m is None or m["type"] != "L" or not NUM_SIMPLE.match(m["num"]):
         return None
     return int(m["num"])
 
 
 def tri_de(e: Entree) -> int | None:
-    """Le numéro du lot que nomme le `trié` d'un besoin, dans sa zone ;
-    `None` sans lui."""
-    return _numero_de_lot(e.meta.get("trie", ""), e.prive)
+    """Le numéro du lot que nomme le `trié` d'un besoin ; `None` sans
+    lui."""
+    return _numero_de_lot(e.meta.get("trie", ""))
 
 
-def _lots(mem: "Memoire", prive: bool) -> dict[int, Entree]:
-    """Les lots d'une zone, archivés compris, par numéro."""
+def _lots(mem: "Memoire") -> dict[int, Entree]:
+    """Les lots, archivés compris, par numéro."""
     res: dict[int, Entree] = {}
     for e in mem.entrees("L"):
-        n = _numero_de_lot(e.id, prive)
+        n = _numero_de_lot(e.id)
         if n is not None:
             res.setdefault(n, e)
     return res
 
 
-def plus_haut_lot(mem: "Memoire", prive: bool = False) -> int:
-    """Le numéro du plus haut lot d'une zone, ouvert ou clos ; 0 sans lot."""
-    return max(_lots(mem, prive), default=0)
+def plus_haut_lot(mem: "Memoire") -> int:
+    """Le numéro du plus haut lot, ouvert ou clos ; 0 sans lot."""
+    return max(_lots(mem), default=0)
 
 
-def tri_a_ecrire(mem: "Memoire", prive: bool = False) -> str | None:
-    """Le `trié` qu'un tri écrit maintenant : le plus haut identifiant de lot
-    de la zone ; `None` sans lot."""
-    n = plus_haut_lot(mem, prive)
-    return f"{'P' if prive else ''}L-{n:04d}" if n else None
+def tri_a_ecrire(mem: "Memoire") -> str | None:
+    """Le `trié` qu'un tri écrit maintenant : le plus haut identifiant de
+    lot ; `None` sans lot."""
+    n = plus_haut_lot(mem)
+    return f"L-{n:04d}" if n else None
 
 
 def a_placer(g: Graphe) -> list[Entree]:
     """Les besoins de la réserve à trier, quand un jalon est ouvert : sans
     raison, ou avec `LOTS_SANS_TRI` lots clos ou plus d'un numéro supérieur
-    à leur `trié` (sans lui, tous les lots clos de leur zone comptent). Un
+    à leur `trié` (sans lui, tous les lots clos comptent). Un
     besoin pour l'humain ne se trie pas : « Pour toi » le montre."""
     if not jalons_ouverts(g):
         return []
-    clos = {p: [n for n, e in _lots(g.mem, p).items() if e.statut in BACKLOG_CLOS and not e.basculee]
-            for p in (False, True)}
+    clos = [n for n, e in _lots(g.mem).items() if e.statut in BACKLOG_CLOS]
     return [e for e in reserve(g) if not pour_l_humain(e)
-            and (not raison_de_reserve(e) or sum(n > (tri_de(e) or 0) for n in clos[e.prive]) >= LOTS_SANS_TRI)]
+            and (not raison_de_reserve(e) or sum(n > (tri_de(e) or 0) for n in clos) >= LOTS_SANS_TRI)]
 
 
 def a_trier_au_lot(places: list[Entree]) -> list[Entree]:
-    """Parmi des besoins à placer d'une même zone, ceux que la clôture
+    """Parmi des besoins à placer, ceux que la clôture
     d'un lot trie : les `TRIES_PAR_LOT` plus anciens, sans raison d'abord,
     puis par `trié` croissant (sans lui, le plus ancien), puis par
     identifiant (B-0390). Le tri entier qu'exige la clôture d'un jalon ne
@@ -1321,57 +1241,48 @@ def a_trier_au_lot(places: list[Entree]) -> list[Entree]:
     return sorted(places, key=lambda e: (bool(raison_de_reserve(e)), tri_de(e) or 0, e.id))[:TRIES_PAR_LOT]
 
 
-def comment_ranger(g: Graphe, prive: bool = False) -> str:
-    """Les deux façons de ranger un besoin de la zone `prive` : dans un jalon
-    ouvert, qu'un besoin public ne nomme que public, ou en réserve, avec sa
-    raison et le `trié` à écrire."""
-    jalons = [j for j in jalons_ouverts(g) if prive or not g.entrees[j].prive]
+def comment_ranger(g: Graphe) -> str:
+    """Les deux façons de ranger un besoin : dans un jalon ouvert, ou en
+    réserve, avec sa raison et le `trié` à écrire."""
+    jalons = jalons_ouverts(g)
     return trad("l'ajouter à l'`après` d'un jalon ouvert{jalons}, ou écrire sur sa ligne de métadonnées {champs}",
-                jalons=f" ({', '.join(jalons[:3])})" if jalons else "", champs=champs_de_reserve(g.mem, prive))
+                jalons=f" ({', '.join(jalons[:3])})" if jalons else "", champs=champs_de_reserve(g.mem))
 
 
-def champs_de_reserve(mem: "Memoire", prive: bool = False) -> str:
-    """Ce qu'un tri écrit maintenant sur la ligne d'un besoin de la zone
-    `prive` gardé en réserve : sa raison, et le `trié` du plus haut lot,
-    s'il en est un."""
-    tri = tri_a_ecrire(mem, prive)
+def champs_de_reserve(mem: "Memoire") -> str:
+    """Ce qu'un tri écrit maintenant sur la ligne d'un besoin gardé en
+    réserve : sa raison, et le `trié` du plus haut lot, s'il en est un."""
+    tri = tri_a_ecrire(mem)
     return trad("`réserve : <raison> · trié : {tri}`", tri=tri) if tri else trad("`réserve : <raison>`")
 
 
 # --------------------------------------------------------------------------
 # La revue de cap (B-0466) : l'entrée du journal qui la consigne porte le
-# champ `revue-de-cap`, le plus haut lot de chaque zone au moment de la
+# champ `revue-de-cap`, le plus haut lot au moment de la
 # revue, comme le `trié` d'un besoin de la réserve. Les lots clos au-delà
 # comptent ; à `[direction_review] every_batches`, la suivante est due.
 # --------------------------------------------------------------------------
 
 
-def lots_de_la_revue_de_cap(mem: "Memoire") -> dict[bool, int]:
-    """Par zone (`True` : la privée), le plus haut numéro de lot que nomme
-    un champ `revue-de-cap` du journal ; 0 sans lui."""
-    res = {False: 0, True: 0}
-    for e in mem.entrees("J"):
-        for t, c in e.refs("revue-de-cap"):
-            for prive in (False, True):
-                n = _numero_de_lot(c, prive) if t == "id" else None
-                if n is not None:
-                    res[prive] = max(res[prive], n)
-    return res
+def lot_de_la_revue_de_cap(mem: "Memoire") -> int:
+    """Le plus haut numéro de lot que nomme un champ `revue-de-cap` du
+    journal ; 0 sans lui."""
+    return max((_numero_de_lot(c) or 0 for e in mem.entrees("J") for t, c in e.refs("revue-de-cap") if t == "id"),
+               default=0)
 
 
 def lots_clos_depuis_la_revue_de_cap(mem: "Memoire") -> list[Entree]:
-    """Les lots clos (`fait`), non basculés, dont le numéro dépasse, dans
-    leur zone, le plus haut lot que nomme un champ `revue-de-cap` du
-    journal ; sans lui, tous les lots clos de la zone."""
-    depuis = lots_de_la_revue_de_cap(mem)
-    return [e for prive in (False, True) for n, e in sorted(_lots(mem, prive).items())
-            if n > depuis[prive] and e.statut == "fait" and not e.basculee]
+    """Les lots clos (`fait`) dont le numéro dépasse le plus haut lot que
+    nomme un champ `revue-de-cap` du journal ; sans lui, tous les lots
+    clos."""
+    depuis = lot_de_la_revue_de_cap(mem)
+    return [e for n, e in sorted(_lots(mem).items()) if n > depuis and e.statut == "fait"]
 
 
 def valeur_de_revue_de_cap(mem: "Memoire") -> str | None:
     """Ce qu'écrit le champ `revue-de-cap` d'une revue tenue maintenant :
-    le plus haut lot de chaque zone ; `None` sans lot."""
-    return ", ".join(i for i in (tri_a_ecrire(mem, p) for p in (False, True)) if i) or None
+    le plus haut lot ; `None` sans lot."""
+    return tri_a_ecrire(mem)
 
 
 # Où en est ce qu'un lot attend, tel que l'état le dit ; une tâche close ou

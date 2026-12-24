@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from socle import VERSION, config, fingerprint as empreinte, language as langue, messages, mutation, utils as outils
-from socle import verification
+from socle import public_copy as copie_publique, verification
 from socle.messages import a_traduire, trad
 from socle.report import en_echec_dans
 from socle.templates import DOSSIER as MODELES, gabarit
@@ -469,19 +469,6 @@ def rafraichir_copie(cible: Path, chemin: str, base: str | None, connus: Adaptat
                  nom=chemin, base=base)]
 
 
-def politique_privee(texte: str, mode: str, relecture: str | None, demandes: bool) -> str:
-    """La politique du gabarit, avec la mémoire privée choisie à
-    l'installation au lieu de son exemple en commentaire."""
-    bloc = f'[private]\nmode = "{mode}"\n'
-    if relecture:
-        bloc += f'review = "{relecture}"\n'
-    bloc += f"requests = {'true' if demandes else 'false'}\n"
-    debut = texte.index("# [private]\n")
-    fin = texte.find("\n\n", debut)
-    fin = len(texte) if fin == -1 else fin + 1
-    return texte[:debut] + bloc + texte[fin:]
-
-
 def _balayage_planifie(cible: Path, texte_adaptateur: str, autres: list[str] = ()) -> tuple[bool, str]:
     """(poser, ce qu'en dit le journal) : le workflow de mutation se pose
     quand un adaptateur déclare un balayage, sauf si un workflow du projet
@@ -490,6 +477,9 @@ def _balayage_planifie(cible: Path, texte_adaptateur: str, autres: list[str] = (
             if "command" in (c := tomllib.loads(x).get("capabilities", {}).get("mutation", {}))]
     if not caps:
         return False, ""
+    if copie_publique.declaree(config.Projet.charger(cible)):
+        return False, trad("balayage de mutation non planifié : dans un projet à copie publique, il prendrait des "
+                           "heures de minutes privées")
     flux = sorted(str(p.relative_to(cible)).replace(os.sep, "/") for p in (cible / ".github/workflows").glob("*")
                   if p.is_file()) if (cible / ".github/workflows").is_dir() else []
     if mutation.WORKFLOW in flux:
@@ -645,6 +635,30 @@ def politique_d_avant(cible: Path, dossier_moteur: str) -> str | None:
     return None
 
 
+def politique_de_la_copie(texte: str, depot: str, motifs: list[str]) -> str:
+    """La politique, avec la copie publique que l'humain choisit : sa section
+    récrite, ou ajoutée à la fin ; rien d'autre n'y change."""
+    m = re.search(rf"(?m)^\[{copie_publique.SECTION}\][ \t]*$", texte)
+    avant, apres = texte, ""
+    if m:
+        suivante = re.search(r"(?m)^\[", texte[m.end():])
+        avant, apres = texte[:m.start()], texte[m.end() + suivante.start():] if suivante else ""
+    commentaire = trad("# La copie publique du code, où tourne la CI (le guide, « Une copie publique pour la CI\n"
+                       "# d'un projet privé ») : le dépôt qui la reçoit, et ce qui a le droit d'y partir.")
+    lignes = [f"[{copie_publique.SECTION}]", *commentaire.splitlines(), f"repo = {json.dumps(depot)}", "paths = [",
+              *(f"  {json.dumps(m_, ensure_ascii=False)}," for m_ in motifs), "]"]
+    return avant.rstrip("\n") + "\n\n" + "\n".join(lignes) + "\n" + (f"\n{apres}" if apres else "")
+
+
+def refus_de_la_copie(cible: Path, depot: str, motifs: list[str]) -> str | None:
+    """Pourquoi cette copie publique ne se déclare pas ; `None` si rien ne
+    s'y oppose. Se demande avant que rien ne s'écrive."""
+    projet = config.Projet.charger(cible)
+    projet.politique = {**projet.politique, copie_publique.SECTION: {"repo": depot, "paths": motifs}}
+    fautes = copie_publique.fautes(projet, outils.fichiers_courants(cible) if outils.est_depot(cible) else [])
+    return trad("copie publique : {fautes}", fautes=" ; ".join(fautes)) if fautes else None
+
+
 def lignes_changees(ecart: list[str]) -> list[str]:
     """Les lignes changées d'un diff unifié, avec leur signe : sans ses deux
     lignes d'en-tête, ses repères de bloc ni son contexte."""
@@ -738,7 +752,13 @@ def _refus_cible(cible: Path) -> str | None:
         # qu'à la racine du dépôt : posés plus bas, ils ne tireraient pas.
         return trad("{cible} n'est pas la racine du dépôt git ({haut}) ; le socle s'installe à la racine",
                     cible=cible, haut=haut)
-    return None
+    # Une mémoire privée que ce moteur ne lit plus : la mise à jour la ferait
+    # disparaître de l'état et des contrôles. Rien n'est posé (ADR-0178).
+    from socle import private as prive
+
+    garde = prive.modes_retires(config.Projet.charger(cible)) if (cible / config.FORMAT_ACTUEL.politique).is_file() \
+        else None
+    return prive.dire_les_modes_retires(garde) if garde else None
 
 
 # Les notes de version du moteur, dans son dossier `socle`, comme le guide :
@@ -1034,25 +1054,24 @@ def _consigner_installes(cible: Path, avant: tuple[dict[str, str], set[str]], an
     outils.ecrire(p, p.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + "\n".join(lignes) + "\n")
 
 
-def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict, prive: str | None,
-                         relecture: str | None, demandes_privees: bool,
+def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict,
                          langue_memoire: str | None, ch: config.Chemins,
                          plafonds: dict[str, dict] | None = None, source: str = "",
                          humain: str = "", autres: list[tuple[str, str]] = (),
                          connus: AdaptateursConnus | None = None,
-                         remplacer: tuple[str, str] | None = None) -> tuple[str, list[str]]:
+                         remplacer: tuple[str, str] | None = None,
+                         publique: tuple[str, list[str]] | None = None) -> tuple[str, list[str]]:
     """La politique, les adaptateurs et les garde-fous, posés s'ils manquent ;
     rend la langue de la mémoire. `autres` : (nom, texte) des adaptateurs des
     autres langages, posés dans `.socle/adapters/` (ADR-0051). `remplacer` :
     (texte, demande) qui remplace le principal en place, sur cette demande
     validée (ADR-0127). `connus` : à la
     mise à jour, ce que le projet a porté des adaptateurs maintenus ; une copie
-    qu'il n'a pas adaptée s'en rafraîchit (ADR-0052)."""
+    qu'il n'a pas adaptée s'en rafraîchit (ADR-0052). `publique` : le dépôt et
+    les motifs d'une copie publique, que l'humain demande (ADR-0181)."""
     journal = []
     neuf = not (cible / ch.politique).is_file()
     politique = gabarit("policy.toml", langue_memoire if langue_memoire and neuf else "fr")
-    if prive:
-        politique = politique_privee(politique, prive, relecture, demandes_privees)
     if langue_memoire and not (cible / ch.politique).is_file():
         politique = politique_langue(politique, langue_memoire)
     if neuf:
@@ -1061,22 +1080,6 @@ def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict, prive
     # celle que sa politique dit déjà.
     lg = langue_memoire if langue_memoire and not (cible / ch.politique).is_file() else (
         langue.du_projet(config.Projet.charger(cible)) if (cible / ch.politique).is_file() else "fr")
-    # Une mémoire privée demandée sur un projet déjà installé : la politique
-    # existe et se garde, mais c'est l'humain qui lance la commande, et sans
-    # sa section la mémoire privée resterait « non configurée ».
-    # Une section déjà là est un choix fait : elle ne se réécrit pas.
-    p_pol = cible / ch.politique
-    if prive and p_pol.is_file():
-        texte_pol = p_pol.read_text(encoding="utf-8")
-        if not re.search(r"(?m)^\[private\]\s*$", texte_pol):
-            if "# [private]\n" in texte_pol:
-                texte_pol = politique_privee(texte_pol, prive, relecture, demandes_privees)
-            else:
-                texte_pol = politique_privee(texte_pol.rstrip("\n") + "\n\n# [private]\n", prive, relecture,
-                                             demandes_privees)
-            p_pol.write_text(texte_pol, encoding="utf-8")
-            journal.append(trad("mémoire privée ajoutée à la politique ({prive}) : un changement protégé, à "
-                                "approuver", prive=prive))
     if ancien and (cible / ch.politique).is_file():
         ecart = diff_politique(cible)
         # Un écart que la mise à jour précédente a déjà montré, les lignes
@@ -1137,6 +1140,13 @@ def _poser_configuration(cible: Path, texte_adaptateur: str, ancien: dict, prive
                 if ecartes:
                     journal.append(trad("!! plafonds de {source} écartés, faute d'un module de ce nom qui porte du "
                                         "code : {liste}", source=source, liste=", ".join(ecartes)))
+    if publique:
+        p = cible / ch.politique
+        with messages.dans(lg):
+            outils.ecrire(p, politique_de_la_copie(p.read_text(encoding="utf-8"), *publique))
+        journal.append(trad("copie publique déclarée dans la politique ({depot}), un changement protégé à approuver ; "
+                            "ce qui partirait, à montrer à l'humain : `python3 .socle/socle public-copy files`",
+                            depot=publique[0]))
     poses, sortie = _poser_autres_adaptateurs(cible, autres, ch, connus)
     journal += sortie
     gf = cible / ch.garde_fous
@@ -1240,6 +1250,9 @@ def _poser_memoire(cible: Path, lg: str, nom_adaptateur: str, adoption: bool, ch
 # Le dossier des skills de Claude Code ; un autre agent les lit à ces
 # chemins, que les instructions donnent.
 SKILLS = ".claude/skills"
+# Ceux qu'une version d'avant posait et que le socle n'a plus : la mise à jour
+# les retire, avec leurs commandes qui n'existent plus.
+SKILLS_RETIRES = ("socle-private-memory",)
 
 
 def skills_du_socle(lg: str = "fr") -> dict[str, str]:
@@ -1253,12 +1266,20 @@ def poser_skills(cible: Path, lg: str = "fr") -> list[str]:
     """Les skills du socle, dans la langue de la mémoire : ses procédures
     rares, que l'agent charge sur leur description au lieu de les relire à
     chaque session (ADR-0034). Posés par l'installeur comme les hooks, et
-    remplacés à chaque mise à jour."""
+    remplacés à chaque mise à jour, qui retire ceux que le socle n'a plus."""
     noms = []
     for chemin, texte in skills_du_socle(lg).items():
         outils.ecrire(cible / chemin, texte)
         noms.append(chemin.rsplit("/", 2)[-2])
-    return [trad("skills du socle posés dans {dossier} : {noms}", dossier=SKILLS, noms=", ".join(noms))]
+    res = [trad("skills du socle posés dans {dossier} : {noms}", dossier=SKILLS, noms=", ".join(noms))]
+    for nom in SKILLS_RETIRES:
+        fichier = cible / SKILLS / nom / "SKILL.md"
+        if fichier.is_file():
+            fichier.unlink()
+            if not any(fichier.parent.iterdir()):
+                fichier.parent.rmdir()
+            res.append(trad("skill retiré, que le socle n'a plus : {chemin}", chemin=f"{SKILLS}/{nom}/SKILL.md"))
+    return res
 
 
 def ignorer_aux_envois(projet: config.Projet) -> str:
@@ -1302,8 +1323,11 @@ def ci_du_socle(cible: Path, textes: list[str], lg: str = "fr") -> tuple[str, st
     les étapes des adaptateurs `textes`, les branches jetables écartées des
     envois, dans la langue de la mémoire ; et le nom du travail en place,
     quand il le garde au lieu du sien (`None` sinon)."""
-    workflow = gabarit("socle.yml", lg).replace("@@ETAPES_ADAPTATEUR@@\n", etapes_traduites(textes))
-    workflow = workflow.replace("@@BRANCHES_JETABLES@@", ignorer_aux_envois(config.Projet.charger(cible)))
+    projet = config.Projet.charger(cible)
+    # Un projet à copie publique n'en joue ici que la moitié (ADR-0181).
+    nom = "socle-with-copy.yml" if copie_publique.declaree(projet) else "socle.yml"
+    workflow = gabarit(nom, lg).replace("@@ETAPES_ADAPTATEUR@@\n", etapes_traduites(textes))
+    workflow = workflow.replace("@@BRANCHES_JETABLES@@", ignorer_aux_envois(projet))
     # Le nom du travail est celui qu'une protection de branche exige : une
     # mise à jour garde celui qui est en place, quelle que soit la langue.
     existant = cible / CI_DU_SOCLE
@@ -1367,6 +1391,9 @@ def _poser_etages(cible: Path, texte_adaptateur: str, dossier_moteur: str, propr
     outils.ecrire(cible / CI_DU_SOCLE, workflow)
     if balayage:
         outils.ecrire(cible / mutation.WORKFLOW, workflow_de_balayage(textes, lg))
+    elif copie_publique.declaree(config.Projet.charger(cible)) and (cible / mutation.WORKFLOW).is_file():
+        (cible / mutation.WORKFLOW).unlink()
+        journal.append(trad("{workflow} retiré", workflow=mutation.WORKFLOW))
     if motif:
         journal.append(motif)
     journal += _codeowners(cible, proprietaire)
@@ -1429,9 +1456,9 @@ def fichiers_du_remplacement(cible: Path, ch: config.Chemins, lg: str, texte: st
 
 
 def installer(cible: Path, adaptateur: str | list[str], proprietaire: str = "", adoption: bool = False,
-              mode: str = config.MODE_PROJET, source: Path | None = None, prive: str | None = None,
-              relecture: str | None = None, demandes_privees: bool = False, filtre: str = "git-crypt",
-              langue_memoire: str | None = None, plafonds: Path | None = None, humain: str = "") -> int:
+              mode: str = config.MODE_PROJET, source: Path | None = None,
+              langue_memoire: str | None = None, plafonds: Path | None = None, humain: str = "",
+              publique: tuple[str, list[str]] | None = None) -> int:
     """Installe ou met à jour le socle dans `cible`. Ses messages sont dans la
     langue de la mémoire du projet : celle qu'il a déjà, ou celle choisie pour
     un projet neuf."""
@@ -1444,16 +1471,18 @@ def installer(cible: Path, adaptateur: str | list[str], proprietaire: str = "", 
         except ValueError as e:
             print(trad("refus : {erreur}", erreur=e), file=sys.stderr)
             return 2
-        return _installer(cible, adaptateur, proprietaire, adoption, mode, source, prive, relecture,
-                          demandes_privees, filtre, langue_memoire, caps, plafonds.name if plafonds else "",
-                          humain)
+        refus = refus_de_la_copie(cible, *publique) if publique else None
+        if refus:
+            print(trad("refus : {refus}", refus=refus), file=sys.stderr)
+            return 2
+        return _installer(cible, adaptateur, proprietaire, adoption, mode, source, langue_memoire, caps,
+                          plafonds.name if plafonds else "", humain, publique)
 
 
 def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adoption: bool, mode: str,
                source: Path | None,
-               prive: str | None, relecture: str | None, demandes_privees: bool, filtre: str,
                langue_memoire: str | None, plafonds: dict[str, dict] | None = None, source_plafonds: str = "",
-               humain: str = "") -> int:
+               humain: str = "", publique: tuple[str, list[str]] | None = None) -> int:
     ch = config.FORMAT_ACTUEL
 
     refus = _refus_cible(cible)
@@ -1644,9 +1673,8 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     journal += poses
 
     # 2. Les fichiers du projet : posés s'ils manquent, jamais écrasés.
-    lg, poses = _poser_configuration(cible, texte_adaptateur, ancien, prive, relecture, demandes_privees,
-                                     langue_memoire, ch, plafonds, source_plafonds, humain, autres, connus,
-                                     remplacer)
+    lg, poses = _poser_configuration(cible, texte_adaptateur, ancien, langue_memoire, ch, plafonds, source_plafonds,
+                                     humain, autres, connus, remplacer, publique)
     journal += poses
     # Rien quand le moteur n'est pas recopié : en mode amont, ou lancé depuis
     # le projet, la copie en place est celle que les notes décriraient.
@@ -1694,8 +1722,6 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
                             nom=nom, adaptateur=ch.adaptateur, langage=langage_principal, fichier=donnes[nom],
                             commande=f"python3 {config.LANCEUR} install --target . --adapter {donnes[nom]}",
                             lignes="\n      ".join(f"`{c}` `{e}`" for c, e in lignes)))
-    if prive:
-        journal += _prive(cible, prive, filtre)
     if avant is not None:
         # Ce que la demande du remplacement couvre déjà, l'adaptateur et les
         # workflows qu'elle cite à leur empreinte nouvelle, n'entre pas au
@@ -1732,24 +1758,16 @@ def _installer(cible: Path, adaptateur: str | list[str], proprietaire: str, adop
     print(trad("\nEt maintenant :"))
     for i, etape in enumerate(et_maintenant(cible, bool(ancien), echecs, [i for i, _ in notes]), 1):
         print(f"  {i}. {etape}")
-    return code_de_sortie(code, echecs, attentes_de_l_humain(cible))
+    return code_de_sortie(code, echecs, ATTENTES_DE_L_HUMAIN)
 
 
-def attentes_de_l_humain(cible: Path) -> set[str]:
-    """Les contrôles qu'une installation réussie laisse en échec jusqu'à un
-    geste de l'humain que « Et maintenant » lui dit, ni à corriger ni à
-    passer en adoption : l'approbation des fichiers protégés qu'elle a
-    changés, et le verrou d'un dépôt compagnon pas encore en place, que
-    `socle private install`, réservé à l'humain, pose."""
-    from socle import private as prive
-
-    attentes = {"protege.fichiers"}
-    if prive.mode(config.Projet.charger(cible)) == "compagnon" and not prive.commit_compagnon(cible):
-        attentes.add("prive.verrou")
-    return attentes
+# Le contrôle qu'une installation réussie laisse en échec jusqu'à un geste de
+# l'humain que « Et maintenant » lui dit, ni à corriger ni à passer en
+# adoption : l'approbation des fichiers protégés qu'elle a changés.
+ATTENTES_DE_L_HUMAIN = frozenset({"protege.fichiers"})
 
 
-def code_de_sortie(code: int, echecs: list[str], attentes: set[str]) -> int:
+def code_de_sortie(code: int, echecs: list[str], attentes: frozenset[str]) -> int:
     """Le code de l'installeur, d'après celui de son audit : 0 quand
     l'installation a réussi et que seuls attendent les gestes de l'humain,
     1 quand un autre contrôle échoue, à corriger (B-0150, ADR-0056)."""
@@ -2131,38 +2149,6 @@ def _non_ignores(cible: Path, chemins: list[str]) -> list[str]:
     return res
 
 
-def _prive(cible: Path, mode: str, filtre: str) -> list[str]:
-    """La mémoire privée : le clone du dépôt privé et son verrou, ou le
-    filtre de chiffrement ; puis l'accès, vérifié."""
-    from socle import private as prive
-
-    res = []
-    zone = prive.dossier(cible)
-    if mode == "compagnon":
-        outils.ajouter_lignes(cible / ".gitignore", [f"{zone}/"], trad("# Le clone du dépôt privé (mémoire privée)"))
-        sha = prive.commit_compagnon(cible)
-        if sha:
-            prive.ecrire_verrou(cible, sha)
-            res.append(trad("mémoire privée (compagnon) : dépôt privé trouvé, verrou à {sha}", sha=sha[:10]))
-        else:
-            res.append(trad("!! mémoire privée (compagnon) : dépôt privé absent — le mettre en place : "
-                            "`python3 .socle/socle private install --repo <adresse du dépôt privé>`"))
-    else:
-        p = cible / ".gitattributes"
-        texte = p.read_text(encoding="utf-8") if p.is_file() else ""
-        ligne = f"{zone}/** filter={filtre} diff={filtre}"
-        if not any(l.startswith(f"{zone}/**") for l in texte.splitlines()):
-            p.write_text(texte.rstrip("\n") + ("\n" if texte.strip() else "") + ligne + "\n", encoding="utf-8")
-        if outils.git(cible, "config", "--get", f"filter.{filtre}.clean", check=False).strip():
-            res.append(trad("mémoire privée (chiffrée) : filtre « {filtre} » configuré", filtre=filtre))
-        else:
-            res.append(trad("!! mémoire privée (chiffrée) : filtre « {filtre} » non configuré ici — "
-                            "l'initialiser (`{filtre} init`, ou l'équivalent de l'outil) avant d'écrire du "
-                            "privé ; `prive.chiffre` refusera tout fichier privé commité en clair",
-                            filtre=filtre))
-    return res
-
-
 def budget_d_adoption(octets: int) -> int:
     """Le budget qu'une adoption fixe à un fichier de cette taille : la taille
     plus un dixième, arrondie au millier supérieur. Le cliquet ne le laisse
@@ -2325,7 +2311,7 @@ def et_maintenant(cible: Path, mise_a_jour: bool, echecs: list[str], notes: list
     faire : chaque étape avec sa commande. `notes` : les identifiants des
     notes de version que la mise à jour apporte, que le message de commit
     nomme pour la session suivante (ADR-0078)."""
-    from socle import hooks, private as prive
+    from socle import hooks
 
     projet = config.Projet.charger(cible)
     etapes = []
@@ -2362,31 +2348,11 @@ def et_maintenant(cible: Path, mise_a_jour: bool, echecs: list[str], notes: list
         etapes.append(trad("approuver les fichiers protégés que la mise à jour a changés (la liste s'affiche, "
                            'à confirmer) : `python3 .socle/socle approve --text "Mise à jour du socle '
                            '{version}"`', version=VERSION))
-    mode = prive.mode(projet)
-    sans_compagnon = mode == "compagnon" and not prive.commit_compagnon(cible)
-    # Le verrou d'un dépôt compagnon pas encore en place : l'étape qui le
-    # met en place le règle, pas une correction ni l'adoption. Le code de
-    # sortie lit la même liste (ADR-0056).
-    attentes = attentes_de_l_humain(cible)
-    autres = [c for c in echecs if c not in attentes]
+    autres = [c for c in echecs if c not in ATTENTES_DE_L_HUMAIN]
     if autres:
         etapes.append(trad("{n} contrôle(s) en échec ci-dessus ({liste}) : les corriger, ou relancer "
                            "l'installation avec `--adoption`, qui les passe en avertissement sur l'existant",
                            n=len(autres), liste=', '.join(autres)))
-    if sans_compagnon:
-        etapes.append(trad("mettre en place le dépôt privé (créé vide sur GitHub, privé) : clone, premier "
-                           "commit, verrou (ce qui règle `prive.verrou`), clé de déploiement, puis les deux "
-                           "gestes sur GitHub, avec leurs liens : `python3 .socle/socle private install --repo "
-                           "<adresse du dépôt privé>`"))
-    elif mode and mode != "compagnon":
-        filtre = "git-crypt"
-        attributs = cible / ".gitattributes"
-        if attributs.is_file():
-            m = re.search(rf"(?m)^{re.escape(prive.dossier(cible))}/\*\* filter=(\S+)", attributs.read_text(encoding="utf-8"))
-            filtre = m.group(1) if m else filtre
-        if not outils.git(cible, "config", "--get", f"filter.{filtre}.clean", check=False).strip():
-            etapes.append(trad("initialiser le filtre de chiffrement « {filtre} » (`{filtre} init`, ou "
-                               "l'équivalent de l'outil) avant d'écrire du privé", filtre=filtre))
     demandes = cible / projet.chemins.demandes
     if not mise_a_jour and not (demandes.is_dir() and any(demandes.glob("D-*.md"))):
         etapes.append(trad("décrire le projet à l'agent : `python3 .socle/socle init --brief <document> "

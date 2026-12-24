@@ -24,7 +24,7 @@ def pris_ailleurs(racine: Path, type_: str) -> set[str]:
     leur mémoire, et ceux que créent les correctifs suivis du dépôt."""
     refs = [r for r in outils.git(racine, "for-each-ref", "--format=%(refname)", "refs/remotes", check=False).split()
             if not r.endswith("/HEAD")]
-    motif = rf"^#{{1,6}} P?{re.escape(type_)}-[0-9A-Z-]+ "
+    motif = rf"^#{{1,6}} {re.escape(type_)}-[0-9A-Z-]+ "
     res = set()
     for ref in refs:
         sortie = outils.git(racine, "grep", "-h", "-o", "-E", motif, ref, "--", memoire.DOSSIER, check=False)
@@ -41,7 +41,7 @@ def pris_par_les_correctifs(racine: Path, type_: str) -> set[str]:
     de la mémoire. Une passation range en correctifs les commits pas encore
     relus ; une entrée écrite avant leur application prendrait leurs
     numéros (B-0280)."""
-    titre = re.compile(rf"^\+#{{1,6}}\s+(P?{re.escape(type_)}-[0-9A-Z-]+)\s")
+    titre = re.compile(rf"^\+#{{1,6}}\s+({re.escape(type_)}-[0-9A-Z-]+)\s")
     res = set()
     for chemin in outils.filtrer(outils.fichiers_suivis(racine) or [], ["**/*.patch", "**/*.diff"]):
         try:
@@ -156,7 +156,7 @@ def renumeroter(projet: config.Projet, ident: str) -> list[str]:
     defaut = outils.branche_par_defaut(racine)
     if defaut:
         pris |= set(memoire.Memoire.charger(racine, outils.resoudre(racine, defaut)).definitions())
-    nouvel = memoire.prochain_libre(e.type, pris, prive=e.prive, date=e.id.lstrip("P")[2:12] if e.type == "J" else None)
+    nouvel = memoire.prochain_libre(e.type, pris, date=e.id[2:12] if e.type == "J" else None)
 
     res = []
     fichier = e.fichier

@@ -234,7 +234,7 @@ def sujets_du_lot(projet: config.Projet, base: str) -> tuple[list, list]:
     mem = memoire.Memoire.charger(projet.racine)
     servis, ouverts = [], []
     for e in mem.entrees(memoire.BACKLOG):
-        if e.fichier not in touches or memoire.est_prive(e.fichier):
+        if e.fichier not in touches:
             continue
         # Sous son numéro, ou sous l'ancien d'une entrée renumérotée (ADR-0083).
         ancien = next((avant.entree(i) for i in (e.id, *e.anciens) if avant.entree(i)), None)
@@ -281,8 +281,7 @@ def decisions_ecrites(projet: config.Projet, base: str) -> list:
     ajoutes = set(outils.git(projet.racine, "diff", "--name-only", "--diff-filter=A", _debut(projet.racine, base),
                              "--", projet.chemins.memoire, check=False).split())
     mem = memoire.Memoire.charger(projet.racine)
-    return [e for e in mem.entrees() if e.fichier in ajoutes and e.id.startswith(("ADR-", "D-"))
-            and not memoire.est_prive(e.fichier)]
+    return [e for e in mem.entrees() if e.fichier in ajoutes and e.id.startswith(("ADR-", "D-"))]
 
 
 def decisions_citees(projet: config.Projet, sujets: list) -> list:
@@ -295,7 +294,7 @@ def decisions_citees(projet: config.Projet, sujets: list) -> list:
                 continue
             vus.add(ident)
             e = mem.entree(ident)
-            if e is not None and not memoire.est_prive(e.fichier):
+            if e is not None:
                 res.append(e)
     return res
 
@@ -308,8 +307,8 @@ def contenus_approuves(projet: config.Projet, decisions: list, plafond: int = PL
     lot (`debut`), la version que l'humain a approuvée, que le lot peut avoir
     changée, ce que le dossier dit alors ; dans l'arbre de travail si le lot
     le crée ou sans `debut`. Son chemin seul au-delà de `plafond` octets, ou
-    s'il n'existe pas. Un fichier privé, jugé sur son chemin normalisé
-    quelle qu'en soit l'écriture, ou hors du dépôt, ne se donne pas. Vide
+    s'il n'existe pas. Un fichier hors du dépôt, jugé sur son chemin
+    normalisé quelle qu'en soit l'écriture, ne se donne pas. Vide
     sans aucune. Relevé par la revue de L-0018 : lu dans l'arbre, le
     dossier donnait pour barre la version que le lot avait modifiée."""
     from socle import requests as demandes
@@ -326,9 +325,7 @@ def contenus_approuves(projet: config.Projet, decisions: list, plafond: int = PL
             continue
         chemin, empreinte = d.sujet
         fichier = (projet.racine / chemin).resolve()
-        # Le chemin normalisé, non le brut : `./memory/private/…` est privé
-        # comme `memory/private/…` (B-0297).
-        if not fichier.is_relative_to(racine) or memoire.est_prive(fichier.relative_to(racine).as_posix()):
+        if not fichier.is_relative_to(racine):
             continue
         lignes += [f"### {ident} — `{chemin}`" + (f" (@{empreinte})" if empreinte else ""), ""]
         # Les octets, des deux côtés : lu en texte, l'arbre traduisait ses fins
@@ -629,21 +626,21 @@ PLAFOND_LISTE = 30
 
 def lot_de_la_revue(projet: config.Projet, nom: str | None = None) -> memoire.Entree | None:
     """Le lot dont `socle review` produit la passe (ADR-0084) : celui que
-    `--batch` nomme, ouvert ; sinon le seul lot `en cours` du backlog
-    public, `None` s'il n'y en a pas. Plusieurs, ou un nom qui ne désigne
+    `--batch` nomme, ouvert ; sinon le seul lot `en cours` du backlog,
+    `None` s'il n'y en a pas. Plusieurs, ou un nom qui ne désigne
     pas un lot ouvert, lèvent `PasseRefusee`."""
     mem = memoire.Memoire.charger(projet.racine)
     if nom:
         e = mem.resoudre(nom)
-        if e is None or not memoire.est_lot(e) or e.basculee or memoire.est_prive(e.fichier):
-            raise PasseRefusee(trad("--batch {nom} : aucun lot de ce nom au backlog public ; rien n'est relu",
+        if e is None or not memoire.est_lot(e):
+            raise PasseRefusee(trad("--batch {nom} : aucun lot de ce nom au backlog ; rien n'est relu",
                                     nom=nom))
         if e.statut in memoire.BACKLOG_CLOS:
             raise PasseRefusee(trad("--batch {nom} : le lot est clos (« {statut} ») ; une passe s'écrit dans un lot "
                                     "ouvert ; rien n'est relu", nom=nom, statut=e.statut))
         return e
-    lots = sorted((e for e in mem.entrees("L") if e.statut == "en-cours" and not e.archivee and not e.basculee
-                   and not memoire.est_prive(e.fichier)), key=lambda e: e.id)
+    lots = sorted((e for e in mem.entrees("L") if e.statut == "en-cours" and not e.archivee),
+                  key=lambda e: e.id)
     if len(lots) > 1:
         raise PasseRefusee(trad("{n} lots sont en cours ({lots}) : `socle review --batch L-NNNN` nomme celui de cette "
                                 "revue ; rien n'est relu", n=len(lots), lots=", ".join(e.id for e in lots)))

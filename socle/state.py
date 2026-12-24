@@ -19,7 +19,7 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Callable
 
-from socle import config, requests as demandes, memory as memoire, utils as outils
+from socle import config, requests as demandes, memory as memoire, public_copy as copie, utils as outils
 from socle.messages import a_traduire, trad
 
 
@@ -193,8 +193,7 @@ def page_protection(projet: config.Projet) -> str | None:
 # `[startup] max_bytes`, en fraction. 9 500 octets donnent 2 375 à l'état
 # dérivé, 1 710 au chantier actif, 2 375 aux consignes de l'humain, 1 900
 # aux faits, 1 140 aux décisions. Le budget du chantier actif des garde-fous
-# (1 600 dans le gabarit), que le chantier actif public et privé tiennent
-# ensemble (`memoire.budgets`), tient dans sa part, leurs en-têtes déduits
+# (1 600 dans le gabarit) tient dans sa part, son en-tête déduit
 # (`budget_actif_permis`) : un chantier actif dans son budget n'est pas
 # coupé. Les consignes y sont par leur ligne de résumé, 120 octets au plus.
 PARTS = {"etat": 0.25, "actif": 0.18, "consignes": 0.25, "faits": 0.20, "decisions": 0.12}
@@ -228,12 +227,9 @@ RELU, INFO, ACTION = 0, 1, 2
 
 
 def budget_actif_permis(projet: config.Projet) -> int:
-    """La taille, en octets, que le chantier actif, public et privé
-    ensemble, peut avoir sans être coupé au démarrage : sa part de la
-    borne, moins leurs deux en-têtes."""
-    ch = projet.chemins
-    return int(projet.borne_demarrage() * PARTS["actif"]) - _octets(
-        ["", f"--- {ch.actif} ---", "", f"--- {ch.dans_prive(ch.actif)} ---"])
+    """La taille, en octets, que le chantier actif peut avoir sans être coupé
+    au démarrage : sa part de la borne, moins son en-tête."""
+    return int(projet.borne_demarrage() * PARTS["actif"]) - _octets(["", f"--- {projet.chemins.actif} ---"])
 
 
 def alerte_budget_actif(projet: config.Projet) -> list[str]:
@@ -244,8 +240,8 @@ def alerte_budget_actif(projet: config.Projet) -> list[str]:
     budget, permis = projet.budget_octets(projet.chemins.actif), budget_actif_permis(projet)
     if budget is None or budget <= permis:
         return []
-    return [trad("!! le budget de {chemin} ({budget} octets, public et privé ensemble) dépasse la part du chantier "
-                 "actif dans la sortie du démarrage ({permis} octets, en-têtes déduits) : à son budget, il y serait "
+    return [trad("!! le budget de {chemin} ({budget} octets) dépasse la part du chantier "
+                 "actif dans la sortie du démarrage ({permis} octets, en-tête déduit) : à son budget, il y serait "
                  "coupé à chaque session ; le baisser à {permis} au plus, ce qui durcit et reste libre, et resserrer "
                  "le chantier actif", chemin=projet.chemins.actif, budget=budget, permis=permis)]
 
@@ -257,52 +253,50 @@ ENTREES_MESUREES = 5
 ENTREE_SANS_MESURE = 600
 
 
-def _plus_bas_budget(projet: config.Projet, *chemins: str) -> int | None:
-    """Le plus bas des plafonds en octets qui couvrent l'un de ces chemins :
-    `memoire.budgets` les juge tous, le miroir public d'un fichier privé
-    compris."""
+def _plus_bas_budget(projet: config.Projet, chemin: str) -> int | None:
+    """Le plus bas des plafonds en octets qui couvrent ce chemin :
+    `memoire.budgets` les juge tous."""
     plafonds = [int(b["max_bytes"]) for motif, b in (projet.gf("budgets", defaut={}) or {}).items()
-                if isinstance(b, dict) and "max_bytes" in b and any(outils.correspond(c, [motif]) for c in chemins)]
+                if isinstance(b, dict) and "max_bytes" in b and outils.correspond(chemin, [motif])]
     return min(plafonds, default=None)
 
 
 def couches_presque_pleines(projet: config.Projet, mem: memoire.Memoire) -> list[str]:
     """B-0405 : chaque couche bornée qui s'accumule, la mémoire canonique et
-    les consignes, publique puis privée quand elle se lit ici, que son entrée
+    les consignes, que son entrée
     suivante, estimée à la plus longue de ses dernières, ferait refuser par
     `memoire.budgets`, sur une ligne qui dit sa voie (ADR-0154)."""
     ch = projet.chemins
     res = []
     for lieu, type_ in ((ch.canonique, "F"), (ch.consignes, "C")):
-        for chemin in (lieu, ch.dans_prive(lieu)):
-            f = mem.fichiers.get(chemin)
-            budget = _plus_bas_budget(projet, chemin, lieu)
-            if f is None or budget is None:
-                continue
-            entrees = [e for e in f.entrees if e.type == type_ and not e.archivee]
-            mesurees = [len(e.texte.encode("utf-8")) + 2 for e in entrees][-ENTREES_MESUREES:]
-            estimee = max(mesurees, default=ENTREE_SANS_MESURE)
-            taille = len(f.texte.encode("utf-8"))
-            if taille + estimee <= budget:
-                continue
-            levees = sum(1 for e in entrees if e.statut == "levee")
-            if type_ == "F":
-                voie = trad("archiver dans le journal les faits qui ne servent plus, les réfutés d'abord, ou demander "
-                            "à l'humain un budget plus grand, par une demande : relever un budget assouplit un "
-                            "garde-fou")
-            elif levees:
-                voie = trad("ranger ses {n} consigne(s) levée(s) dans le journal (`python3 .socle/socle archive`), ou "
-                            "demander à l'humain un budget plus grand, par une demande : relever un budget assouplit "
-                            "un garde-fou", n=levees)
-            else:
-                voie = trad("le texte d'une consigne en vigueur ne se resserre pas : demander à l'humain un budget "
-                            "plus grand, ou de lever celles qui ne valent plus, par une demande : relever un budget "
-                            "assouplit un garde-fou")
-            mesure = trad("la plus longue de ses {n} dernière(s)", n=len(mesurees)) if mesurees else \
-                trad("faute d'entrée à mesurer")
-            res.append(trad("!! {chemin} : {taille} octets pour un budget de {budget} ; son entrée suivante, estimée à "
-                            "{estimee} octets ({mesure}), le ferait refuser par `memoire.budgets` : {voie}",
-                            chemin=chemin, taille=taille, budget=budget, estimee=estimee, mesure=mesure, voie=voie))
+        f = mem.fichiers.get(lieu)
+        budget = _plus_bas_budget(projet, lieu)
+        if f is None or budget is None:
+            continue
+        entrees = [e for e in f.entrees if e.type == type_ and not e.archivee]
+        mesurees = [len(e.texte.encode("utf-8")) + 2 for e in entrees][-ENTREES_MESUREES:]
+        estimee = max(mesurees, default=ENTREE_SANS_MESURE)
+        taille = len(f.texte.encode("utf-8"))
+        if taille + estimee <= budget:
+            continue
+        levees = sum(1 for e in entrees if e.statut == "levee")
+        if type_ == "F":
+            voie = trad("archiver dans le journal les faits qui ne servent plus, les réfutés d'abord, ou demander "
+                        "à l'humain un budget plus grand, par une demande : relever un budget assouplit un "
+                        "garde-fou")
+        elif levees:
+            voie = trad("ranger ses {n} consigne(s) levée(s) dans le journal (`python3 .socle/socle archive`), ou "
+                        "demander à l'humain un budget plus grand, par une demande : relever un budget assouplit "
+                        "un garde-fou", n=levees)
+        else:
+            voie = trad("le texte d'une consigne en vigueur ne se resserre pas : demander à l'humain un budget "
+                        "plus grand, ou de lever celles qui ne valent plus, par une demande : relever un budget "
+                        "assouplit un garde-fou")
+        mesure = trad("la plus longue de ses {n} dernière(s)", n=len(mesurees)) if mesurees else \
+            trad("faute d'entrée à mesurer")
+        res.append(trad("!! {chemin} : {taille} octets pour un budget de {budget} ; son entrée suivante, estimée à "
+                        "{estimee} octets ({mesure}), le ferait refuser par `memoire.budgets` : {voie}",
+                        chemin=lieu, taille=taille, budget=budget, estimee=estimee, mesure=mesure, voie=voie))
     return res
 
 
@@ -382,7 +376,7 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         blocs.extend((rang, b) for b in groupes if b)
 
     plafond = ELEMENTS_MONTRES if contenus else None
-    from socle import hooks, human as humain, private as prive
+    from socle import hooks, human as humain
     from socle.checks_ratchet import REMEDE_HOOKS
 
     def erreur_(e: Exception) -> str:
@@ -577,7 +571,6 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         ajouter(INFO, _blocs(contexte.bilan_adoption(projet)))
     except Exception as e:
         ajouter(INFO, [[trad("adoption : illisible ({erreur})", erreur=erreur_(e))]])
-    ajouter(INFO, [prive.ligne_etat(projet).splitlines()])
     blocs.extend(backlog)
     ajouter(INFO, [[trad("vérifier : `python3 .socle/socle verify --fast` (tout : sans `--fast`)")]])
     if not contenus:
@@ -636,27 +629,24 @@ def consignes_en_vigueur(mem: memoire.Memoire, chemin: str) -> list[memoire.Entr
 
 
 def parties_injectees(projet: config.Projet, mem: memoire.Memoire | None) -> list[Partie]:
-    """Le chantier actif, public puis privé, entier ; les consignes de
-    l'humain en vigueur par leur ligne de résumé, publiques puis privées,
-    les levées absentes ; les faits par leur titre, publics puis privés, le
+    """Le chantier actif, entier ; les consignes de
+    l'humain en vigueur par leur ligne de résumé,
+    les levées absentes ; les faits par leur titre, le
     statut dit quand il n'est pas « mesuré » ;
     les dix dernières décisions, la plus récente d'abord, le statut dit
     quand elle n'est pas acceptée ; les titres raccourcis, les statuts dans
-    la langue du projet. Une mémoire privée illisible ici n'en donne rien :
-    l'état dérivé le dit plus haut."""
+    la langue du projet."""
     from socle import language as langue
 
     racine, ch = projet.racine, projet.chemins
     lg = langue.du_projet(projet)
     res = []
-    for chemin in (ch.actif, ch.dans_prive(ch.actif)):
-        texte = outils.lire_a(racine, None, chemin)
-        if not texte or not texte.strip() or (memoire.est_prive(chemin) and not memoire.lisible(texte)):
-            continue
+    texte = outils.lire_a(racine, None, ch.actif)
+    if texte and texte.strip():
         res.append(Partie("actif", texte.rstrip().splitlines(),
-                          lambda n, total, c=chemin: trad("la fin du chantier actif, {n} ligne(s) sur {total} : lire "
-                                                          "{chemin}", n=n, total=total, chemin=c),
-                          lambda montrees, total, c=chemin: ["", f"--- {c} ---"]))
+                          lambda n, total: trad("la fin du chantier actif, {n} ligne(s) sur {total} : lire {chemin}",
+                                                n=n, total=total, chemin=ch.actif),
+                          lambda montrees, total: ["", f"--- {ch.actif} ---"]))
     if mem is None:
         return res
 
@@ -667,39 +657,34 @@ def parties_injectees(projet: config.Projet, mem: memoire.Memoire | None) -> lis
         libelle = langue.mot(table, e.statut, lg) if e.statut in table else memoire.nettoyer(e.meta.get("statut", ""))
         return f" ({libelle})"
 
-    for chemin in (ch.consignes, ch.dans_prive(ch.consignes)):
-        consignes = consignes_en_vigueur(mem, chemin)
-        if not consignes:
-            continue
+    consignes = consignes_en_vigueur(mem, ch.consignes)
+    if consignes:
         res.append(Partie(
             "consignes", [ligne_de_titre(e.id, e.titre, taille=TITRE_DE_CONSIGNE) for e in consignes],
-            lambda n, total, c=chemin: trad("{n} consigne(s) sur {total} : lire {chemin}", n=n, total=total,
-                                            chemin=c),
-            lambda montrees, total, c=chemin: ["", trad(
+            lambda n, total: trad("{n} consigne(s) sur {total} : lire {chemin}", n=n, total=total,
+                                  chemin=ch.consignes),
+            lambda montrees, total: ["", trad(
                 "--- {chemin} : {n} consigne(s) en vigueur, par leur ligne de résumé ; avant de s'appuyer sur une, "
                 "de l'appliquer à un cas que sa ligne ne tranche pas ou de la citer, son texte exact : `python3 "
-                ".socle/socle show C-NNNN` ---", chemin=c, n=montrees) if montrees == total else trad(
+                ".socle/socle show C-NNNN` ---", chemin=ch.consignes, n=montrees) if montrees == total else trad(
                 "--- {chemin} : {n} consigne(s) en vigueur sur {total}, par leur ligne de résumé ; avant de "
                 "s'appuyer sur une, de l'appliquer à un cas que sa ligne ne tranche pas ou de la citer, son texte "
-                "exact : `python3 .socle/socle show C-NNNN` ---", chemin=c, n=montrees, total=total)]))
-    for chemin in (ch.canonique, ch.dans_prive(ch.canonique)):
-        f = mem.fichiers.get(chemin)
-        faits = [e for e in (f.entrees if f else []) if e.type == "F" and not e.archivee and not e.basculee]
-        if not faits:
-            continue
+                "exact : `python3 .socle/socle show C-NNNN` ---", chemin=ch.consignes, n=montrees, total=total)]))
+    f = mem.fichiers.get(ch.canonique)
+    faits = [e for e in (f.entrees if f else []) if e.type == "F" and not e.archivee]
+    if faits:
         res.append(Partie(
             "faits", [ligne_de_titre(e.id, e.titre, statut(e, "mesure")) for e in faits],
-            lambda n, total, c=chemin: trad("{n} fait(s) sur {total} : lire {chemin}", n=n, total=total, chemin=c),
-            lambda montrees, total, c=chemin: ["", trad(
+            lambda n, total: trad("{n} fait(s) sur {total} : lire {chemin}", n=n, total=total, chemin=ch.canonique),
+            lambda montrees, total: ["", trad(
                 "--- {chemin} : {n} fait(s) par leur titre ; un en entier : `python3 .socle/socle show F-NNNN` ---",
-                chemin=c, n=montrees) if montrees == total else trad(
+                chemin=ch.canonique, n=montrees) if montrees == total else trad(
                 "--- {chemin} : {n} fait(s) sur {total} par leur titre ; un en entier : `python3 .socle/socle show "
-                "F-NNNN` ---", chemin=c, n=montrees, total=total)]))
-    decisions = [e for e in mem.entrees("ADR") if not e.archivee and not e.basculee]
+                "F-NNNN` ---", chemin=ch.canonique, n=montrees, total=total)]))
+    decisions = [e for e in mem.entrees("ADR") if not e.archivee]
     if decisions:
-        # Les plus récentes : par date, puis par numéro (une décision privée
-        # a sa propre suite de numéros).
-        decisions.sort(key=lambda e: (e.meta.get("date", ""), e.id.rsplit("-", 1)[-1], e.prive), reverse=True)
+        # Les plus récentes : par date, puis par numéro.
+        decisions.sort(key=lambda e: (e.meta.get("date", ""), e.id.rsplit("-", 1)[-1]), reverse=True)
         nombre = len(decisions)
         res.append(Partie(
             "decisions", [ligne_de_titre(e.id, e.titre, statut(e, "acceptee"))
@@ -945,7 +930,11 @@ def _git(racine, projet, borne: bool = False) -> list[tuple[int, list[str]]]:
         res.append((INFO, [trad("base     : aucune branche par défaut connue")]))
     # La CI du commit de tête, pas la dernière de la branche (B-0334).
     tete = outils.git(racine, "rev-parse", "HEAD").strip()
-    res.append((INFO, [trad("CI       : {ci}", ci=_ligne_ci(racine, tete))]))
+    ci = _ligne_ci(racine, tete)
+    if copie.declaree(projet):
+        # L'autre moitié de la CI : elle tourne dans le dépôt public.
+        ci = trad("{ci} ; copie publique : {verdict}", ci=ci, verdict=copie.en_un_mot(projet))
+    res.append((INFO, [trad("CI       : {ci}", ci=ci)]))
     return res
 
 
@@ -1018,32 +1007,28 @@ def _backlog(mem: memoire.Memoire, borne: bool = False,
         res.append((RELU, [f"  {sans_lot}"]))
     res += [(RELU, [f"  {l}"]) for l in memoire.lignes_ordre(mem, plafond=PRETS_MONTRES if borne else None,
                                                              titre=titre, basses=BASSES_MONTREES if borne else None)]
-    # Les besoins de la réserve à trier (ADR-0118), zone par zone : chacune
-    # son `trié` à écrire. Au rang de ce qui informe : nulle part ailleurs
+    # Les besoins de la réserve à trier (ADR-0118), avec le `trié` à écrire.
+    # Au rang de ce qui informe : nulle part ailleurs
     # le signal ne se lit, et la borne du démarrage coupe d'abord ce qui se
     # relit.
     places = memoire.a_placer(memoire.Graphe(mem))
-    for prive in (False, True):
-        siens = [e for e in places if e.prive == prive]
-        if not siens:
-            continue
-        ids = memoire._ids(siens, BASSES_MONTREES if borne else None)
-        champs = memoire.champs_de_reserve(mem, prive)
-        if len(siens) <= memoire.TRIES_PAR_LOT:
-            res.append((INFO, ["  " + trad("besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots "
-                                           "clos) : {ids} ; à la clôture du lot, chacun dans un jalon, ou {champs}",
-                                           n=memoire.LOTS_SANS_TRI, ids=ids, champs=champs)]))
-            continue
+    ids = memoire._ids(places, BASSES_MONTREES if borne else None)
+    champs = memoire.champs_de_reserve(mem)
+    if 0 < len(places) <= memoire.TRIES_PAR_LOT:
+        res.append((INFO, ["  " + trad("besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots "
+                                       "clos) : {ids} ; à la clôture du lot, chacun dans un jalon, ou {champs}",
+                                       n=memoire.LOTS_SANS_TRI, ids=ids, champs=champs)]))
+    elif places:
         # Au-delà, la clôture d'un lot n'en trie que les plus anciens : le tri
         # se répartit sur les lots suivants, au lieu de tomber d'un bloc
         # (B-0390).
-        anciens = memoire.a_trier_au_lot(siens)
+        anciens = memoire.a_trier_au_lot(places)
         res.append((INFO, ["  " + trad("besoins à placer (en réserve, sans raison ou sans tri depuis {n} lots clos) : "
                                        "{ids} ; à la clôture du lot, les {k} plus anciens, {anciens}, chacun dans un "
                                        "jalon, ou {champs} ; les {reste} autres aux lots suivants",
                                        n=memoire.LOTS_SANS_TRI, ids=ids, k=len(anciens),
                                        anciens=", ".join(e.id for e in anciens), champs=champs,
-                                       reste=len(siens) - len(anciens))]))
+                                       reste=len(places) - len(anciens))]))
     ligne = jalons_a_clore(mem)
     if ligne:
         res.append((INFO, ["  " + ligne]))
@@ -1062,11 +1047,10 @@ def revue_de_cap_due(projet: config.Projet, mem: memoire.Memoire) -> str | None:
     rythme = projet.rythme_revue_de_cap()
     if not clos or len(clos) < rythme:
         return None
-    depuis = memoire.lots_de_la_revue_de_cap(mem)
-    derniere = ", ".join(f"{'P' if p else ''}L-{n:04d}" for p, n in sorted(depuis.items()) if n)
+    derniere = memoire.lot_de_la_revue_de_cap(mem)
     if derniere:
         debut = trad("revue de cap due : {n} lot(s) clos depuis la dernière, tenue à {lots}", n=len(clos),
-                     lots=derniere)
+                     lots=f"L-{derniere:04d}")
     else:
         debut = trad("revue de cap due : {n} lot(s) clos, et aucune au journal", n=len(clos))
     return debut + trad(" (rythme : {rythme}, `[direction_review] every_batches`) ; avant le lot suivant, la tenir "
@@ -1092,7 +1076,7 @@ def jalons_a_clore(mem: memoire.Memoire) -> str | None:
         return None
     return trad("jalons à clore, leurs besoins clos : {jalons} ; avant, la réserve se retrie ({n} besoin(s)) : "
                 "chacun dans un jalon à venir, ou {champs}, ou son abandon proposé à l'humain par une demande",
-                jalons=", ".join(a_clore), n=len(en_reserve), champs=memoire.champs_de_reserve(mem, False))
+                jalons=", ".join(a_clore), n=len(en_reserve), champs=memoire.champs_de_reserve(mem))
 
 
 def _demandes(projet: config.Projet, plafond: int | None = None, dites: bool = True) -> list[list[str]]:

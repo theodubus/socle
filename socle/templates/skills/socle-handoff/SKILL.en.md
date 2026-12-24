@@ -83,8 +83,9 @@ bounds.
 
 First the tidying up (the `socle-batch` skill, "Changing sessions"): the
 journal entry that states the handoff, without the links only the recap
-will give; the session's wake-ups removed. Then, with `--scheduled` for
-a scheduled session:
+will give; the wake-ups and the local draft branches removed; no
+computation left in the container, which is archived; every wait stated
+in `--waiting`. Then, with `--scheduled` for a scheduled session:
 
 ```sh
 python3 .socle/socle handoff write --chain <n> --waiting "<what is waiting>"

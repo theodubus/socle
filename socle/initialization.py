@@ -37,15 +37,12 @@ class Question:
     effet: str  # ce que le défaut change
 
 
-def archiver_cadrage(racine: Path, document: Path, prive: bool = False) -> tuple[str, str]:
+def archiver_cadrage(racine: Path, document: Path) -> tuple[str, str]:
     """Le document, copié tel quel dans les archives de la mémoire, et son
     empreinte. Son nom perd ses espaces (une référence `fichier:` n'en a pas) ;
     un document différent du même nom prend un suffixe au lieu d'écraser
-    l'archive, et le même document se retrouve tel quel. Avec
-    une mémoire privée, il s'archive dans sa zone : c'est de lui que viennent
-    les termes privés."""
-    ch = config.FORMAT_ACTUEL
-    dossier = racine / (ch.dans_prive(ch.archives) if prive else ch.archives)
+    l'archive, et le même document se retrouve tel quel."""
+    dossier = racine / config.FORMAT_ACTUEL.archives
     dossier.mkdir(parents=True, exist_ok=True)
     nom = re.sub(r"\s+", "-", document.name.strip())
     base, ext = (nom.rsplit(".", 1)[0], "." + nom.rsplit(".", 1)[1]) if "." in nom else (nom, "")
@@ -213,9 +210,6 @@ def questions_de_depart(projet: config.Projet, cadrage: str | None, depot: bool)
                           trad("celui de l'adaptateur posé à l'installation"),
                           trad("l'adaptateur décide comment le socle lance les tests ; le changer demande ton "
                                "accord")))
-    q.append(Question(trad("Une partie de la mémoire doit-elle rester privée ?"),
-                      trad("non : toute la mémoire est publique"),
-                      trad("une mémoire privée se pose par l'installeur, en dépôt privé à côté ou chiffrée")))
     q.append(Question(trad("La politique d'autonomie par défaut (les huit points du cadrage) te convient-elle ?"),
                       trad("oui, telle quelle"),
                       trad("la politique dit ce que l'agent décide seul et ce qu'il te demande ; toi seul la "
@@ -274,7 +268,7 @@ def initialiser(projet: config.Projet, cadrage: Path | None = None, depot: bool 
 
 
 def _initialiser(projet: config.Projet, cadrage: Path | None, depot: bool) -> int:
-    from socle import cli, private as prive
+    from socle import cli
 
     racine = projet.racine
     if not projet.installe:
@@ -290,22 +284,15 @@ def _initialiser(projet: config.Projet, cadrage: Path | None, depot: bool) -> in
 
     archive = None
     if cadrage:
-        en_prive = prive.mode(projet) is not None
-        if en_prive and not prive.acces(projet).disponible:
-            print(trad("refus : avec une mémoire privée, le cadrage s'archive dans sa zone, indisponible ici "
-                       "({raison}) ; la mettre en place d'abord", raison=prive.acces(projet).raison))
-            return 2
-        archive, emp = archiver_cadrage(racine, cadrage, prive=en_prive)
-        journal_prive = en_prive and "journal" in prive.couches_privees(projet)
-        ident = mem.prochain_id("J", prive=journal_prive, date=jour)
-        journal = projet.chemins.dans_prive(projet.chemins.journal) if journal_prive else projet.chemins.journal
-        cli._ajouter(memoire.fichier_journal(racine / journal, jour[:7],
+        archive, emp = archiver_cadrage(racine, cadrage)
+        ident = mem.prochain_id("J", date=jour)
+        cli._ajouter(memoire.fichier_journal(racine / projet.chemins.journal, jour[:7],
                                              projet.budget_octets(f"{projet.chemins.journal}/{jour[:7]}.md"), 2000),
                      trad("\n## {ident} — Document de cadrage archivé tel quel\n\n{meta} · empreinte : {emp}\n\n"
                           "Archivé sans réécriture. Ce qu'il affirme entre dans la mémoire en « supposé », avec ce "
                           "fichier pour source, jusqu'à validation humaine.\n", ident=ident, emp=emp,
                           meta=langue.meta(lg, type="initialisation", ref=langue.ref_fichier(archive, lg))),
-                     langue.entete_fichier("journal", "privee" if journal_prive else "publique", lg))
+                     langue.entete_fichier("journal", "publique", lg))
         sortie.append(trad("document archivé : {archive} ({empreinte}…), journal {ident}", archive=archive,
                            empreinte=emp[:23], ident=ident))
         mem = memoire.Memoire.charger(racine)

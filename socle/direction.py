@@ -45,7 +45,7 @@ def derniere_revue(projet: config.Projet, mem: memoire.Memoire) -> Revue | None:
     meilleure, cle = None, None
     for e in mem.entrees("J"):
         nums = [n for t, c in e.refs("revue-de-cap") if t == "id"
-                for n in [memoire._numero_de_lot(c, False), memoire._numero_de_lot(c, True)] if n is not None]
+                for n in [memoire._numero_de_lot(c)] if n is not None]
         if not nums:
             continue
         k = (max(nums), memoire.rang_au_journal(e.id))
@@ -88,8 +88,7 @@ def sources_du_but(projet: config.Projet, mem: memoire.Memoire) -> list[str]:
     d'instructions, la mémoire canonique, les consignes de l'humain en
     vigueur, sa parole mot pour mot, où il dit souvent le but (B-0481), les
     jalons ouverts et ce que garde `memory/archives/` (le document de
-    cadrage). Les consignes privées n'y sont pas : le dossier ne nomme que
-    la mémoire publique."""
+    cadrage)."""
     from socle import state as etat
 
     racine, ch = projet.racine, projet.chemins
@@ -149,7 +148,7 @@ class Part:
 
 
 def _backlog(mem: memoire.Memoire) -> dict[str, memoire.Entree]:
-    """Les entrées du backlog d'une mémoire, archivées et basculées à part,
+    """Les entrées du backlog d'une mémoire, archivées à part,
     comme la feuille de route les lit."""
     return memoire.Graphe(mem).entrees
 

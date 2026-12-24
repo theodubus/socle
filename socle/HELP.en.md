@@ -125,8 +125,8 @@ set below what Claude Code hands over whole to the agent, of which each
 part has its share: a part beyond its own loses whole lines (the state
 first what can be read elsewhere, never what calls for action before it;
 the others from their end), and the last line says which, by how much,
-and how to read the rest. The active work's budget, public and private
-together, fits in its share: at its allowed size, it is never cut.
+and how to read the rest. The active work's budget fits in its share: at
+its allowed size, it is never cut.
 
 **Planning.** From the brief, the agent writes a short specification and a
 short architecture in the project's documentation: each choice as an ADR,
@@ -314,7 +314,10 @@ publication…), and its recap says whether they succeeded. It merges
 through its session's GitHub tool, or, without it, with `gh api -X PUT
 repos/<owner>/<repo>/pulls/<n>/merge -f sha=<its head>`: the origin's
 repository, written out, and its head commit, which it has pushed;
-GitHub then merges only the pull request whose head it is.
+GitHub then merges only the pull request whose head it is. In a cloud
+session, the hook also lets it arm GitHub's auto-merge, at the same head,
+with `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/ccr/auto_merge`, and
+disarm it with `-X DELETE`.
 `gh pr merge`, any other `PUT`, `PATCH` or `DELETE` through `gh api`,
 force push and push to the default branch stay refused, except correcting
 the title and description of one of the repository's pull requests,
@@ -402,7 +405,11 @@ session-title`). A session woken by its scheduled handoff archives the
 finished sessions that preceded it in the chain: your list keeps the
 finished session just before a scheduled one. When you ask for the
 resumption yourself (“reprends”), the new session archives the chain
-that wrote the handoff, including the one that was waiting for you. In
+that wrote the handoff, including the one that was waiting for you. A
+session that handed over is also archived when the platform credits it
+with unpushed work, or when it still waits for a CI or a reminder, which
+the next one takes over; a turn or a computation still running there keeps
+it until its end. In
 both cases, it then archives the other finished sessions of the project,
 even if a question was waiting for you there: the session that resumes
 gives it to you again. A session you open with no handoff to take over, by
@@ -415,7 +422,7 @@ A prototype not meant to be merged is done on a disposable branch, named
 guardrails). The socle's CI does not judge it on push, and the dead
 references (links, identifiers, cited paths) of a file it adds are only a
 warning there; the other checks before commit and those of the agent's
-session remain, and the private memory is still judged whole. Thrown away,
+session remain. Thrown away,
 it leaves nothing in the default branch; once pushed, deleting it on GitHub
 is up to you, and the state lists it among the branches to examine after a
 week without activity. Merged, it goes through a pull request, whose CI
@@ -511,11 +518,6 @@ whose link it gives. Answer them freely, in one or several messages
 then writes the specification that follows from it. Telling it "ask me your questions about this
 need" is enough to request them.
 
-**A review before publication**, if the policy requires it: the agent
-shows what goes out to the public repository, the human gives their
-agreement in the conversation. From a terminal:
-`python3 .socle/socle reviewed --by <name>`.
-
 ## 4. Occasional actions
 
 **Approving one's own protected changes.** The policy, the thresholds, the
@@ -535,8 +537,7 @@ protected file, and a file that is cited, itself or its folder, by an
 approved request whose approved change is not committed yet, or by a
 pending one already pushed, on any branch: never pushed, you could not
 read it, and the agent may undo what it cites, such as an update that
-cannot leave, except in a repository with no known remote branch or for a
-private request. To correct a request whose files are already committed but
+cannot leave, except in a repository with no known remote branch. To correct a request whose files are already committed but
 not pushed, it undoes that commit (`git reset --soft HEAD~1`, then `git
 restore --staged .`, which only touches the index), corrects and pushes
 the request, then commits the files again. A folder that is only one word of a text copied between backticks, an
@@ -589,8 +590,7 @@ switch`).
 a cooperative agent before they take effect. It judges the shell forms an
 agent writes in its work, for every effect; for what nothing catches
 afterwards (deleting the project or a directory that contains it, an
-irreversible external action, a leak of the private memory, the part of
-the memory that is not published), it also refuses what it cannot read.
+irreversible external action), it also refuses what it cannot read.
 A cooperative agent does not try to get around its guardrails.
 
 The hook does not model all of bash: a write to a protected file in a
@@ -725,16 +725,75 @@ two steps. A copy for another language, `.socle/adapters/<name>.toml`, is
 replaced another way: you remove it, then the agent runs the installer
 again.
 
-**Setting up the private memory** (companion mode). Create an empty private
-repository on GitHub, then
-`python3 .socle/socle private install --repo <address>`. The command ends
-with the two settings to make on GitHub, with their links. For your cloud
-sessions, whose container is new each time, also give the address of the
-private repository, in the variable `SOCLE_PRIVE_DEPOT` of their environment,
-and attach that repository to each session: it then finds it again at its
-start. `[private] repo` of the policy gives the same address, but makes it
-public; it prevails, and is needed if the same environment serves another
-project with a private memory.
+**Keeping a private name out of the code.** In a private repository whose
+code may become public, give the agent the names never to write there (a
+client, a code name): it adds them to `.socle/private-terms.txt`, and the
+checks refuse a file that contains one. The memory may cite them. Removing
+one is up to you. In a public repository, this list would itself publish
+these names. A project with a public copy (below) says what leaves: the list
+then judges only that.
+
+**A public copy for the CI of a private project.** GitHub counts the CI
+minutes of a private repository (2,000 a month on a free account, for all its
+private repositories), not those of a public one. When they are not enough,
+the project can stay private, memory and history included, and run its tests
+in a public repository that receives only its code. Choose it if everyone may
+read that code; a private repository whose CI fits in its minutes gains
+nothing from it.
+
+- *What leaves*: the files named by the policy's list, the socle's engine and
+  the adapters, on each push, in one commit without history, with a fixed
+  author and message. Everything else stays, a new folder included. Nothing
+  leaves until you have approved the policy as it is; changing it asks for your
+  approval again.
+- *What never leaves*, even if named: the memory, the agent's instructions, the
+  policy, the workflows. A recognisable key or a name of the private list stops
+  the copy, and so does a file that cannot be read again.
+- *What everyone reads*: that code, and the log of the tests, with what they
+  print. Private content written in a code file would leave with it, and what
+  has been read cannot be taken back: the hook before the push names each file
+  that leaves for the first time. In a binary file (an image, a sound), nothing
+  looks for private names.
+- *What runs there*: the adapter's steps, and nothing else. A test it designates
+  and the list forgets stops the copy: no CI would run it any more. Tests that
+  another workflow of the project runs stay in the private repository, with
+  their minutes.
+- *What it costs*: one to two private minutes per push, for the checks. The
+  mutation sweep, too long, is no longer scheduled.
+- *Day to day*: nothing changes. The agent reads the verdict of both halves
+  with `python3 .socle/socle public-copy result --wait`; the page of the pull
+  request shows only the checks, not the tests.
+
+The agent carries out the set-up; three actions are yours, one at a time:
+
+1. Create the public repository, empty, without a README: https://github.com/new
+2. Give it the list of what leaves. It writes it in the policy through the
+   installer, shows you every file concerned, and you approve in the
+   conversation:
+
+```sh
+python3 .socle/socle install --target . --public-copy <owner>/<name> --public-copy-paths "src/**,tests/**"
+python3 .socle/socle public-copy files
+```
+
+3. Create a key, on a computer, which the agent never sees:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C "socle, public copy" -f socle-copy
+```
+
+   The content of `socle-copy.pub` goes into the deploy keys of the **public**
+   repository (`https://github.com/<owner>/<name>/settings/keys/new`), with
+   “Allow write access” ticked. That of `socle-copy` goes into the secrets of
+   the **private** repository
+   (`https://github.com/<owner>/<project>/settings/secrets/actions/new`), under
+   the name `SOCLE_PUBLIC_COPY_KEY`. Then delete both files. This key opens the
+   copy only.
+
+The first push checks it: without a key, or with a read-only one, the CI fails
+and says so. To stop: remove the `[public_copy]` section from the policy, run
+the installer again, then delete the public repository and the secret of the
+private one.
 
 ## When a check refuses
 
@@ -747,10 +806,12 @@ agent, which fixes them alone. Those that concern the human:
 | `cliquet.garde-fous` | a threshold was loosened | restore it, or approve a request that cites it |
 | `tests.attendus` | an expected value changed, in a test or a case file, or a test disappeared | approve a request that names the test or cites the case file, or restore it |
 | `tests.code-teste` | a public function without a test | write the test, or `Waive-test:` in the commit |
-| `tests.regression` | a fix without a test that proves it | write that test; if its proof depends on the environment, or if the fix touches no file an adapter judges, approve a request that names the commit |
+| `tests.regression` | a fix without a test that proves it | not pushed yet, the agent redoes the commit: the hook before the push tells it in time; already pushed, approve a request that names the commit |
 | `docs.correspondance` | code changed without its documentation | update the documentation, or `Waive-doc:` in the commit |
 | `mutation.vivante` | the weekly sweep no longer runs | re-enable it in GitHub's Actions tab |
-| push refused, review | the policy requires a review | review what goes out, give one's agreement |
+| `prive.fuites` | a name of the private list entered a file that may become public | the agent rephrases; only you remove a name from the list |
+| `copie.perimetre`, `copie.fuites`, `copie.envoi` | nothing left for the public copy: its list covers what stays private, a file carries a secret or a private name, or the key is missing | the agent corrects the file; the list and the key are yours |
+| `prive.mode-retire` | the project keeps a private memory from an earlier version, which the socle no longer reads | choose with the agent: keep it by staying on version 0.3.2, or do without it |
 
 ## Reference
 
@@ -781,9 +842,8 @@ agent, which fixes them alone. Those that concern the human:
 | `state` | the project's state |
 | `roadmap` | the project's roadmap: now, the steps that follow, what is up to you |
 | `consumption` | what a Claude Code session cost, and what made it cost |
-| `answer`, `decision`, `reviewed` | answer a request, record a decision in session, a review |
+| `answer`, `decision` | answer a request, record a decision in session |
 | `approve` | approve one's own protected changes |
-| `private install` | set up the private memory |
 
 The other commands serve the agent and the hooks; `python3 .socle/socle
 --help` lists them all, and `python3 .socle/socle checks` lists the checks.
