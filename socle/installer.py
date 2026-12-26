@@ -34,14 +34,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 from socle import VERSION, config, fingerprint as empreinte, language as langue, messages, mutation, utils as outils
-from socle import public_copy as copie_publique, verification
+from socle import public_copy as copie_publique, tests_reader as tests_lecture, verification
 from socle.messages import a_traduire, trad
 from socle.report import en_echec_dans
 from socle.templates import DOSSIER as MODELES, gabarit
 
 ADAPTATEURS = Path(__file__).resolve().parent / "adapters"
 DEBUT_SOCLE = config.DEBUT_SOCLE
-FIN_SOCLE = "<!-- socle:fin -->"
+FIN_SOCLE = config.FIN_SOCLE
 
 
 def est_un_fichier(nom: str) -> bool:
@@ -305,6 +305,28 @@ GREFFON_ANDROID = re.compile(r'com\.android\.(?:application|library|test|dynamic
                              r'|kotlin\.multiplatform\.library)\b')
 FICHIERS_GRADLE = re.compile(r'(?:^|/)(?:build\.gradle(?:\.kts)?|libs\.versions\.toml)$')
 TACHES_DES_TESTS_MULTIPLATEFORMES = {"allTests", "jvmTest"}
+# Une tâche que le build de la racine définit lui-même, en Kotlin ou en Groovy
+# (B-0537) : `tasks.register("test") { … }`, `tasks.create`, `register` dans un
+# bloc `tasks { … }`, `val test by tasks.registering`, `task test { … }`.
+BUILDS_DE_LA_RACINE = ("build.gradle.kts", "build.gradle")
+TACHE_DEFINIE = re.compile(r"""\b(?:register|tasks\.create)\s*(?:<[^<>]*>\s*)?\(?\s*["'](\w+)["']"""
+                           r"""|\bval\s+(\w+)\s+by\s+(?:tasks\.)?(?:registering|creating)\b"""
+                           r"""|(?m:^\s*task\s*(?:<[^<>]*>\s*)?\(?\s*["']?(\w+))""")
+
+
+def _taches_de_la_racine(cible: Path) -> set[str]:
+    """Les tâches que le build de la racine définit, hors de ses
+    commentaires : un projet y réunit les tests de tous ses modules sous
+    `test`, que les commandes JVM de l'adaptateur lancent alors."""
+    res = set()
+    for nom in BUILDS_DE_LA_RACINE:
+        try:
+            texte = (cible / nom).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        nu = tests_lecture.sans_commentaires(texte, {"block_comment": r"/\*[\s\S]*?\*/", "line_comment": r"//.*$"})
+        res |= {g for m in TACHE_DEFINIE.finditer(nu) for g in m.groups() if g}
+    return res
 
 
 def modules_hors_jvm(cible: Path, ch: config.Chemins) -> list[str]:
@@ -315,8 +337,10 @@ def modules_hors_jvm(cible: Path, ch: config.Chemins) -> list[str]:
     multiplateforme, une compilation par `testClasses` sous Android. Il dit
     les fichiers qui déclarent ces modules, et renvoie aux commandes que la
     spécification des adaptateurs donne (D-0191). Il avertit sans
-    bloquer ; une copie adaptée selon elle ne déclenche rien."""
+    bloquer ; une copie adaptée selon elle ne déclenche rien, ni une commande
+    dont la racine définit elle-même la tâche (B-0537)."""
     copies, multiplateforme, android = [], False, False
+    racine = _taches_de_la_racine(cible)
     for c in [ch.adaptateur, *config.fichiers_adaptateurs(cible, ch.adaptateurs)]:
         try:
             d = config.lire_toml((cible / c).read_text(encoding="utf-8"))
@@ -327,7 +351,8 @@ def modules_hors_jvm(cible: Path, ch: config.Chemins) -> list[str]:
         capacites = d.get("capabilities", {})
         tests = str(capacites.get("tests", {}).get("command", "")).split()
         build = str(capacites.get("build", {}).get("command", "")).split()
-        m, a = not TACHES_DES_TESTS_MULTIPLATEFORMES & set(tests), "testClasses" in build
+        m = not (TACHES_DES_TESTS_MULTIPLATEFORMES | ({"test"} & racine)) & set(tests)
+        a = "testClasses" in build and "testClasses" not in racine
         if m or a:
             copies.append(c)
             multiplateforme, android = multiplateforme or m, android or a
@@ -347,9 +372,11 @@ def modules_hors_jvm(cible: Path, ch: config.Chemins) -> list[str]:
         return []
     return [trad("!! kotlin : {fichiers} déclare un module multiplateforme ou Android, que les commandes JVM de "
                  "{copies} ne servent pas : `./gradlew -q test` ne lance pas les tests d'un module multiplateforme, "
-                 "sautés sans erreur à côté d'un module JVM, et `testClasses` n'existe pas sous Android. Mettre dans "
-                 "la copie, par une demande à l'humain, les commandes que la section « Kotlin » de {specification} "
-                 "donne pour ces modules : les tests d'un module multiplateforme par `allTests`, `test` gardé tant "
+                 "sautés sans erreur à côté d'un module JVM, et `testClasses` n'existe pas sous Android. La section "
+                 "« Kotlin » de {specification} donne deux issues : définir `test` et `testClasses` dans le build de "
+                 "la racine, chacune dépendant des tâches de tous les modules, ce qui fait taire cet avertissement ; "
+                 "ou mettre dans la copie, par une demande à l'humain, les commandes de ces modules : les tests d'un "
+                 "module multiplateforme par `allTests`, `test` gardé tant "
                  "qu'un module JVM ou Android reste ; la compilation par `jvmTestClasses`, ou par celle d'une "
                  "variante sous Android ; la mutation déclarée absente hors JVM",
                  fichiers=", ".join(declarants), copies=", ".join(copies),
@@ -1867,7 +1894,9 @@ def _instructions(cible: Path, dossier_moteur: str, lg: str = "fr", balayage: bo
             # Le renommer casserait le projet : ses propres fichiers le lisent
             #. La section du socle va dans
             # CLAUDE.md, et le renommage devient une décision humaine.
-            _section_dans(claude, bloc)
+            dit = _section_dans(claude, bloc)
+            if dit.startswith("!!"):
+                return [dit]
             res.append(trad("!! CLAUDE.md gardé : {n} fichier(s) du projet le nomment ({liste}) ; le renommer en "
                             "AGENTS.md est une décision humaine — section du socle ajoutée à CLAUDE.md",
                             n=len(dependants),
@@ -1879,23 +1908,29 @@ def _instructions(cible: Path, dossier_moteur: str, lg: str = "fr", balayage: bo
             if not outils.git_reussit(cible, "mv", "CLAUDE.md", config.INSTRUCTIONS):
                 shutil.move(str(claude), str(agents))
             res.append(trad("CLAUDE.md existant renommé en AGENTS.md (il fait foi désormais)"))
-            texte = agents.read_text(encoding="utf-8").rstrip("\n") + "\n\n"
         else:
-            texte = trad("# {nom}\n\nÀ compléter : ce que fait le projet, sa structure, ses commandes.\n\n",
-                         nom=cible.name)
-        agents.write_text(texte + bloc, encoding="utf-8")
-        res.append(trad("AGENTS.md posé"))
+            agents.write_text(trad("# {nom}\n\nÀ compléter : ce que fait le projet, sa structure, ses commandes."
+                                   "\n\n", nom=cible.name), encoding="utf-8")
+        dit = _section_dans(agents, bloc)
+        res.append(dit if dit.startswith("!!") else trad("AGENTS.md posé"))
     else:
         res.append(_section_dans(agents, bloc))
     # Un CLAUDE.md qui dit autre chose que l'import : son contenu, propre au
     # projet, passe dans AGENTS.md, qui fait foi, au lieu d'être écrasé.
+    # La section du socle qu'il portait, quand l'installeur l'avait gardé, n'en
+    # est pas ; sans ses marqueurs, rien ne la borne, et il reste tel quel.
     ancien = claude.read_text(encoding="utf-8") if claude.is_file() else ""
+    bornes, refus = _chercher_la_section(claude.name, ancien, bloc)
+    if refus:
+        return [*res, refus]
+    if bornes:
+        ancien = ancien[:bornes[0]] + ancien[bornes[1]:]
     propre = "\n".join(l for l in ancien.splitlines() if l.strip() != "@AGENTS.md").strip()
     if propre:
         texte = agents.read_text(encoding="utf-8")
         ajout = trad("## Repris de CLAUDE.md\n\n{propre}\n\n", propre=propre)
-        texte = (texte.replace(DEBUT_SOCLE, ajout + DEBUT_SOCLE, 1) if DEBUT_SOCLE in texte
-                 else texte.rstrip("\n") + "\n\n" + ajout)
+        bornes = config.section_du_socle(texte)
+        texte = texte[:bornes[0]] + ajout + texte[bornes[0]:] if bornes else texte.rstrip("\n") + "\n\n" + ajout
         agents.write_text(texte, encoding="utf-8")
         res.append(trad("le contenu de CLAUDE.md, propre au projet, est repris dans AGENTS.md, qui fait foi ; "
                         "CLAUDE.md n'importe plus qu'AGENTS.md"))
@@ -1911,10 +1946,8 @@ INSTRUCTIONS = (config.INSTRUCTIONS, "CLAUDE.md")
 def _taille_section(texte: str) -> int:
     """La taille, en octets, de la section du socle d'un fichier
     d'instructions, ses marqueurs compris ; 0 sans elle."""
-    if DEBUT_SOCLE not in texte or FIN_SOCLE not in texte:
-        return 0
-    debut = texte.index(DEBUT_SOCLE)
-    return len(texte[debut:texte.index(FIN_SOCLE, debut) + len(FIN_SOCLE)].encode("utf-8"))
+    bornes = config.section_du_socle(texte)
+    return len(texte[slice(*bornes)].encode("utf-8")) if bornes else 0
 
 
 def _alerte_budget(cible: Path, section_avant: int) -> list[str]:
@@ -1942,13 +1975,39 @@ def _alerte_budget(cible: Path, section_avant: int) -> list[str]:
     return res
 
 
+def _chercher_la_section(nom: str, texte: str, bloc: str) -> tuple[tuple[int, int] | None, str | None]:
+    """Où tient la section du socle dans `texte`, le fichier d'instructions
+    `nom` : ses bornes, celles de ses marqueurs, ou de son titre à sa fin
+    quand seul le marqueur de début manque. Sinon, ce que l'installeur dit
+    quand elle y est sans bornes sûres (privée d'un autre marqueur, ou en
+    double), et `None` deux fois quand elle n'y est pas (ADR-0193)."""
+    bornes = config.section_du_socle(texte)
+    if bornes:
+        return bornes, None
+    titre = next(l for l in bloc.splitlines() if l.startswith("## "))
+    debuts, fins, titres = (list(m.finditer(texte)) for m in (
+        config.MARQUEUR_DE_DEBUT, config.MARQUEUR_DE_FIN, re.compile(rf"(?m)^{re.escape(titre)}[ \t]*$")))
+    if not debuts and len(fins) == len(titres) == 1 and titres[0].start() < fins[0].start():
+        return (titres[0].start(), fins[0].end()), None
+    if not (debuts or fins or titres):
+        return None, None
+    return None, trad("!! {fichier} : la section du socle n'y tient plus entre ses deux marqueurs ({n} de début, {m} "
+                      "de fin) ; l'installeur n'y touche pas, pour ne pas la poser en double. N'y garder qu'une "
+                      "section, la ligne `{debut}` juste avant « {titre} » et la ligne `{fin}` juste après son "
+                      "texte, puis relancer l'installeur", fichier=nom, n=len(debuts), m=len(fins),
+                      debut=DEBUT_SOCLE, titre=titre.lstrip("# "), fin=FIN_SOCLE)
+
+
 def _section_dans(fichier: Path, bloc: str) -> str:
-    """Pose ou régénère la section du socle entre ses marqueurs."""
+    """Pose la section du socle, ou la régénère en place. Sans bornes sûres,
+    rien ne dit où finit le texte du projet : le fichier reste tel quel,
+    jamais avec une section de plus (ADR-0193)."""
     texte = fichier.read_text(encoding="utf-8")
-    if DEBUT_SOCLE in texte and FIN_SOCLE in texte:
-        avant, reste = texte.split(DEBUT_SOCLE, 1)
-        apres = reste.split(FIN_SOCLE, 1)[1]
-        fichier.write_text(avant + bloc.rstrip("\n") + apres, encoding="utf-8")
+    bornes, refus = _chercher_la_section(fichier.name, texte, bloc)
+    if refus:
+        return refus
+    if bornes:
+        fichier.write_text(texte[:bornes[0]] + bloc.rstrip("\n") + texte[bornes[1]:], encoding="utf-8")
         return trad("section du socle de {fichier} régénérée", fichier=fichier.name)
     fichier.write_text(texte.rstrip("\n") + "\n\n" + bloc, encoding="utf-8")
     return trad("section du socle ajoutée à {fichier}", fichier=fichier.name)
@@ -1996,6 +2055,11 @@ def _settings(cible: Path) -> list[str]:
     res = [trad("hooks de Claude Code déclarés dans .claude/settings.json")]
     if fusion:
         res.append(fusion)
+    posees = fenetres_posees(avant or {}, conf)
+    if posees:
+        res.append(trad("fenêtre de compactage automatique de Claude Code posée dans .claude/settings.json, pour "
+                        "qu'une session ne compacte qu'à celle, entière, de son modèle : {fenetres}",
+                        fenetres=" ; ".join(posees)))
     if gardees:
         res.append(trad("!! le projet règle lui-même la fenêtre de compactage automatique de Claude Code ({fenetres}) : "
                         "l'installeur la garde, et une session y compacte avant la fenêtre entière de son modèle",
@@ -2093,6 +2157,24 @@ def fenetres_de_compactage(conf: dict, modeles: dict, generale: int | None = Non
         if fenetre != voulu["autoCompactWindow"]:
             gardees.append(f"{nom} : {fenetre}")
     return gardees
+
+
+def fenetres_posees(avant: dict, apres: dict) -> list[str]:
+    """Les fenêtres de compactage que l'installeur a posées, `avant` et
+    `apres` étant les réglages de Claude Code avant et après lui : chaque
+    valeur une fois, avec les modèles qui la reçoivent, « 1000000 (tout modèle
+    non nommé, claude-…) » (B-0533). Vide quand il n'en a posé aucune."""
+    def fenetres(conf: dict) -> dict:
+        reglages = conf.get("modelSettings")
+        res = {nom: r.get("autoCompactWindow") for nom, r in reglages.items() if isinstance(r, dict)} \
+            if isinstance(reglages, dict) else {}
+        return {None: conf.get("autoCompactWindow"), **res}
+
+    deja, modeles = fenetres(avant), {}
+    for nom, valeur in fenetres(apres).items():
+        if valeur is not None and deja.get(nom) is None:
+            modeles.setdefault(valeur, []).append(nom or trad("tout modèle non nommé"))
+    return [f"{valeur} ({', '.join(noms)})" for valeur, noms in modeles.items()]
 
 
 def _sans_le_socle(bloc: dict) -> dict | None:

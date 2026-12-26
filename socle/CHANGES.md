@@ -21,6 +21,115 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.6.0 — 2026-12-26
+
+## 2026-12-26-e — En mode automatique, le hook autorise lui-même la fusion par l'agent de sa pull request, la CI lue verte
+
+Sous une politique qui permet la fusion à l'agent, le juge du mode automatique de Claude Code la refusait encore parfois en session
+cloud, sans humain pour répondre, et le travail s'arrêtait là. Le hook l'autorise maintenant à sa place, pour la seule commande du
+guide, seule dans son appel, sur une tête que ce clone a poussée, quand GitHub dit finis et réussis tous les contrôles de ce commit.
+Au moindre doute, il se tait, et Claude Code juge comme avant. Sous une politique qui garde la fusion à l'humain, rien ne change.
+
+À faire : si la politique permet la fusion à l'agent, le dire à l'humain : Claude Code ne vérifie plus lui-même cette fusion ; pour la
+reprendre, il remet la fusion à l'humain dans la politique (le guide, « La fusion par l'agent »).
+
+## 2026-12-26-d — L'agent fusionne sa pull request même quand il a déjà commité le travail suivant
+
+Sous une politique qui lui permet la fusion, l'agent attend la CI en continuant son travail ; quand elle était verte, sa tête locale
+avait souvent un commit de plus, et le hook refusait la fusion. Il l'accepte maintenant pour toute tête de branche que ce clone a
+poussée. Une tête qu'il n'a pas poussée, un autre dépôt ou une autre forme de la commande restent refusés.
+
+À faire : rien.
+
+## 2026-12-26-c — Les instructions disent d'avance qu'un commit se lance dans sa propre commande
+
+Le hook avant commit refuse un second commit dans la même commande, `git revert` compris : le filtre de l'agent ne passe qu'une fois
+par commande. Rien ne le disait avant le refus, qu'un projet a pris treize fois en vingt et un lots. La section du socle le dit.
+
+À faire : rien.
+
+## 2026-12-26-b — Une parole de l'humain qui ne vaut que pour la session ne devient plus une consigne
+
+Les instructions rangeaient en consigne toute parole qui vaut au-delà du tour : « pour cette session » y restait en vigueur, à lever à
+la main, et s'appliquait aux sessions suivantes si l'agent l'oubliait. Elle s'écrit maintenant, datée, au chantier actif, que chaque
+compactage redonne, et au journal ; elle quitte le chantier actif avec la session.
+
+À faire : si une consigne en vigueur ne valait que pour une session, proposer à l'humain de la lever.
+
+## 2026-12-26-a — Un défaut du socle déjà envoyé n'est plus redemandé à l'humain, même s'il ne le dit pas
+
+L'agent redonnait le lien d'une issue tant que l'humain ne disait pas l'avoir envoyée. Le dépôt du socle marque maintenant chaque
+défaut reçu, et le projet lit ces marques par git, au démarrage et quand l'agent lance `socle defects` : un défaut reçu sort de ce qui
+revient à l'humain, et l'état donne à l'agent la commande qui le clôt. Rien n'est lu sans défaut ouvert, ni pour un projet dont le nom
+est un terme privé. Un défaut trop long pour un seul lien attend encore la parole de l'humain.
+
+À faire : rien ; les défauts envoyés avant la mise à jour sont marqués aussi.
+
+## 2026-12-25-b — La fin de tour ne dit plus caduque une passation déjà fusionnée
+
+Une session cloud ouverte après la fusion garde une référence locale de la branche que GitHub a supprimée, posée sur la branche par
+défaut. La fin de tour prenait alors la fusion pour un commit poussé après la passation, et conseillait de la réécrire ;
+`socle session-title running` disait qu'aucune passation n'attendait. Un commit vraiment poussé après elle se dit toujours.
+
+À faire : rien.
+
+## 2026-12-25-a — L'index des décisions se lit en entier quel que soit leur nombre, par pages
+
+Claude Code ne montre que les 2 premiers Ko d'une sortie de plus de 30 000 caractères. Au-delà de quelque 200 décisions, `socle show
+--index decisions` et `socle new adr` y arrivaient : l'agent décidait sans avoir lu l'index, sous une empreinte qui disait le contraire.
+Un index trop long coupe maintenant ses titres, puis s'imprime par pages ; la fin de chacune donne la commande de la suivante. Un index
+plus court ne change pas, et les empreintes déjà citées restent valides.
+
+À faire : rien.
+
+## 2026-12-24-p — Une branche que l'agent garde ne revient plus à l'humain à chaque démarrage
+
+Une branche distante sans activité depuis sept jours était donnée à l'humain, à livrer ou à supprimer, même quand le backlog disait
+pourquoi elle se garde. L'entrée ouverte qui le dit la nomme maintenant, `branche : proto/essai` sur sa ligne de métadonnées :
+l'état la dit à part, `socle prune-branches` la laisse, et la clôture de l'entrée la rend au tri ordinaire.
+
+À faire : si l'état donne à l'humain une branche que le backlog dit gardée, la nommer dans cette entrée.
+
+## 2026-12-24-o — Un marqueur effacé de la section du socle se dit avant le commit, et la mise à jour ne pose plus la section deux fois
+
+Un agent qui récrivait la partie du projet d'`AGENTS.md` pouvait effacer la ligne qui ouvre la section du socle : rien ne le disait,
+et la mise à jour suivante ajoutait une seconde section sous l'ancienne. `instructions.source-unique` exige maintenant cette
+section une seule fois, entre ses deux marqueurs. L'installeur la régénère en place quand seul le premier manque ; dans un autre
+cas, il laisse le fichier tel quel et dit quoi remettre.
+
+À faire : rien ; un projet dont la section est déjà en double ou sans marqueur se le voit dire, avec la réparation.
+
+## 2026-12-24-n — Sous Kotlin, `test` et `testClasses` définies à la racine de Gradle font taire l'avertissement des tests sautés
+
+Avec un module multiplateforme ou Android, l'installeur redisait à chaque mise à jour que les commandes JVM de l'adaptateur en
+sautaient les tests, même quand le build de la racine définit ces tâches pour tous les modules. Il lit maintenant les tâches de la
+racine, et son message donne cette issue à côté de l'autre, changer la copie de l'adaptateur.
+
+À faire : rien.
+
+## 2026-12-24-m — L'installeur dit la fenêtre de compactage qu'il pose dans les réglages de Claude Code
+
+Il ajoutait à ce fichier protégé, que l'humain approuve, la fenêtre entière de chaque modèle, sans une ligne pour le dire ; elle ne
+se voyait que dans le diff. Il dit maintenant chaque fenêtre posée et ses modèles, et rien quand il n'en pose aucune.
+
+À faire : rien.
+
+## 2026-12-24-l — Ranger une consigne levée ne change plus son empreinte
+
+`socle archive` baisse d'un niveau les titres de la consigne qu'il range au journal, et son empreinte changeait avec eux : la
+décision qui la lève, si elle la cite comme on le lui demande, était refusée par `memoire.lectures`, et une réponse déjà donnée la
+gelait. Une entrée rangée garde maintenant l'empreinte qu'elle avait ; celle qu'elle portait depuis son rangement reste acceptée.
+
+À faire : rien.
+
+## 2026-12-24-k — Un test qui affirme après une chaîne de plusieurs lignes n'est plus dit sans assertion
+
+En Kotlin, en Java, en C# et en Rust, `tests.creux` comptait les accolades ligne par ligne : un JSON écrit entre guillemets
+triples, son accolade ouvrante sur la ligne des guillemets, fermait la fonction de test avant son assertion, et un test juste
+était refusé. Ces chaînes se lisent maintenant en entier. Un test qui n'affirme rien reste refusé.
+
+À faire : rien.
+
 # 0.5.0 — 2026-12-24
 
 ## 2026-12-24-j — Un défaut du socle se note dans le projet, et part par un lien que l'humain envoie

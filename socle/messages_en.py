@@ -187,12 +187,16 @@ MESSAGES: dict[str, str] = {
         "read from a file (`--input`)",
     "un seul champ `sha`, en toutes lettres (`-f sha=<tête>`), sans corps lu d'un fichier (`--input`)":
         "a single `sha` field, written out (`-f sha=<head>`), with no body read from a file (`--input`)",
-    "le champ `sha` est le commit de tête du projet (`git rev-parse HEAD`), en entier : GitHub ne fusionne alors que "
-    "la pull request dont la tête est ce commit":
-        "the `sha` field is the project's head commit (`git rev-parse HEAD`), in full: GitHub then merges only the "
-        "pull request whose head is that commit",
-    "le commit de tête n'est pas un de ceux que ce clone a poussés : le pousser d'abord, et attendre sa CI":
-        "the head commit is not one this clone has pushed: push it first, and wait for its CI",
+    "le champ `sha` est, en entier, un des commits que ce clone a poussés en tête d'une branche : le commit de tête du "
+    "projet (`git rev-parse HEAD`), ou celui de la pull request si le travail a continué depuis ; pas encore poussé, "
+    "le pousser d'abord, et attendre sa CI. GitHub ne fusionne que la pull request dont la tête est ce commit":
+        "the `sha` field is, in full, one of the commits this clone has pushed as the head of a branch: the project's "
+        "head commit (`git rev-parse HEAD`), or the pull request's if work has gone on since; not pushed yet, push it "
+        "first, and wait for its CI. GitHub merges only the pull request whose head is that commit",
+    "fusion autorisée par le hook du socle : la politique la permet à l'agent, ce clone a poussé ce commit, et GitHub "
+    "dit tous ses contrôles réussis":
+        "merge allowed by the socle's hook: the policy allows it to the agent, this clone has pushed this commit, and "
+        "GitHub says all its checks have succeeded",
     "commande irréversible ou externe ({action}) : « {commande} » — validation humaine requise (politique, point 4), "
     "et une demande validée ne la débloque pas : l'action revient à l'humain. Si c'est une décision, "
     "émettre une demande `D-NNNN` ; une fois l'action décidée, l'inscrire au backlog avec `pour : humain`, sa "
@@ -820,17 +824,39 @@ MESSAGES: dict[str, str] = {
         "tenth, rounded up to the next thousand (it can only go down)",
     "!! kotlin : {fichiers} déclare un module multiplateforme ou Android, que les commandes JVM de {copies} ne "
     "servent pas : `./gradlew -q test` ne lance pas les tests d'un module multiplateforme, sautés sans erreur à côté "
-    "d'un module JVM, et `testClasses` n'existe pas sous Android. Mettre dans la copie, par une demande à l'humain, "
-    "les commandes que la section « Kotlin » de {specification} donne pour ces modules : les tests d'un module "
-    "multiplateforme par `allTests`, `test` gardé tant qu'un module JVM ou Android reste ; la compilation par "
-    "`jvmTestClasses`, ou par celle d'une variante sous Android ; la mutation déclarée absente hors JVM":
+    "d'un module JVM, et `testClasses` n'existe pas sous Android. La section « Kotlin » de {specification} donne deux "
+    "issues : définir `test` et `testClasses` dans le build de la racine, chacune dépendant des tâches de tous les "
+    "modules, ce qui fait taire cet avertissement ; ou mettre dans la copie, par une demande à l'humain, les commandes "
+    "de ces modules : les tests d'un module multiplateforme par `allTests`, `test` gardé tant qu'un module JVM ou "
+    "Android reste ; la compilation par `jvmTestClasses`, ou par celle d'une variante sous Android ; la mutation "
+    "déclarée absente hors JVM":
         "!! kotlin: {fichiers} declares a multiplatform or Android module, which the JVM commands of {copies} do not "
         "serve: `./gradlew -q test` does not run the tests of a multiplatform module, skipped without an error next "
-        "to a JVM module, and `testClasses` does not exist under Android. Put in the copy, through a request to the "
-        "human, the commands that the \"Kotlin\" section of {specification} gives for these modules: the tests of a "
+        "to a JVM module, and `testClasses` does not exist under Android. The \"Kotlin\" section of {specification} "
+        "gives two ways out: define `test` and `testClasses` in the root build, each depending on the tasks of every "
+        "module, which silences this warning; or put in the copy, through a request to the human, the commands of "
+        "these modules: the tests of a "
         "multiplatform module through `allTests`, `test` kept while a JVM or Android module remains; compilation "
         "through `jvmTestClasses`, or through that of a variant under Android; mutation declared absent outside the "
         "JVM",
+    "!! {fichier} : la section du socle n'y tient plus entre ses deux marqueurs ({n} de début, {m} de fin) ; "
+    "l'installeur n'y touche pas, pour ne pas la poser en double. N'y garder qu'une section, la ligne `{debut}` juste "
+    "avant « {titre} » et la ligne `{fin}` juste après son texte, puis relancer l'installeur":
+        "!! {fichier}: the socle's section no longer sits between its two markers ({n} opening, {m} closing); the "
+        "installer leaves it alone, so as not to set it twice. Keep one section only, the line `{debut}` right before "
+        "“{titre}” and the line `{fin}` right after its text, then run the installer again",
+    "la section du socle doit y tenir une seule fois, entre `{debut}` et `{fin}`, chacun seul sur sa ligne ; trouvés : "
+    "{n} de début, {m} de fin. Remettre la ligne retirée (`git log -p -- {chemin}` la montre), ou retirer la section en "
+    "double, la plus ancienne ; absente, l'installeur relancé la repose":
+        "the socle's section must sit there exactly once, between `{debut}` and `{fin}`, each alone on its line; found: "
+        "{n} opening, {m} closing. Put the removed line back (`git log -p -- {chemin}` shows it), or remove the "
+        "duplicate section, the older one; if it is missing, running the installer again sets it back",
+    "AGENTS.md dont la ligne qui ouvre la section du socle est retirée":
+        "AGENTS.md whose line that opens the socle's section is removed",
+    "AGENTS.md poussé sans un marqueur de la section du socle, puis réparé par un commit de plus, passe la CI, même si "
+    "une phrase du projet cite les marqueurs":
+        "AGENTS.md pushed without a marker of the socle's section, then repaired by one more commit, passes the CI, "
+        "even if a sentence of the project quotes the markers",
     "Deux issues : lui donner un adaptateur propre au projet, dont les commandes entrent dans {dossiers}, en "
     "relançant l'installeur avec `--adapter <principal> --adapter <fichier.toml>` ; ou déclarer le sous-dossier "
     "tiers, qu'aucun contrôle ne juge alors, par `[thirdparty] paths = [{motifs}]` des garde-fous, une décision de "
@@ -1778,6 +1804,12 @@ MESSAGES: dict[str, str] = {
         "later for the human: {n} — they cannot do it yet; do not put it in “For you” before that",
     " ; attend {liste}":
         "; waits for {liste}",
+    "branches gardées par le backlog : {liste} — à la clôture de l'entrée, chacune se juge comme les autres":
+        "branches kept by the backlog: {liste} — once the entry is closed, each one is judged like the others",
+    " ; à garder, l'agent la nomme dans l'entrée ouverte du backlog qui dit pourquoi (`branche : {branche}`), et elle "
+    "ne revient plus tant que l'entrée est ouverte":
+        "; to keep it, the agent names it in the open backlog entry that says why (`branch : {branche}`), and it does "
+        "not come back while the entry is open",
     "ce qui revient à l'humain : incalculable ({erreur})":
         "what falls to the human: cannot be computed ({erreur})",
     "écrit par l'humain lui-même depuis le dernier commit de l'agent : {n} — à lui citer, avec le lien":
@@ -1900,6 +1932,18 @@ MESSAGES: dict[str, str] = {
         "the lines are those of the working tree ---",
     "(vide)":
         "(empty)",
+    "!! titres coupés à {n} octets ; un titre entier : `python3 .socle/socle show <ID>`":
+        "!! titles cut at {n} bytes; a whole title: `python3 .socle/socle show <ID>`",
+    "!! page {page} sur {total} ; la suite, à lire avant de s'appuyer sur l'index : `python3 .socle/socle show "
+    "--index {index} --page {suivante}`":
+        "!! page {page} of {total}; the rest, to read before relying on the index: `python3 .socle/socle show "
+        "--index {index} --page {suivante}`",
+    "page {page} sur {total}, la dernière":
+        "page {page} of {total}, the last",
+    "`--page {page}` : l'index `{index}` n'a pas cette page":
+        "`--page {page}`: the `{index}` index has no such page",
+    "avec `--index` : la page à lire, quand l'index en a plusieurs":
+        "with `--index`: the page to read, when the index has several",
     "demande introuvable : {demande}":
         "request not found: {demande}",
     "refus : une réponse relayée nomme l'humain qui l'a donnée (--by), à moins que la politique ne le nomme "
@@ -2849,14 +2893,20 @@ MESSAGES: dict[str, str] = {
         "push to the default branch through a full reference",
     "branche distante supprimée par l'API de GitHub":
         "remote branch deleted through the GitHub API",
-    "fusion par `gh api`, sous une politique qui la permet, d'une autre tête que le commit local poussé par ce "
-    "clone, ou dans un autre dépôt":
-        "merge by `gh api`, under a policy that allows it, of another head than the local commit this clone pushed, "
-        "or in another repository",
+    "fusion par `gh api`, sous une politique qui la permet, d'une tête que ce clone n'a pas poussée, ou dans un autre "
+    "dépôt":
+        "merge by `gh api`, under a policy that allows it, of a head this clone did not push, or in another "
+        "repository",
     "sous une politique qui permet la fusion, la fusion par `gh api` de la tête que ce clone a poussée, dans le dépôt "
     "de l'origine, passe le hook de l'agent (ADR-0126)":
         "under a policy that allows the merge, merging by `gh api` the head this clone pushed, in the origin's "
         "repository, passes the agent's hook (ADR-0126)",
+    "fusion que le hook autoriserait lui-même, la CI en cours ou en échec, ou une autre commande dans le même appel":
+        "merge the hook would allow by itself, with the CI running or failed, or another command in the same call",
+    "sous une politique qui permet la fusion, en mode automatique, le hook de l'agent autorise lui-même la fusion de la "
+    "tête que ce clone a poussée, sa CI verte (ADR-0199)":
+        "under a policy that allows the merge, in auto mode, the agent's hook itself allows the merge of the head this "
+        "clone pushed, its CI green (ADR-0199)",
     "fusion automatique armée par `gh api`, sous une politique qui la permet, sur une pull request dont la tête n'est pas "
     "le commit local poussé par ce clone, que GitHub ne donne pas, ou dans un autre dépôt":
         "auto-merge armed by `gh api`, under a policy that allows it, on a pull request whose head is not the local "
@@ -3534,6 +3584,11 @@ MESSAGES: dict[str, str] = {
     "garde, et une session y compacte avant la fenêtre entière de son modèle":
         "!! the project sets Claude Code's automatic compaction window itself ({fenetres}): the installer keeps it, "
         "and a session compacts there before its model's whole window",
+    "fenêtre de compactage automatique de Claude Code posée dans .claude/settings.json, pour qu'une session ne compacte "
+    "qu'à celle, entière, de son modèle : {fenetres}":
+        "Claude Code's automatic compaction window set in .claude/settings.json, so that a session compacts only at the "
+        "whole window of its model: {fenetres}",
+    "tout modèle non nommé": "any model not named",
     "un chemin qui n'existe que dans une rustine suivie du dépôt passe la CI":
         "a path that only exists in a patch tracked by the repository passes the CI",
     "adaptateur : audit impossible ({erreur})":
@@ -4578,6 +4633,10 @@ MESSAGES: dict[str, str] = {
     "CI (B-0372)":
         "a directive added in the range, cited without its fingerprint in the journal of the same commit, passes the "
         "commit and the CI (B-0372)",
+    "une consigne levée par une décision dont le titre la cite avec son empreinte, puis rangée par `socle archive` dans "
+    "le même commit, passe la CI":
+        "a directive lifted by a decision whose title cites it with its fingerprint, then filed by `socle archive` in "
+        "the same commit, passes the CI",
     "une consigne levée par la parole de l'humain, consignée en séance, puis rangée par `socle archive`, passe la CI":
         "a directive lifted by the human's word, recorded in session, then moved by `socle archive`, passes the CI",
     "une consigne nouvelle posée par `socle new directive`, sa source et le texte exact écrits, passe le commit, et "
@@ -5343,6 +5402,12 @@ MESSAGES: dict[str, str] = {
         "the link to give them: `{commande}`",
     "aucun défaut du socle à envoyer":
         "no socle defect to send",
+    "défauts du socle déjà reçus : {liste} — ne plus les donner à l'humain, ni lui demander s'il les a envoyés ; les "
+    "clore : `{commande}`, puis le commiter":
+        "socle defects already received: {liste} — no longer give them to the human, nor ask whether they sent them; "
+        "close them: `{commande}`, then commit",
+    "S'il n'en dit rien, ne pas le lui demander : l'issue reçue, l'état et cette commande le disent.":
+        "If they say nothing about it, do not ask: once the issue is received, the state and this command say so.",
     "À donner à l'humain tel quel, sous « Pour toi » : il ouvre le lien, relit l'issue déjà remplie, qui sera publique, et "
     "l'envoie.":
         "To give to the human as is, under “For you”: they open the link, read the issue, already filled in, which will be "
@@ -5388,8 +5453,8 @@ MESSAGES: dict[str, str] = {
     "l'humain ouvre et envoie":
         "the socle defects seen in this project (`new defect`) and not sent yet: the link to an issue already filled in, "
         "which the human opens and sends",
-    "clôt ces défauts, que l'humain dit avoir envoyés":
-        "closes these defects, which the human says they have sent",
+    "clôt ces défauts, que l'humain dit avoir envoyés ou que l'état dit reçus":
+        "closes these defects, which the human says they have sent or the state says are received",
     "défaut du socle qui porte un terme privé, dans l'issue publique que l'humain envoie":
         "socle defect that carries a private term, in the public issue that the human sends",
     "un défaut du socle sans terme privé a son lien, et l'état le donne à l'humain jusqu'à son envoi":

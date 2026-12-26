@@ -84,8 +84,8 @@ human stops, unless they say to stop.
 4. Who merges: by default the human, and the next batch is added to the
    same pull request; the agent, its own, if the policy allows it: green
    CI on the head commit, which it gives, review done, no pending request
-   on its content; through its session's GitHub tool, otherwise through
-   `gh api` (the guide, “Merging by the agent”). It then waits likewise
+   on its content; through `gh api`, alone in the call, otherwise the
+   GitHub tool (the guide, “Merging by the agent”). It then waits likewise
    for the workflows the merge starts on the default branch; the recap
    says whether they succeeded. The turn that ends waiting for the
    human's merge, the batch closed, removes its wake-ups (skill

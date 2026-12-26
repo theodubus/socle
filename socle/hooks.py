@@ -2137,6 +2137,10 @@ def irreversible(racine: Path, c: commandes.Commande, environnement: dict | None
 FUSION_OUTIL = "mcp__github__merge_pull_request"
 # La fusion d'une pull request par l'API de GitHub (ADR-0126).
 FUSION_API = re.compile(r"/?repos/([^/\s]+)/([^/\s]+)/pulls/\d+/merge")
+# La seule forme de cette fusion que le hook autorise lui-même (ADR-0199) :
+# toute la commande, sans une option ni un caractère que le shell développe.
+FUSION_SEULE = re.compile(r"gh api -X PUT repos/(?P<depot>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/[0-9]+/merge "
+                          r"-f sha=(?P<sha>[0-9a-fA-F]{40})(?: -f merge_method=(?:merge|squash|rebase))?")
 # Sa fusion automatique, que cette route de la session cloud arme en `PUT` et
 # désarme en `DELETE` (ADR-0177).
 FUSION_AUTO_API = re.compile(r"/?repos/([^/\s]+)/([^/\s]+)/pulls/(\d+)/ccr/auto_merge")
@@ -2246,14 +2250,39 @@ def fusion_par_l_api(projet: config.Projet, c: commandes.Commande) -> str | None
     if entree or len(shas) != 1:
         return trad("un seul champ `sha`, en toutes lettres (`-f sha=<tête>`), sans corps lu d'un fichier "
                     "(`--input`)")
-    tete = outils.git(racine, "rev-parse", "HEAD", check=False).strip().lower()
-    if not tete or shas[0].lower() != tete:
-        return trad("le champ `sha` est le commit de tête du projet (`git rev-parse HEAD`), en entier : GitHub ne "
-                    "fusionne alors que la pull request dont la tête est ce commit")
-    if tete not in {s.lower() for s in _lire_pousses(racine).values()}:
-        return trad("le commit de tête n'est pas un de ceux que ce clone a poussés : le pousser d'abord, et "
-                    "attendre sa CI")
+    # La tête d'une branche que ce clone a poussée, pas seulement la tête
+    # locale : l'agent continue son travail en attendant la CI (T-0416).
+    if shas[0].lower() not in {s.lower() for s in _lire_pousses(racine).values()}:
+        return trad("le champ `sha` est, en entier, un des commits que ce clone a poussés en tête d'une branche : "
+                    "le commit de tête du projet (`git rev-parse HEAD`), ou celui de la pull request si le travail a "
+                    "continué depuis ; pas encore poussé, le pousser d'abord, et attendre sa CI. GitHub ne fusionne "
+                    "que la pull request dont la tête est ce commit")
     return ""
+
+
+def fusion_autorisee(projet: config.Projet, entree: dict) -> str | None:
+    """La raison du hook quand il autorise lui-même l'appel, à la place du
+    juge du mode automatique de Claude Code (T-0415, ADR-0199, D-0385) :
+    la fusion de sa pull request, seule dans l'appel, sous sa forme exacte,
+    aux conditions de `fusion_par_l_api`, quand GitHub dit tous les contrôles
+    du commit finis et réussis. `None` pour tout le reste, et au moindre
+    doute : le hook se tait, et Claude Code juge comme sans lui."""
+    args = entree.get("tool_input") or {}
+    if entree.get("tool_name") != "Bash" or entree.get("permission_mode") != "auto":
+        return None
+    # Un « autorisé » vaut pour tout l'appel : ni un bac à sable coupé, ni
+    # une autre machine.
+    if any(valeur for cle, valeur in args.items() if cle not in ("command", "description", "timeout")):
+        return None
+    seule = FUSION_SEULE.fullmatch(args.get("command", "").strip())
+    if not seule or [fusion_par_l_api(projet, c) for c in commandes.analyser(seule.group())] != [""]:
+        return None
+    from socle import state as etat
+
+    if not etat.controles_reussis(projet.racine, seule.group("depot"), seule.group("sha").lower()):
+        return None
+    return trad("fusion autorisée par le hook du socle : la politique la permet à l'agent, ce clone a poussé ce commit, et "
+                "GitHub dit tous ses contrôles réussis")
 
 
 def fusion_automatique_par_l_api(projet: config.Projet, c: commandes.Commande) -> str | None:
@@ -2775,13 +2804,21 @@ def pre_tool_use(projet: config.Projet, entree: dict) -> int:
     if raison is None and autre is not None:
         raison = _raison_avant_outil(autre, entree, projet)
     if raison is None:
+        rendu = {}
+        # La fusion de sa pull request, CI verte : en dernier, une fois tout
+        # refus écarté, puisqu'elle lit GitHub (ADR-0199).
+        accord = fusion_autorisee(projet, entree)
+        if accord:
+            tracer(racine, "Autorisation", entree.get("session_id", ""), "PreToolUse:gh api PUT merge")
+            rendu.update({"permissionDecision": "allow", "permissionDecisionReason": accord})
         # Les liens que la fin de tour précédente a laissé passer, rendus à
         # l'agent avec le résultat de l'outil (B-0464, ADR-0144, F-0028), sans
         # décision : l'outil suit son cours, et ses invites de permission.
         texte = liens_a_rendre(racine, entree)
         if texte:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": texte}},
-                             ensure_ascii=False))
+            rendu["additionalContext"] = texte
+        if rendu:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **rendu}}, ensure_ascii=False))
         return 0
     tracer_refus(racine, "PreToolUse", f"{outil} — {raison}", entree.get("session_id", ""))
     return _refus(raison)

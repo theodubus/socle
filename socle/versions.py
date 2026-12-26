@@ -40,19 +40,22 @@ def vaut_la_peine(en_place: Numero, publiee: Numero) -> bool:
     return publiee[:2] > en_place[:2]
 
 
-def derniere_publiee(depot: str, delai: float = DELAI) -> Numero | None:
-    """La plus haute version que `depot` porte en étiquette ; `None` sans sa
-    réponse dans le délai, ou sans étiquette de version. Aucune invite
-    d'identifiants."""
+def references(depot: str, motif: str, delai: float = DELAI) -> list[str] | None:
+    """Les références de `depot` que `motif` désigne, lues sans clone ;
+    `None` sans sa réponse dans le délai. Aucune invite d'identifiants."""
     try:
-        r = subprocess.run(["git", "ls-remote", "--tags", "--refs", depot, "v*"], capture_output=True, text=True,
+        r = subprocess.run(["git", "ls-remote", "--refs", depot, motif], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=delai,
                            env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
     except (subprocess.TimeoutExpired, OSError):
         return None
-    if r.returncode != 0:
-        return None
-    etiquettes = (ligne.partition("\t")[2].removeprefix("refs/tags/v") for ligne in r.stdout.splitlines())
+    return [ligne.partition("\t")[2] for ligne in r.stdout.splitlines()] if r.returncode == 0 else None
+
+
+def derniere_publiee(depot: str, delai: float = DELAI) -> Numero | None:
+    """La plus haute version que `depot` porte en étiquette ; `None` sans sa
+    réponse dans le délai, ou sans étiquette de version."""
+    etiquettes = (r.removeprefix("refs/tags/v") for r in references(depot, "refs/tags/v*", delai) or [])
     return max((n for n in map(numero, etiquettes) if n), default=None)
 
 

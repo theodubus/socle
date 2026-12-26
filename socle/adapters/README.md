@@ -396,7 +396,21 @@ commandes, qui disent la tâche absente. Un module Android
 `test` y lance les tests unitaires de ses variantes. Le greffon de PIT ne
 gère que les modules JVM.
 
-Les commandes de la copie, selon les modules du projet :
+Deux issues. La première garde les commandes de l'adaptateur : le build de
+la racine (`build.gradle.kts`, ou `build.gradle`) définit lui-même `test` et
+`testClasses`, chacune dépendant des tâches de tous les modules, un nouveau
+module ajouté à sa liste :
+
+```kotlin
+tasks.register("testClasses") { dependsOn(":domaine:jvmTestClasses", ":app:compileDebugUnitTestKotlin") }
+tasks.register("test") { dependsOn(":domaine:jvmTest", ":app:testDebugUnitTest") }
+```
+
+L'installeur ne vérifie pas que la liste est complète. Le rejeu d'un
+correctif, lui, passe `--tests` à la commande, qu'une tâche qui ne fait que
+dépendre des autres peut ne pas admettre : non éprouvé ici, à essayer une fois.
+
+La seconde change les commandes de la copie, selon les modules du projet :
 
 | Les modules | `build` | `tests` |
 | --- | --- | --- |
@@ -414,7 +428,8 @@ d'un correctif lance `jvmTest` dans un module multiplateforme, qui n'a pas
 À l'installation comme à chaque mise à jour, tant que la copie garde des
 commandes qui ne servent pas ces modules (des tests qui ne nomment ni
 `allTests` ni `jvmTest` pour un module multiplateforme, la compilation par
-`testClasses` sous Android), l'installeur nomme les fichiers de Gradle qui
+`testClasses` sous Android), et que la racine ne définit pas la tâche
+qu'elles lancent, l'installeur nomme les fichiers de Gradle qui
 déclarent un tel module, par son greffon écrit en clair dans un build ou
 par son identifiant dans le catalogue des versions
 (`gradle/libs.versions.toml`), et renvoie ici. Il avertit sans bloquer. La

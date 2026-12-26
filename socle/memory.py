@@ -629,6 +629,22 @@ CITATION_RE = re.compile(
 )
 INDEX_RE = re.compile(r"(?<![\w-])(?P<index>decisions|backlog)@(?P<empreinte>[0-9a-f]{8})(?![\w-])")
 INDEX_TYPES = {"decisions": ("ADR",), "backlog": BACKLOG}
+# Une page imprimée d'un index, en caractères, tout compris (ADR-0196) :
+# Claude Code montre en entier 30 000 caractères d'une commande, et 2 Ko
+# au-delà. La marge va à ce que `socle new` imprime avec elle.
+PAGE_INDEX = 28_000
+# Ce qu'une page garde pour son en-tête et ses lignes de coupe.
+AUTOUR_DE_LA_PAGE = 1_000
+# Un titre, en octets, dans un index qui ne tient pas en une page.
+TITRE_INDEX = 100
+
+
+def _texte_d_avant_rangement(e: Entree) -> str:
+    """Le texte d'une entrée archivée, ses titres remontés au niveau 2 des
+    entrées de son fichier d'origine : ranger au journal les baisse
+    (`archive.ranger_consignes`). Le texte tel quel d'une autre entrée."""
+    baisse = e.niveau - 2 if e.archivee else 0
+    return re.sub(rf"(?m)^#{{{baisse}}}(?=#+\s)", "", e.texte) if baisse > 0 else e.texte
 
 
 def empreinte_entree(e: Entree) -> str:
@@ -636,8 +652,13 @@ def empreinte_entree(e: Entree) -> str:
     métadonnées (les lignes `>` qui suivent le titre). Changer un statut, ce
     qu'une entrée attend ou ce qu'elle a lu ne périme plus ses citations, et
     deux entrées qui se citent dans leurs métadonnées ne se périment plus
-    l'une l'autre (D-0086, ADR-0053)."""
-    lignes = e.texte.strip().splitlines()
+    l'une l'autre (D-0086, ADR-0053). Rangée au journal, une entrée garde la
+    sienne (ADR-0194)."""
+    return _empreinte_du_corps(_texte_d_avant_rangement(e))
+
+
+def _empreinte_du_corps(texte: str) -> str:
+    lignes = texte.strip().splitlines()
     j = 1
     while j < len(lignes) and not lignes[j].strip():
         j += 1
@@ -658,20 +679,44 @@ def empreinte_texte_entier(e: Entree) -> str:
 
 
 def empreintes_entree(e: Entree) -> set[str]:
-    """Les empreintes qu'une citation de cette version peut porter."""
-    return {empreinte_entree(e), empreinte_texte_entier(e)}
+    """Les empreintes qu'une citation de cette version peut porter : pour une
+    entrée archivée, aussi celle de son texte tel que le journal le porte,
+    que donnait `socle show` avant ADR-0194."""
+    return {empreinte_entree(e), empreinte_texte_entier(e), _empreinte_du_corps(e.texte)}
 
 
-def lignes_index(mem: "Memoire", index: str, sauf: set[str] = frozenset()) -> list[str]:
-    """Une ligne par entrée : décisions en vigueur ou non, backlog non clos."""
+def lignes_index(mem: "Memoire", index: str, sauf: set[str] = frozenset(), titre: int | None = None) -> list[str]:
+    """Une ligne par entrée : décisions en vigueur ou non, backlog non clos ;
+    les titres entiers, dont se calcule l'empreinte, ou en `titre` octets."""
     res = []
     for e in mem.entrees(INDEX_TYPES[index]):
         if e.archivee or e.id in sauf:
             continue
         if index == "backlog" and e.statut in BACKLOG_CLOS:
             continue
-        res.append(f"{e.id} — {e.titre} ({e.statut})")
+        montre = e.titre if titre is None else outils.raccourcir(e.titre, titre)
+        res.append(f"{e.id} — {montre} ({e.statut})")
     return sorted(res)
+
+
+def pages_index(mem: "Memoire", index: str) -> tuple[list[list[str]], bool]:
+    """Les lignes de l'index par pages que l'agent voit en entier, et si leurs
+    titres sont coupés (ADR-0196) : entiers quand tout tient en une page,
+    sinon en `TITRE_INDEX` octets, sur autant de pages qu'il en faut."""
+    place = PAGE_INDEX - AUTOUR_DE_LA_PAGE
+    lignes = lignes_index(mem, index)
+    coupes = sum(len(l) + 1 for l in lignes) > place
+    if coupes:
+        lignes = lignes_index(mem, index, titre=TITRE_INDEX)
+    pages: list[list[str]] = [[]]
+    taille = 0
+    for ligne in lignes:
+        if pages[-1] and taille + len(ligne) + 1 > place:
+            pages.append([])
+            taille = 0
+        pages[-1].append(ligne)
+        taille += len(ligne) + 1
+    return pages, coupes
 
 
 # --------------------------------------------------------------------------
@@ -719,6 +764,22 @@ def pour_l_humain(e: Entree) -> bool:
     """Une entrée que seul l'humain peut faire (`pour : humain`), quelle que
     soit la langue où elle est écrite."""
     return langue.valeur(nettoyer(e.meta.get("pour", ""))) == "humain"
+
+
+def branches_gardees(mem: "Memoire") -> dict[str, list[str]]:
+    """Les branches distantes que des entrées ouvertes du backlog gardent
+    (`branche : <nom>`, plusieurs séparées par des virgules), chacune avec les
+    entrées qui la nomment (ADR-0195). Le nom est exact, `origin/` retiré,
+    jamais un motif. L'entrée close, elle ne garde plus rien."""
+    res: dict[str, list[str]] = {}
+    for e in mem.entrees(BACKLOG):
+        if e.archivee or e.statut in BACKLOG_CLOS:
+            continue
+        for morceau in re.split(r"[,;]", e.meta.get("branche", "")):
+            nom = nettoyer(morceau).removeprefix("origin/")
+            if nom and e.id not in res.setdefault(nom, []):
+                res[nom].append(e.id)
+    return res
 
 
 def pour_le_socle(e: Entree) -> bool:

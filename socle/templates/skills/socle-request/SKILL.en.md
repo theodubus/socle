@@ -136,6 +136,8 @@ on, its exact text kept, and in the journal, by its nature:
   doing): a directive (`socle new directive`), which every start injects;
 - a decision about the project (a choice, a priority, an authorization):
   a decision, recorded in session as below;
+- a word limited to the session: a dated line of the active work, which
+  leaves with it;
 - an expectation ("not before X is done"): a need with the status
   `blocked`, which says what it waits for; it is lifted by closing it.
 

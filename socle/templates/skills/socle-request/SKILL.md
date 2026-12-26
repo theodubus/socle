@@ -131,6 +131,8 @@ continuer, mot pour mot, et au journal, selon sa nature :
   démarrage injecte ;
 - une décision sur le projet (un choix, une priorité, une autorisation) :
   une décision, consignée en séance comme ci-dessous ;
+- une parole bornée à la session : une ligne datée du chantier actif, qui
+  part avec elle ;
 - une attente (« pas avant que X soit fait ») : un besoin au statut
   `bloqué`, qui dit ce qu'il attend ; il se lève en se fermant.
 

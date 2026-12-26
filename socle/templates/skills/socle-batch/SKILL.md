@@ -83,9 +83,9 @@ s'il dit d'arrêter.
    et l'humain relance l'agent.
 4. Qui fusionne : par défaut l'humain, et le lot suivant s'ajoute à la
    même pull request ; l'agent, la sienne, si la politique le permet : CI
-   verte sur le commit de tête, qu'il donne, revue faite, sans demande
-   en attente sur son contenu ; par l'outil GitHub de sa session, sinon
-   `gh api` (le guide, « La fusion par l'agent »). Il attend de même
+   verte sur sa tête, qu'il donne, revue faite, sans demande
+   en attente sur son contenu ; par `gh api`, seul dans l'appel, sinon
+   l'outil GitHub (le guide, « La fusion par l'agent »). Il attend de même
    les workflows que la fusion lance sur la branche par défaut ; le
    récap dit s'ils ont réussi. Le tour qui finit en attendant la fusion
    par l'humain, le lot clos, retire ses réveils (skill `socle-resume`).

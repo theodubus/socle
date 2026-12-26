@@ -27,8 +27,10 @@ An instruction from the human given in the conversation, that holds beyond
 the turn (a rule, a preference, a prohibition), is written into the memory
 before going on, in the directives (`socle new directive`), with its exact
 text, and in the journal; a decision is written as a decision, an
-expectation as a `blocked` need. Before relying on a directive, its exact
-text is read.
+expectation as a `blocked` need. A word that holds only for the session is
+written, dated, in the active work and in the journal, never as a
+directive; once the session is over, it no longer holds and leaves the
+active work. Before relying on a directive, its exact text is read.
 
 ### The memory, in `memory/`
 
@@ -159,6 +161,7 @@ guardrails (`proto/` by default).
 - `python3 .socle/socle verify --fast` passes; `verify` runs everything.
 - If code changed, the memory did too: active work, journal, backlog.
 - If code tied to a doc changed (`[[docmap]]` in the guardrails), the doc changes in the same work, or the commit that changes this code carries the trailer `Waive-doc: <reason>`, which covers that commit only.
+- A single commit per command, `git revert` included: the second is refused.
 - A fix (title `fix:` or trailer `Fixes: T-NNNN`) delivers a test that fails on the parent commit.
 - A public function added or changed is named by at least one test, or a commit waives it by name with its reason (`Waive-test: f, g — <reason>`). Existing code found without tests: the test is written right away if it is within the scope of the work, otherwise a need goes to the backlog.
 - An action only the human can take (refused by the hook, a service setting, a file they hold) goes to the backlog with `for : human`.

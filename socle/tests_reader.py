@@ -38,6 +38,7 @@ class Fonction:
 # Les littéraux et le commentaire de fin de ligne, par défaut ceux de Rust :
 # une accolade dans une chaîne ne compte pas.
 LITTERAUX = r'"(?:\\.|[^"\\])*"' + r"|'(?:\\.|[^'\\])'"
+LITTERAUX_D_UNE_LIGNE = LITTERAUX.replace(r'[^"\\]', r'[^"\\\n]')
 COMMENTAIRE = r"//.*$"
 # Une chaîne de plusieurs lignes entre guillemets triples (Kotlin, Java, C#),
 # qu'aucun motif de littéral d'une ligne ne suit : l'URL d'un JSON y passerait
@@ -69,8 +70,36 @@ def _masquer(ligne: str, litteraux: str = LITTERAUX, commentaire: str = COMMENTA
 AVANT_UNE_VALEUR = frozenset("(,=:[")
 
 
+def _sans_chaines_longues(texte: str, cfg: dict) -> list[str]:
+    """Les lignes du texte, chaque chaîne entre guillemets triples et chaque
+    chaîne brute de Rust effacées par des espaces, aux mêmes colonnes : lues
+    ligne par ligne, leurs guillemets s'apparient de travers, et une accolade
+    de leur contenu fermerait la fonction qui les porte (B-0534). Les
+    commentaires et les autres chaînes se sautent, qui peuvent en citer
+    l'ouverture. Une chaîne brute n'est cherchée que sans `strings` déclaré,
+    qui dit alors les chaînes du langage ; sans lui, une chaîne ordinaire
+    finit à sa ligne : un guillemet mal apparié (`"${ids.joinToString(",")}"`)
+    n'y coûte que la sienne. Une chaîne longue qui couvrirait l'en-tête d'une
+    fonction n'en est pas une, mais le code entre deux d'entre elles, une
+    fermante prise plus haut pour une ouvrante : elle reste telle quelle."""
+    longues = [CHAINE_TRIPLE] if "strings" in cfg else [CHAINE_BRUTE.pattern, CHAINE_TRIPLE]
+    commentaire = cfg.get("line_comment", COMMENTAIRE)
+    sautes = [cfg.get("block_comment"), cfg.get("strings", LITTERAUX_D_UNE_LIGNE),
+              f"(?m:{commentaire})" if commentaire else None]
+    motif = re.compile(f"(?P<longue>{'|'.join(longues)})|" + "|".join(f"(?:{s})" for s in sautes if s))
+    en_tete = re.compile(cfg["function"])
+
+    def effacer(m: re.Match) -> str:
+        chaine = m.group(0)
+        if not m["longue"] or any(map(en_tete.match, chaine.splitlines()[1:])):
+            return chaine
+        return re.sub(r"\S", " ", chaine)
+
+    return motif.sub(effacer, texte).splitlines()
+
+
 def _bloc_accolades(lignes: list[str], i: int, litteraux: str = LITTERAUX,
-                    commentaire: str = COMMENTAIRE) -> tuple[list[str], int]:
+                    commentaire: str = COMMENTAIRE, nues: list[str] | None = None) -> tuple[list[str], int]:
     """Le corps entre l'accolade qui l'ouvre et sa fermante, signature
     exclue. Une accolade ouverte entre parenthèses après un signe
     d'`AVANT_UNE_VALEUR` n'est pas le corps : elle se saute jusqu'à sa
@@ -78,13 +107,16 @@ def _bloc_accolades(lignes: list[str], i: int, litteraux: str = LITTERAUX,
     hors de toute parenthèse ou crochet : `fn f(x: [u8; 4]) {` en a un
     dedans ; ou, après une flèche `=>`, une ligne qui finit par la
     parenthèse qui ferme la dernière ouverte), le corps est l'instruction
-    elle-même : une flèche sans accolades de JavaScript."""
+    elle-même : une flèche sans accolades de JavaScript. Les accolades se
+    comptent sur `nues`, les mêmes lignes sans leurs chaînes longues
+    (`_sans_chaines_longues`), quand l'appelant les donne."""
+    nues = lignes if nues is None else nues
     profondeur, debut, colonne, parentheses, valeur, precedent = 0, None, 0, 0, 0, ""
     fleche = False
     for j in range(i, len(lignes)):
         if debut is None and not valeur and fleche and parentheses <= 0 and precedent == ")" and j > i:
             return lignes[i:j], j - 1  # une flèche sans accolades ni `;`, finie à sa ligne
-        for k, c in enumerate(_masquer(lignes[j], litteraux, commentaire)):
+        for k, c in enumerate(_masquer(nues[j], litteraux, commentaire)):
             if debut is not None:
                 profondeur += (c == "{") - (c == "}")
                 if profondeur == 0:
@@ -112,7 +144,7 @@ def _bloc_accolades(lignes: list[str], i: int, litteraux: str = LITTERAUX,
 
 
 def _bloc_expression(lignes: list[str], i: int, debut: str, litteraux: str = LITTERAUX,
-                     commentaire: str = COMMENTAIRE) -> tuple[list[str], int]:
+                     commentaire: str = COMMENTAIRE, nues: list[str] | None = None) -> tuple[list[str], int]:
     """Le corps d'une fonction écrite en expression (`fun f(x: Int) = 2 * x`) :
     ce qui suit le `=` sur sa ligne, puis les lignes suivantes plus indentées
     qu'elle. Tant qu'une accolade ou une parenthèse qu'elle a ouverte reste
@@ -120,27 +152,35 @@ def _bloc_expression(lignes: list[str], i: int, debut: str, litteraux: str = LIT
     celle qui la ferme (B-0509) ; jamais fermée jusqu'à la fin du fichier,
     elle ne compte pas. Dans une classe, l'accolade de la classe peut la
     fermer, comme pour une fonction à bloc. L'adaptateur le dit
-    par `expression_body`, dont le premier groupe est ce début du corps."""
+    par `expression_body`, dont le premier groupe est ce début du corps.
+    Une accolade d'une chaîne longue a pu la fermer trop tôt : lue sur `nues`
+    (comme pour `_bloc_accolades`), elle va alors plus loin (B-0534)."""
     marge = len(lignes[i]) - len(lignes[i].lstrip())
 
-    def lire(blocs: bool) -> tuple[list[str], int, int]:
+    def lire(vues: list[str] | None) -> tuple[list[str], int, int]:
         def ouvertes(avant: int, ligne: str) -> int:
-            nu = _masquer(ligne, litteraux, commentaire) if blocs else ""
+            nu = _masquer(ligne, litteraux, commentaire)
             return max(0, avant + sum((c in "({") - (c in ")}") for c in nu))
 
-        corps, j, ouvert = ([debut] if debut.strip() else []), i, ouvertes(0, debut)
+        corps, j, ouvert = ([debut] if debut.strip() else []), i, 0
+        if vues is not None:
+            ouvert = ouvertes(0, vues[i][len(lignes[i]) - len(debut):])
         while j + 1 < len(lignes):
             suite = lignes[j + 1]
             if not ouvert and not (suite.strip() and len(suite) - len(suite.lstrip()) > marge):
                 break
             j += 1
             corps.append(suite)
-            ouvert = ouvertes(ouvert, suite)
+            ouvert = ouvertes(ouvert, vues[j]) if vues is not None else 0
         return corps, j, ouvert
 
-    corps, fin, ouvert = lire(True)
+    corps, fin, ouvert = lire(lignes)
     if ouvert:
-        corps, fin, _ = lire(False)
+        corps, fin, _ = lire(None)
+    elif nues is not None:
+        plus_loin = lire(nues)
+        if not plus_loin[2] and plus_loin[1] > fin:
+            corps, fin, _ = plus_loin
     return corps, fin
 
 
@@ -215,6 +255,7 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
     litteraux, commentaire = cfg.get("strings", LITTERAUX), cfg.get("line_comment", COMMENTAIRE)
     lignes = texte.splitlines()
     dans_une_chaine = _lignes_dans_une_chaine(texte, cfg)
+    nues = _sans_chaines_longues(texte, cfg) if cfg.get("block", "braces") == "braces" else lignes
     res = []
     for i, ligne in enumerate(lignes):
         m = fn_re.match(ligne)
@@ -236,13 +277,14 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
         bloc = cfg.get("block", "braces")
         en_expression = expression.search(ligne) if expression else None
         if en_expression:
-            corps, fin = _bloc_expression(lignes, i, ligne[en_expression.start(1):], litteraux, commentaire)
+            corps, fin = _bloc_expression(lignes, i, ligne[en_expression.start(1):], litteraux, commentaire,
+                                           nues)
         elif bloc == "indent":
             corps, fin = _bloc_indentation(lignes, i)
         elif bloc == "end":
             corps, fin = _bloc_fin(lignes, i, litteraux, commentaire)
         else:
-            corps, fin = _bloc_accolades(lignes, i, litteraux, commentaire)
+            corps, fin = _bloc_accolades(lignes, i, litteraux, commentaire, nues)
         f = Fonction(nom=nom, fichier=fichier, ligne=i + 1, attributs=attributs,
                      corps="\n".join(corps), lignes_corps=corps, fin=fin + 1, entete=ligne, debut=j + 2)
         f.est_test = bool(

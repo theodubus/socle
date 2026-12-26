@@ -30,6 +30,9 @@ Une consigne de l'humain donnée dans la conversation, qui vaut au-delà du tour
 (une règle, une préférence, une interdiction), s'écrit dans la mémoire avant de
 continuer, dans les consignes (`socle new directive`), avec son texte exact, et
 au journal ; une décision s'écrit en décision, une attente en besoin `bloqué`.
+Une parole qui ne vaut que pour la session s'écrit, datée, au chantier actif et
+au journal, jamais en consigne ; la session finie, elle ne vaut plus et quitte
+le chantier actif.
 Avant de s'appuyer sur une consigne, son texte exact se lit.
 
 ### La mémoire, dans `memory/`
@@ -163,6 +166,7 @@ des garde-fous (`proto/` par défaut).
 - `python3 .socle/socle verify --fast` passe ; `verify` exécute tout.
 - Si du code a changé, la mémoire aussi : chantier actif, journal, backlog.
 - Si du code associé à une doc a changé (`[[docmap]]` des garde-fous), la doc change dans le même travail, ou le commit qui change ce code porte le trailer `Dispense-doc: <raison>`, qui ne vaut que pour lui.
+- Un seul commit par commande, `git revert` compris : le second est refusé.
 - Un correctif (titre `fix:` ou trailer `Corrige: T-NNNN`) livre un test qui échoue sur le commit parent.
 - Une fonction publique ajoutée ou modifiée est nommée par au moins un test, ou un commit la dispense nommément avec sa raison (`Dispense-test: f, g — <raison>`). Du code existant découvert sans test : le test s'écrit tout de suite s'il est dans le périmètre du travail, sinon un besoin va au backlog.
 - Une action que seul l'humain peut faire (refusée par le hook, réglage d'un service, fichier qu'il détient) va au backlog avec `pour : humain`.

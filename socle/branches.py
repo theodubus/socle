@@ -164,15 +164,16 @@ def candidates(projet: config.Projet) -> list[tuple[str, str]]:
     """(branche, sa garde) : les branches distantes que l'état calcule à
     supprimer, chacune avec la branche distante qui la contient, la branche
     par défaut ou la branche de travail poussée. Ni la branche par défaut,
-    ni la branche courante, ni une branche que `[human] keep_branches`
-    garde."""
-    from socle import human as humain
+    ni la branche courante, ni une branche que `[human] keep_branches` ou
+    une entrée ouverte du backlog garde (ADR-0195)."""
+    from socle import human as humain, memory as memoire
 
+    tenues = memoire.branches_gardees(memoire.Memoire.charger(projet.racine))
     defaut = outils.branche_par_defaut(projet.racine) or ""
     res = {b: defaut for b in humain.branches_a_supprimer(projet)}
     for b, poussee in humain.branches_contenues_dans_le_travail(projet):
         res.setdefault(b, poussee)
-    return sorted(res.items())
+    return sorted((b, garde) for b, garde in res.items() if b not in tenues)
 
 
 def _fetch(projet: config.Projet) -> None:

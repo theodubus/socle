@@ -4,8 +4,9 @@ où le socle se corrige.
 Un défaut se note dès qu'il est vu : un besoin du backlog, `pour : socle`, que
 pose `socle new defect`, et que le projet ne découpe pas. L'agent d'un projet
 n'écrit que dans son dépôt : `socle defects` rend donc un lien d'issue déjà
-remplie, que l'humain ouvre et envoie. Tant qu'il ne l'a pas dite envoyée, ses
-défauts restent parmi ce qui lui revient ; `socle defects --sent` les clôt.
+remplie, que l'humain ouvre et envoie. Ses défauts restent parmi ce qui lui
+revient jusqu'à ce qu'il la dise envoyée, ou que le dépôt du socle montre
+l'avoir reçue (ADR-0197) ; `socle defects --sent` les clôt.
 
 L'issue est publique : un défaut qui porte un terme de la liste privée n'entre
 dans aucun lien (ADR-0192).
@@ -15,15 +16,23 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Collection
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from socle import config, links as liens, memory as memoire, private as prive, utils as outils
+from socle import config, links as liens, memory as memoire, private as prive, utils as outils, versions
 from socle.messages import trad
 
-# Où l'issue s'ouvre : la seule adresse que le moteur connaisse du dépôt où il
-# se fabrique.
-ADRESSE = "https://github.com/theodubus/memory/issues/new"
+# Le dépôt où le moteur se fabrique, le seul de l'atelier qu'il connaisse : où
+# l'issue s'ouvre, et son adresse pour git, qu'un essai détourne sans détourner
+# l'origine de ce dépôt même.
+DEPOT = "https://github.com/theodubus/memory"
+ADRESSE = f"{DEPOT}/issues/new"
+DEPOT_GIT = f"{DEPOT}.git"
+# Où ce dépôt marque chaque défaut reçu, `<projet>-<ID>/<numéro de l'issue>` :
+# son workflow pose la marque, et tout projet la lit par git, là où les issues
+# ne se lisent pas (ADR-0197).
+MARQUES = "refs/socle-defects/"
 # Un lien, en caractères une fois encodé : GitHub en ouvre un de 7 500, et en
 # refuse un de 9 000.
 LIEN_MAX = 7500
@@ -150,21 +159,55 @@ def envois(projet: config.Projet, defauts: list[memoire.Entree]) -> list[Envoi]:
     return [Envoi(_url(nom, g), tuple(dict.fromkeys(m.ident for m in g))) for g in groupes]
 
 
-def pour_l_humain(mem: memoire.Memoire) -> str | None:
-    """Ce qui revient à l'humain des défauts notés, en une phrase ; `None` sans
-    défaut à envoyer."""
-    defauts = a_envoyer(mem)
+def _nom_marque(projet: config.Projet) -> str:
+    """Le nom sous lequel les marques disent ce projet ; vide quand aucune ne
+    peut le dire à coup sûr : sans origine en ligne, ou sous un nom privé, que
+    l'issue tait."""
+    return _nom(projet) if liens.url_depot(projet) else ""
+
+
+def recus(projet: config.Projet, defauts: list[memoire.Entree]) -> dict[str, int]:
+    """Ceux de ces défauts que le dépôt du socle a déjà reçus, chacun avec le
+    numéro de son issue (ADR-0197) ; aucun sans réponse de ce dépôt. Un défaut
+    coupé entre plusieurs liens n'en est jamais : la marque ne dit pas que la
+    suite est arrivée."""
+    nom = _nom_marque(projet)
+    entiers = {e.id for e in defauts if len(_morceaux(nom, e)) == 1} if nom else set()
+    if not entiers:
+        return {}
+    marque = re.compile(re.escape(f"{MARQUES}{nom}-") + r"(B-\d+)/(\d+)")
+    lues = map(marque.fullmatch, versions.references(DEPOT_GIT, f"{MARQUES}{nom}-*") or [])
+    res: dict[str, int] = {}
+    # Envoyé deux fois, un défaut garde sa première issue.
+    for ident, issue in sorted((m[1], int(m[2])) for m in lues if m and m[1] in entiers):
+        res.setdefault(ident, issue)
+    return res
+
+
+def dire_les_recus(arrives: dict[str, int]) -> str:
+    """Ce que l'agent fait des défauts déjà reçus : les clore, sans rien
+    redemander à l'humain."""
+    return trad("défauts du socle déjà reçus : {liste} — ne plus les donner à l'humain, ni lui demander s'il les a "
+                "envoyés ; les clore : `{commande}`, puis le commiter",
+                liste=", ".join(f"{i} ({DEPOT}/issues/{n})" for i, n in arrives.items()),
+                commande=f"{COMMANDE} --sent " + " ".join(arrives))
+
+
+def pour_l_humain(mem: memoire.Memoire, arrives: Collection[str] = ()) -> str | None:
+    """Ce qui revient à l'humain des défauts notés, hors ceux déjà `arrives`,
+    en une phrase ; `None` sans défaut à envoyer."""
+    defauts = [e for e in a_envoyer(mem) if e.id not in arrives]
     if not defauts:
         return None
     return trad("envoyer {n} défaut(s) du socle vu(s) dans ce projet : {ids}", n=len(defauts),
                 ids=", ".join(e.id for e in defauts))
 
 
-def _donner_les_liens(liste: list[Envoi]) -> None:
+def _donner_les_liens(liste: list[Envoi], marques: bool) -> None:
     """Chaque lien, puis la commande qui clôt les défauts qu'il porte en
     entier : plusieurs liens s'envoient un par un, et « envoyée » ne vaut que
     pour le sien. Un défaut coupé entre deux ne se clôt qu'une fois les deux
-    envoyés."""
+    envoyés. `marques` : le projet verra ceux que le dépôt du socle reçoit."""
     n = len(liste)
     porteurs: dict[str, list[int]] = {}
     for k, envoi in enumerate(liste, 1):
@@ -188,19 +231,28 @@ def _donner_les_liens(liste: list[Envoi]) -> None:
             print("\n" + trad("`{id}` est coupé entre les liens {liens} ; quand il dit les avoir tous envoyés : "
                               "`{commande}`, puis le commiter", id=ident, liens=", ".join(map(str, ou)),
                               commande=f"{COMMANDE} --sent {ident}"))
+    if marques and any(len(ou) == 1 for ou in porteurs.values()):
+        print("\n" + trad("S'il n'en dit rien, ne pas le lui demander : l'issue reçue, l'état et cette commande le "
+                          "disent."))
 
 
 def donner(projet: config.Projet) -> int:
     """`socle defects` : les liens à donner à l'humain, puis ce que l'agent
-    fait de sa réponse. 1 quand un défaut n'entre dans aucun lien."""
+    fait de sa réponse ; ceux que le dépôt du socle a déjà reçus n'y sont
+    plus. 1 quand un défaut n'entre dans aucun lien."""
     defauts = a_envoyer(memoire.Memoire.charger(projet.racine))
+    arrives = recus(projet, defauts)
+    defauts = [e for e in defauts if e.id not in arrives]
+    if arrives:
+        print(dire_les_recus(arrives) + ("\n" if defauts else ""))
     if not defauts:
-        print(trad("aucun défaut du socle à envoyer"))
+        if not arrives:
+            print(trad("aucun défaut du socle à envoyer"))
         return 0
     prives = retenus(projet, defauts)
     prets = [e for e in defauts if e.id not in prives]
     if prets:
-        _donner_les_liens(envois(projet, prets))
+        _donner_les_liens(envois(projet, prets), bool(_nom_marque(projet)))
     for ident, fuites in prives.items():
         print(trad("`{id}` n'entre dans aucun lien, l'issue étant publique : {fuites} ; le récrire sans, puis relancer "
                    "la commande", id=ident, fuites=", ".join(fuites)), file=sys.stderr)
@@ -209,8 +261,9 @@ def donner(projet: config.Projet) -> int:
 
 def envoyes(projet: config.Projet, idents: list[str]) -> int:
     """`socle defects --sent <ID>…` : clôt les défauts que l'humain dit avoir
-    envoyés, leur case cochée. Un identifiant qui n'est pas un défaut à
-    envoyer refuse tout, sans rien changer."""
+    envoyés, ou que le dépôt du socle a reçus, leur case cochée. Un
+    identifiant qui n'est pas un défaut à envoyer refuse tout, sans rien
+    changer."""
     from socle import archive as archivage
 
     ouverts = {e.id: e for e in a_envoyer(memoire.Memoire.charger(projet.racine))}

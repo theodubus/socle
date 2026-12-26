@@ -542,7 +542,13 @@ def cmd_show(args) -> int:
     mem = memoire.Memoire.charger(projet.racine)
     code = 0
     if args.index:
-        _afficher_index(mem, args.index)
+        page = getattr(args, "page", 1)
+        texte = _texte_index(mem, args.index, page=page)
+        if texte is None:
+            print(trad("`--page {page}` : l'index `{index}` n'a pas cette page", page=page, index=args.index),
+                  file=sys.stderr)
+            return 2
+        print(texte)
     for ident in args.ids:
         e = mem.entree(ident)
         if e is None and mem.resoudre(ident) is not None:
@@ -669,23 +675,34 @@ def memoire_citable(mem):
     return memoire.Memoire.charger(mem.racine, "HEAD")
 
 
-def _texte_index(mem, index: str, citable=None) -> str:
-    """L'index de l'arbre, où un doublon du tour se voit, sous l'empreinte à
-    citer, celle du dernier commit (ADR-0116)."""
+def _texte_index(mem, index: str, citable=None, page: int = 1) -> str | None:
+    """Une page de l'index de l'arbre, où un doublon du tour se voit, sous
+    l'empreinte à citer, celle du dernier commit (ADR-0116) ; ce qu'elle ne
+    montre pas se dit, avec la commande qui le rend (ADR-0196). `None` quand
+    l'index n'a pas cette page."""
     from socle import memory as memoire
 
-    lignes = memoire.lignes_index(mem, index)
+    pages, coupes = memoire.pages_index(mem, index)
+    if not 1 <= page <= len(pages):
+        return None
+    lignes = pages[page - 1]
     h = memoire.empreinte_index(citable if citable is not None else memoire_citable(mem), index)
     if h == memoire.empreinte_index(mem, index):
         entete = trad("--- index {index}@{empreinte} — à citer `lu : {index}@…` ---", index=index, empreinte=h)
     else:
         entete = trad("--- index {index}@{empreinte}, celui du dernier commit — à citer `lu : {index}@…` ; "
                       "les lignes sont celles de l'arbre ---", index=index, empreinte=h)
-    return "\n".join([entete, "\n".join(lignes) if lignes else trad("(vide)")])
-
-
-def _afficher_index(mem, index: str):
-    print(_texte_index(mem, index))
+    res = [entete, *(lignes or [trad("(vide)")])]
+    if coupes:
+        res.append(trad("!! titres coupés à {n} octets ; un titre entier : `python3 .socle/socle show <ID>`",
+                        n=memoire.TITRE_INDEX))
+    if page < len(pages):
+        res.append(trad("!! page {page} sur {total} ; la suite, à lire avant de s'appuyer sur l'index : `python3 "
+                        ".socle/socle show --index {index} --page {suivante}`", page=page, total=len(pages),
+                        index=index, suivante=page + 1))
+    elif page > 1:
+        res.append(trad("page {page} sur {total}, la dernière", page=page, total=len(pages)))
+    return "\n".join(res)
 
 
 def cmd_answer(args) -> int:
@@ -1466,6 +1483,8 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
     s.add_argument("ids", nargs="*")
     s.add_argument("--index", choices=("decisions", "backlog"), help=trad("l'index des décisions ou du backlog "
                                                                           "ouvert"))
+    s.add_argument("--page", type=int, default=1, metavar="N",
+                   help=trad("avec `--index` : la page à lire, quand l'index en a plusieurs"))
     s.set_defaults(f=cmd_show)
 
     s = sp.add_parser("private", help=trad("`private term <terme>` : ajoute un terme à la liste des termes privés, que "
@@ -1476,7 +1495,7 @@ def analyseur() -> tuple[argparse.ArgumentParser, dict[str, str]]:
 
     s = sp.add_parser("defects", help=trad("les défauts du socle vus dans ce projet (`new defect`) et pas encore envoyés : "
                                            "le lien d'une issue déjà remplie, que l'humain ouvre et envoie"))
-    s.add_argument("--sent", nargs="+", metavar="B-NNNN", help=trad("clôt ces défauts, que l'humain dit avoir envoyés"))
+    s.add_argument("--sent", nargs="+", metavar="B-NNNN", help=trad("clôt ces défauts, que l'humain dit avoir envoyés ou que l'état dit reçus"))
     s.set_defaults(f=cmd_defects)
 
     s = sp.add_parser("public-copy", help=trad("la copie publique du code d'un projet privé, où tourne sa CI : ce qui y "

@@ -1392,13 +1392,26 @@ def source_unique(ctx, r):
     """Un seul fichier d'instructions fait foi : `AGENTS.md`, que `CLAUDE.md`
     importe en une ligne ; ou, sans `AGENTS.md`, `CLAUDE.md` qui porte la
     section du socle, quand l'installeur l'a gardé parce que le projet le
-    nomme."""
+    nomme. Cette section y tient une fois, entre ses deux marqueurs : sans eux,
+    la mise à jour ne la régénère pas (ADR-0193)."""
+    def juger_la_section(chemin: str, texte: str):
+        if config.section_du_socle(texte) is None:
+            r.erreur("instructions.source-unique", trad(
+                "la section du socle doit y tenir une seule fois, entre `{debut}` et `{fin}`, chacun seul sur sa "
+                "ligne ; trouvés : {n} de début, {m} de fin. Remettre la ligne retirée (`git log -p -- {chemin}` la "
+                "montre), ou retirer la section en double, la plus ancienne ; absente, l'installeur relancé la "
+                "repose", debut=config.DEBUT_SOCLE, fin=config.FIN_SOCLE, chemin=chemin,
+                n=len(config.MARQUEUR_DE_DEBUT.findall(texte)), m=len(config.MARQUEUR_DE_FIN.findall(texte))), chemin)
+
     if config.INSTRUCTIONS not in ctx.fichiers:
-        if "CLAUDE.md" in ctx.fichiers and config.DEBUT_SOCLE in (ctx.lire("CLAUDE.md") or ""):
+        texte = (ctx.lire("CLAUDE.md") or "") if "CLAUDE.md" in ctx.fichiers else ""
+        if config.MARQUEUR_DE_DEBUT.search(texte) or config.MARQUEUR_DE_FIN.search(texte):
+            juger_la_section("CLAUDE.md", texte)
             return
         r.erreur("instructions.source-unique", trad("AGENTS.md absent, et CLAUDE.md ne porte pas la section du "
                                                     "socle : aucun fichier d'instructions ne fait foi"))
         return
+    juger_la_section(config.INSTRUCTIONS, ctx.lire(config.INSTRUCTIONS) or "")
     if "CLAUDE.md" in ctx.fichiers:
         texte = (ctx.lire("CLAUDE.md") or "").strip()
         if texte != "@AGENTS.md":

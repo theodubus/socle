@@ -101,7 +101,9 @@ Right after the installation:
    the working branch only if the origin still has the latter; when the
    origin does not answer,
    it says its list comes from the last fetch, and that `git fetch --prune
-   origin` refreshes it.
+   origin` refreshes it. Tell the agent about a branch to keep: it names it
+   in the backlog entry that says why, and the state no longer gives it to
+   you while that entry is open.
 5. Open the agent in the project. It reads the state at start-up, then
    gives the link of the starting questions, a request that `socle init`
    put: answer it in the conversation, `approve` to apply all the defaults,
@@ -312,12 +314,13 @@ which it gives; the review of the last batch done and its findings
 handled; no request pending on its content. After the merge, it checks the
 workflows the merge starts on the default branch (a deployment, a
 publication…), and its recap says whether they succeeded. It merges
-through its session's GitHub tool, or, without it, with `gh api -X PUT
+through its session's GitHub tool, or, better, with `gh api -X PUT
 repos/<owner>/<repo>/pulls/<n>/merge -f sha=<its head>`: the origin's
-repository, written out, and its head commit, which it has pushed;
-GitHub then merges only the pull request whose head it is. In a cloud
-session, the hook also lets it arm GitHub's auto-merge, at the same head,
-with `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/ccr/auto_merge`, and
+repository, written out, and the head commit of its pull request, which it
+has pushed, even if it has committed the next work since; GitHub then
+merges only the pull request whose head it is. In a cloud session, the hook
+also lets it arm GitHub's auto-merge, while that head is still its last
+commit, with `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/ccr/auto_merge`, and
 disarm it with `-X DELETE`.
 `gh pr merge`, any other `PUT`, `PATCH` or `DELETE` through `gh api`,
 force push and push to the default branch stay refused, except correcting
@@ -326,7 +329,14 @@ allowed under any policy: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`,
 with only the `title` and `body` fields. Under this policy, the installer
 also allows this one merge command, for this repository, in Claude Code's
 settings, whose auto mode would sometimes ask the human for it again; when the
-policy changes after the installation, the next update adds or removes it. The
+policy changes after the installation, the next update adds or removes it. A
+cloud session does not read these settings: in auto mode, the hook therefore
+allows the merge itself, in place of Claude Code's judge, when this command is
+alone in its call, in this exact form, followed at most by
+`-f merge_method=<method>`, and GitHub says all the commit's checks finished
+and succeeded. At the slightest doubt, a check running, skipped or unreadable,
+it stays silent, and Claude Code judges as without it. Neither the review nor
+the pending requests are checked there: the agent answers for them. The
 line freezes the list: a tool the engine later adds to its own is not refused in the project until you have
 copied it into the line, which the release note that adds it will say.
 Removing the line gives the merge back to the human.
@@ -508,7 +518,9 @@ decision that lifts it (`lifted-by`); only your word lifts it, and
 becomes a new one, and your word lifts the old one. A decision about the
 project is written as a decision, an expectation as a `blocked` need
 (`socle-request` skill): filed as a directive, it would weigh on every
-start, and would only be lifted by one more word.
+start, and would only be lifted by one more word. Likewise what you say "for
+this session": the agent holds to it until the session ends, in the active
+work, then removes it; only the journal keeps it.
 
 **The question of intent.** When a need's design is not settled, the
 agent first asks you, in the conversation, in a few lines, the need as it
@@ -719,9 +731,11 @@ agent notes in the backlog as soon as it sees it (`python3 .socle/socle new
 defect "…"`), or when you tell it. At the end of the batch or of an update,
 right away if the defect blocks, it gives you under "For you" a single link,
 which opens an issue already filled in, in the repository where the socle is
-fixed: read it over, it is public, send it, then tell the agent, which notes
-it as sent. Until then, the state gives it again in every session. A name
-from the project's private list goes into no link. If nothing got in the way,
+fixed: read it over, it is public, and send it. You do not have to tell the
+agent: that repository marks each defect it receives, and the agent sees it;
+until then, the state gives the link again in every session. Tell it only if
+the defect took several links, if your project is not online or if its name
+is private. A name from the project's private list goes into no link. If nothing got in the way,
 there is nothing to pass on.
 
 **Replacing the adapter.** The main adapter, `.socle/adapter.toml`, is

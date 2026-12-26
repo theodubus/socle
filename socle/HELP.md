@@ -105,7 +105,10 @@ Juste après l'installation :
    retrouverait plus. Il ne propose qu'une branche que l'origine a
    encore, et ne dit une branche gardée par la branche de travail que si
    l'origine a encore celle-ci ; quand l'origine ne répond pas, il dit que sa liste vient du
-   dernier fetch, et que `git fetch --prune origin` la rafraîchit.
+   dernier fetch, et que `git fetch --prune origin` la rafraîchit. Une
+   branche à garder se dit à l'agent : il la nomme dans l'entrée du backlog
+   qui dit pourquoi, et l'état ne vous la redonne plus tant que cette entrée
+   est ouverte.
 5. Ouvrir l'agent dans le projet. Il lit l'état au démarrage, puis donne le
    lien des questions de départ, une demande que `socle init` a posée : y
    répondre dans la conversation, `valider` pour appliquer tous les
@@ -323,12 +326,13 @@ de tête, qu'il donne ; la revue du dernier lot faite et ses constats
 traités ; aucune demande en attente sur son contenu. Après la fusion, il
 vérifie les workflows qu'elle lance sur la branche par défaut (un
 déploiement, une publication…), et son récap dit s'ils ont réussi. Il
-fusionne par l'outil GitHub de sa session, ou, sans lui, par `gh api -X
+fusionne par l'outil GitHub de sa session, ou, mieux, par `gh api -X
 PUT repos/<propriétaire>/<dépôt>/pulls/<n>/merge -f sha=<sa tête>` : le
-dépôt de l'origine, en toutes lettres, et son commit de tête, qu'il a
-poussé ; GitHub ne fusionne alors que la pull request dont c'est la
-tête. En session cloud, le hook le laisse aussi armer la fusion automatique
-de GitHub, à la même tête, par `gh api -X PUT
+dépôt de l'origine, en toutes lettres, et le commit de tête de sa pull
+request, qu'il a poussé, même s'il a commité le travail suivant depuis ;
+GitHub ne fusionne alors que la pull request dont c'est la tête. En
+session cloud, le hook le laisse aussi armer la fusion automatique de
+GitHub, quand cette tête est encore son dernier commit, par `gh api -X PUT
 repos/<propriétaire>/<dépôt>/pulls/<n>/ccr/auto_merge`, et la désarmer par
 `-X DELETE`. `gh pr merge`, tout autre `PUT`, `PATCH` ou `DELETE` par
 `gh api`, le push forcé et le push sur la branche par défaut restent
@@ -338,7 +342,14 @@ repos/<propriétaire>/<dépôt>/pulls/<n>`, avec les seuls champs `title` et
 `body`. Sous cette politique, l'installeur autorise aussi cette seule
 commande de fusion, pour ce dépôt, dans les réglages de Claude Code, dont le
 mode automatique la redemanderait parfois à l'humain ; la politique changée
-après l'installation, la mise à jour suivante l'ajoute ou la retire. La ligne
+après l'installation, la mise à jour suivante l'ajoute ou la retire. Une
+session cloud ne lit pas ces réglages : en mode automatique, le hook autorise
+donc lui-même la fusion, à la place du juge de Claude Code, quand cette
+commande est seule dans son appel, sous cette forme exacte, au plus suivie de
+`-f merge_method=<méthode>`, et que GitHub dit finis et réussis tous les
+contrôles du commit. Au moindre doute, un contrôle en cours, sauté ou
+illisible, il se tait, et Claude Code juge comme sans lui. Ni la revue ni les
+demandes en attente ne se vérifient là : l'agent en répond. La ligne
 fige la liste : un outil que le moteur ajoutera à la sienne n'est pas refusé au
 projet tant que vous ne l'avez pas recopié dans la ligne, ce que dira la
 note de version qui l'ajoute. Retirer la ligne rend la fusion à
@@ -520,7 +531,9 @@ la lève, et `socle archive` la range ensuite dans le journal. Une consigne
 que vous changez en devient une nouvelle, et votre parole lève l'ancienne.
 Une décision sur le projet s'écrit en décision, une attente en besoin
 `bloqué` (skill `socle-request`) : rangée en consigne, elle pèserait sur
-chaque démarrage, et ne se lèverait que par une parole de plus.
+chaque démarrage, et ne se lèverait que par une parole de plus. De même ce
+que vous dites « pour cette session » : l'agent le tient jusqu'à sa fin, au
+chantier actif, puis le retire ; seul le journal le garde.
 
 **La question d'intention.** Quand la conception d'un besoin n'est pas
 tranchée, l'agent vous pose d'abord, dans la conversation, en quelques
@@ -740,9 +753,11 @@ l'agent le note dans le backlog dès qu'il le voit (`python3 .socle/socle new
 defect "…"`), ou quand vous le lui dites. À la fin du lot ou d'une mise à
 jour, tout de suite si le défaut bloque, il vous donne sous « Pour toi » un
 seul lien, qui ouvre une issue déjà remplie dans le dépôt où le socle se
-corrige : relisez-la, elle est publique, envoyez-la, puis dites-le à
-l'agent, qui la note envoyée. D'ici là, l'état la redonne à chaque session.
-Un nom de la liste privée du projet n'entre dans aucun lien. Si rien n'a
+corrige : relisez-la, elle est publique, et envoyez-la. Vous n'avez pas à le
+lui dire : ce dépôt marque chaque défaut reçu, et l'agent le voit ; d'ici
+là, l'état redonne le lien à chaque session. Dites-le-lui seulement si le
+défaut tenait en plusieurs liens, si votre projet n'est pas en ligne ou si
+son nom est privé. Un nom de la liste privée du projet n'entre dans aucun lien. Si rien n'a
 gêné, il n'y a rien à transmettre.
 
 **Remplacer l'adaptateur.** L'adaptateur principal, `.socle/adapter.toml`,

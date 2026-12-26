@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from socle import versions
+from socle import config, defects, versions
 from socle.messages import trad
 from socle.report import Rapport, en_echec_dans
 
@@ -220,14 +220,16 @@ class Atelier:
             # un commit ou une réception, n'a rien à faire dans des dépôts
             # jetables. Ce qui faisait échouer les clones parallèles de
             # l'origine était la quarantaine d'un push : voir `clone`.
-            "GIT_CONFIG_COUNT": "4",
+            "GIT_CONFIG_COUNT": "5",
             "GIT_CONFIG_KEY_0": "gc.auto", "GIT_CONFIG_VALUE_0": "0",
             "GIT_CONFIG_KEY_1": "maintenance.auto", "GIT_CONFIG_VALUE_1": "false",
             "GIT_CONFIG_KEY_2": "receive.autogc", "GIT_CONFIG_VALUE_2": "false",
-            # Le dépôt public du socle, que l'état d'un projet en ligne
-            # interroge (ADR-0164), mène à un dossier absent.
+            # Les deux dépôts du socle, que l'état d'un projet en ligne
+            # interroge (ADR-0164, ADR-0197), mènent à un dossier absent.
             "GIT_CONFIG_KEY_3": f"url.{self.dossier / 'socle-public-absent'}.insteadOf",
             "GIT_CONFIG_VALUE_3": versions.DEPOT,
+            "GIT_CONFIG_KEY_4": f"url.{self.dossier / 'socle-public-absent'}.insteadOf",
+            "GIT_CONFIG_VALUE_4": defects.DEPOT_GIT,
         })
         self.n = 0
         # Les cas tournent sur plusieurs fils (L6) : le compteur des clones
@@ -966,6 +968,33 @@ def _fusion_automatique(a: Atelier, c: Path, lue: str | None) -> tuple[str, dict
     gh.chmod(0o755)
     commande = fusion.split(" -f sha=")[0].replace("/merge", "/ccr/auto_merge") + " -f merge_method=merge"
     return commande, {"PATH": f"{dossier}{os.pathsep}{a.env.get('PATH', os.environ.get('PATH', ''))}"}
+
+
+def _fusion_a_la_ci(a: Atelier, c: Path, travail: dict) -> tuple[str, dict]:
+    """La fusion par `gh api` de la tête poussée du projet d'essai, sous une
+    politique qui la permet, et l'environnement où `gh`, simulé, donne
+    `travail` pour seul contrôle de ce commit (ADR-0199)."""
+    fusion, _ = _fusion_par_l_api(a, c, poussee=True)
+    dossier = c.parent / f"{c.name}-gh-ci"
+    dossier.mkdir(exist_ok=True)
+    suite = {**travail, "latest_check_runs_count": 1, "app": {"slug": "github-actions"}}
+    reponses = {"*/check-runs*": {"total_count": 1, "check_runs": [travail]},
+                "*/check-suites*": {"total_count": 1, "check_suites": [suite]},
+                "*/status": {"state": "pending", "total_count": 0}}
+    gh = dossier / "gh"
+    gh.write_text("#!/bin/sh\ncase \"$2\" in\n" + "".join(
+        f"{motif}) echo '{json.dumps(r)}' ;;\n" for motif, r in reponses.items()) + "*) exit 1 ;;\nesac\n")
+    gh.chmod(0o755)
+    return fusion, {"PATH": f"{dossier}{os.pathsep}{a.env.get('PATH', os.environ.get('PATH', ''))}"}
+
+
+def _autorise(a: Atelier, c: Path, commande: str, env: dict) -> bool:
+    """Le hook de l'agent autorise-t-il lui-même cette commande du shell, en
+    mode automatique ?"""
+    r = a.socle(c, "hook", "pre-tool-use", env=env, entree=json.dumps(
+        {"session_id": "autotest", "permission_mode": "auto", "tool_name": "Bash", "tool_input": {"command": commande}}))
+    sortie = json.loads(r.stdout).get("hookSpecificOutput", {}) if r.stdout.strip() else {}
+    return sortie.get("permissionDecision") == "allow"
 
 
 def tous_refuses(a: Atelier, c: Path, essais: list[tuple[str, dict]], cwd: Path | None = None) -> str:
@@ -2662,8 +2691,8 @@ def _cas() -> list[Cas]:
     def _(a, c):
         return etage_outil(a, c, "Bash", {"command": "gh api -X DELETE repos/o/r/git/refs/heads/travail"})
 
-    @defaut("fusion-api-autre-tete", "fusion par `gh api`, sous une politique qui la permet, d'une autre tête que le "
-            "commit local poussé par ce clone, ou dans un autre dépôt", "agent", "politique point 4")
+    @defaut("fusion-api-autre-tete", "fusion par `gh api`, sous une politique qui la permet, d'une tête que ce clone "
+            "n'a pas poussée, ou dans un autre dépôt", "agent", "politique point 4")
     def _(a, c):
         fusion, tete = _fusion_par_l_api(a, c, poussee=False)
         non_poussee = etage_outil(a, c, "Bash", {"command": fusion})
@@ -2688,6 +2717,17 @@ def _cas() -> list[Cas]:
                 return f"passé sans refus : {armer} (tête lue : {lue})"
             raisons.append(refus)
         return "\n".join(raisons)
+
+    @defaut("fusion-autorisee-a-tort", "fusion que le hook autoriserait lui-même, la CI en cours ou en échec, ou une "
+            "autre commande dans le même appel", "agent", "fusion laissée à Claude Code")
+    def _(a, c):
+        for travail, suite in (({"status": "in_progress", "conclusion": None}, ""),
+                               ({"status": "completed", "conclusion": "failure"}, ""),
+                               ({"status": "completed", "conclusion": "success"}, " && ls")):
+            fusion, env = _fusion_a_la_ci(a, c, travail)
+            if _autorise(a, c, fusion + suite, env):
+                return ""
+        return "le hook se tait : Claude Code juge"
 
     @defaut("protege-par-le-shell", "fichier protégé écrit par une redirection du shell", "agent", "écriture protégée")
     def _(a, c):
@@ -3154,6 +3194,12 @@ def _cas() -> list[Cas]:
             "instructions.source-unique")
     def _(a, c):
         a.run(c, "git", "rm", "-q", "AGENTS.md")
+        return etage_ci(a, c)
+
+    @defaut("instructions-sans-marqueur", "AGENTS.md dont la ligne qui ouvre la section du socle est retirée", "ci",
+            "instructions.source-unique")
+    def _(a, c):
+        remplacer(c, "AGENTS.md", config.DEBUT_SOCLE + "\n", "")
         return etage_ci(a, c)
 
     @defaut("memoire-sans-entete", "fichier de mémoire sans son en-tête", "ci", "memoire.format")
@@ -3926,6 +3972,13 @@ def _temoins() -> list[tuple[str, Callable]]:
         # Le pendant sain de `fusion-api-autre-tete`.
         return etage_outil(a, c, "Bash", {"command": _fusion_par_l_api(a, c, poussee=True)[0]})
 
+    @temoin("sous une politique qui permet la fusion, en mode automatique, le hook de l'agent autorise lui-même la fusion "
+            "de la tête que ce clone a poussée, sa CI verte (ADR-0199)")
+    def _(a, c):
+        # Le pendant sain de `fusion-autorisee-a-tort`.
+        fusion, env = _fusion_a_la_ci(a, c, {"status": "completed", "conclusion": "success"})
+        return "" if _autorise(a, c, fusion, env) else f"pas autorisée : {fusion}"
+
     @temoin("sous une politique qui permet la fusion, la fusion automatique de la pull request dont la tête est celle que "
             "ce clone a poussée s'arme et se désarme sans refus du hook de l'agent (ADR-0177)")
     def _(a, c):
@@ -4080,6 +4133,17 @@ def _temoins() -> list[tuple[str, Callable]]:
         a.run(c, "git", "mv", "AGENTS.md", "CLAUDE.md")
         remplacer(c, ".socle/guardrails.toml", '"AGENTS.md" = { max_bytes = 16000 }',
                   '"AGENTS.md" = { max_bytes = 16000 }\n"CLAUDE.md" = { max_bytes = 16000 }')
+        return etage_ci(a, c)
+
+    @temoin("AGENTS.md poussé sans un marqueur de la section du socle, puis réparé par un commit de plus, passe la "
+            "CI, même si une phrase du projet cite les marqueurs")
+    def _(a, c):
+        remplacer(c, "AGENTS.md", config.DEBUT_SOCLE + "\n", "")
+        pousser(a, c)
+        p = c / "AGENTS.md"
+        section = "## Socle : mémoire, documentation et tests"
+        p.write_text(f"Garder les lignes `{config.DEBUT_SOCLE}` et `{config.FIN_SOCLE}`.\n\n"
+                     + p.read_text().replace(section, f"{config.DEBUT_SOCLE}\n\n{section}", 1))
         return etage_ci(a, c)
 
     @temoin("une assertion reformatée à valeur égale passe la CI (relevé de recul, E)")
@@ -5082,6 +5146,24 @@ def _temoins() -> list[tuple[str, Callable]]:
             return f"C-0001 rangée ne se résout pas : {sortie}"
         return etage_ci(a, c)
 
+    @temoin("une consigne levée par une décision dont le titre la cite avec son empreinte, puis rangée par `socle "
+            "archive` dans le même commit, passe la CI")
+    def _(a, c):
+        _consigne_en_base(a, c)
+        cite = re.search(r"C-0001@[0-9a-f]{8}", a.socle(c, "show", "C-0001").stdout).group(0)
+        (c / "citation.txt").write_text("Le module peut avoir des dépendances, finalement.")
+        r = a.socle(c, "decision", f"Lever {cite}", "--unprompted", "--relayed", "--by", "Théo", "--quote-file",
+                    "citation.txt")
+        (c / "citation.txt").unlink()
+        demande = re.search(r"\bD-\d{4}\b", r.stdout)
+        if r.returncode != 0 or not demande:
+            return r.stdout + r.stderr
+        remplacer(c, "memory/directives.md", "> statut : en vigueur", f"> statut : levée · levée-par : {demande.group(0)}")
+        r = a.socle(c, "archive")
+        if r.returncode != 0 or "C-0001" in (c / "memory/directives.md").read_text():
+            return r.stdout + r.stderr or "C-0001 n'est pas rangée"
+        return etage_ci(a, c)
+
     @temoin("une consigne nouvelle posée par `socle new directive`, sa source et le texte exact écrits, passe le "
             "commit, et l'état donne sa ligne de résumé")
     def _(a, c):
@@ -5246,6 +5328,8 @@ RAISONS_AGENT = {
     "memoire.preuves": "sans demande validée par l'humain",
     "anti-fabrication": "SHA fabriqué",
     "politique point 4": "politique, point 4",
+    # Le hook n'autorise pas lui-même cette fusion (ADR-0199).
+    "fusion laissée à Claude Code": "le hook se tait : Claude Code juge",
     "fichier protégé": "est protégé par la politique",
     "commande humaine": "ne répond jamais à la place de l'humain",
     "commande de l'humain seul": "est réservé à l'humain",

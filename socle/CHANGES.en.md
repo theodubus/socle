@@ -19,6 +19,115 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.6.0 — 2026-12-26
+
+## 2026-12-26-e — In auto mode, the hook itself allows the agent to merge its pull request, once the CI is read green
+
+Under a policy that allows the agent to merge, the judge of Claude Code's auto mode still refused it at times in a cloud session, with no
+human to answer, and the work stopped there. The hook now allows it in its place, for the guide's command only, alone in its call, on a
+head this clone has pushed, when GitHub says all the checks of that commit finished and succeeded. At the slightest doubt, it stays silent,
+and Claude Code judges as before. Under a policy that keeps the merge for the human, nothing changes.
+
+To do: if the policy allows the agent to merge, tell the human: Claude Code no longer checks this merge itself; to take it back, they give
+the merge back to the human in the policy (the guide, “Merging by the agent”).
+
+## 2026-12-26-d — The agent merges its pull request even when it has already committed the next work
+
+Under a policy that allows it to merge, the agent goes on working while it waits for the CI; once it was green, its local head often had
+one more commit, and the hook refused the merge. It now accepts it for any branch head this clone has pushed. A head it did not push,
+another repository or another form of the command stay refused.
+
+To do: nothing.
+
+## 2026-12-26-c — The instructions say in advance that a commit runs in its own command
+
+The pre-commit hook refuses a second commit in the same command, `git revert` included: the agent's filter runs only once per command.
+Nothing said so before the refusal, which one project met thirteen times in twenty-one batches. The socle's section says it.
+
+To do: nothing.
+
+## 2026-12-26-b — A word of the human that holds only for the session no longer becomes a directive
+
+The instructions filed as a directive any word that holds beyond the turn: "for this session" stayed in force there, to be lifted by
+hand, and applied to the following sessions if the agent forgot it. It is now written, dated, in the active work, which every
+compaction gives back, and in the journal; it leaves the active work with the session.
+
+To do: if a directive in force held only for one session, offer the human to lift it.
+
+## 2026-12-26-a — A socle defect already sent is no longer asked of the human again, even if they do not say so
+
+The agent gave the link to an issue again until the human said they had sent it. The socle's repository now marks each defect it
+receives, and the project reads these marks through git, at startup and when the agent runs `socle defects`: a received defect leaves
+what is up to the human, and the state gives the agent the command that closes it. Nothing is read without an open defect, nor for a
+project whose name is a private term. A defect too long for a single link still waits for the human's word.
+
+To do: nothing; the defects sent before the update are marked too.
+
+## 2026-12-25-b — The end of turn no longer calls stale a handoff that is already merged
+
+A cloud session opened after the merge keeps a local reference to the branch GitHub deleted, set on the default branch. The end of
+turn then took the merge for a commit pushed after the handoff, and advised rewriting it; `socle session-title running` said that no
+handoff was waiting. A commit really pushed after it is still reported.
+
+To do: nothing.
+
+## 2026-12-25-a — The index of decisions can be read whole however many there are, by pages
+
+Claude Code shows only the first 2 KB of an output over 30,000 characters. Beyond some 200 decisions, `socle show --index decisions`
+and `socle new adr` got there: the agent decided without having read the index, under a fingerprint that said otherwise. An index that
+is too long now cuts its titles, then prints by pages; the end of each gives the command for the next. A shorter index does not change,
+and the fingerprints already cited stay valid.
+
+To do: nothing.
+
+## 2026-12-24-p — A branch the agent keeps no longer comes back to the human at every start
+
+A remote branch with no activity for seven days was given to the human, to deliver or delete, even when the backlog said why it is
+kept. The open entry that says so now names it, `branch : proto/trial` on its metadata line: the state lists it apart,
+`socle prune-branches` leaves it, and closing the entry returns it to the ordinary sorting.
+
+To do: if the state gives the human a branch the backlog says is kept, name it in that entry.
+
+## 2026-12-24-o — A marker erased from the socle's section is said before the commit, and the update no longer sets the section twice
+
+An agent rewriting the project's part of `AGENTS.md` could erase the line that opens the socle's section: nothing said so, and the
+next update added a second section below the old one. `instructions.source-unique` now requires this section exactly once, between
+its two markers. The installer regenerates it in place when only the first one is missing; in any other case, it leaves the file as
+it is and says what to put back.
+
+To do: nothing; a project whose section is already doubled or without a marker is told so, with the repair.
+
+## 2026-12-24-n — Under Kotlin, `test` and `testClasses` defined in the Gradle root silence the warning about skipped tests
+
+With a multiplatform or Android module, the installer said again at each update that the adapter's JVM commands skipped its tests,
+even when the root build defines these tasks for every module. It now reads the tasks of the root, and its message gives this way
+out next to the other one, changing the copy of the adapter.
+
+To do: nothing.
+
+## 2026-12-24-m — The installer says the compaction window it sets in Claude Code's settings
+
+It added to this protected file, which the human approves, the whole window of each model, without a line to say so; it only
+showed in the diff. It now says each window set and its models, and nothing when it sets none.
+
+To do: nothing.
+
+## 2026-12-24-l — Filing a lifted directive no longer changes its fingerprint
+
+`socle archive` lowers by one level the headings of the directive it files in the journal, and its fingerprint changed with them:
+the decision that lifts it, if it cites it as it is asked to, was refused by `memoire.lectures`, and an answer already given froze
+it. A filed entry now keeps the fingerprint it had; the one it carried since it was filed is still accepted.
+
+To do: nothing.
+
+## 2026-12-24-k — A test that asserts after a multi-line string is no longer said to have no assertion
+
+In Kotlin, Java, C# and Rust, `tests.creux` counted braces line by line: a JSON text between triple quotes, its opening brace on
+the line of the quotes, closed the test function before its assertion, and a right test was refused. These strings are now read
+whole. A test that asserts nothing is still refused.
+
+To do: nothing.
+
 # 0.5.0 — 2026-12-24
 
 ## 2026-12-24-j — A socle defect is noted in the project, and leaves through a link that the human sends

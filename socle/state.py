@@ -79,6 +79,37 @@ def _gh_json(racine, chemin: str):
         return None
 
 
+def controles_reussis(racine, depot: str, sha: str) -> bool:
+    """GitHub dit-il finis et réussis tous les contrôles du commit `sha` de
+    `depot` ? Faux dès qu'il en manque un, ou que GitHub ne le dit pas en
+    entier : un travail en cours, en échec, annulé ou sauté, une exécution
+    pas finie, dont un travail qui en attend un autre n'existe pas encore,
+    un statut externe pas réussi, aucun travail. Trois lectures à la fois,
+    cinq secondes au plus (T-0415)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    commit = f"repos/{depot}/commits/{sha}"
+    chemins = [f"{commit}/check-runs?per_page=100", f"{commit}/check-suites?per_page=100", f"{commit}/status"]
+    with ThreadPoolExecutor(len(chemins)) as lecteurs:
+        travaux, suites, statuts = lecteurs.map(lambda chemin: _gh_json(racine, chemin), chemins)
+
+    def liste(reponse, cle: str) -> list | None:
+        elements = reponse.get(cle) if isinstance(reponse, dict) else None
+        entiere = isinstance(elements, list) and reponse.get("total_count") == len(elements)
+        return elements if entiere and all(isinstance(x, dict) for x in elements) else None
+
+    travaux, suites = liste(travaux, "check_runs"), liste(suites, "check_suites")
+    if not travaux or suites is None or not isinstance(statuts, dict):
+        return False
+    if statuts.get("total_count") != 0 and statuts.get("state") != "success":
+        return False
+    # Une application installée qui ne juge rien laisse une suite vide, en
+    # attente pour toujours ; celles de GitHub Actions sont ses exécutions.
+    suites = [s for s in suites if s.get("latest_check_runs_count") != 0
+              or (s.get("app") or {}).get("slug") == "github-actions"]
+    return all(x.get("status") == "completed" and x.get("conclusion") == "success" for x in travaux + suites)
+
+
 def nom_de_la_ci(projet: config.Projet) -> str:
     """Le nom du travail de la CI du socle, tel que GitHub l'exige."""
     return outils.nom_du_travail(outils.lire_a(projet.racine, None, ".github/workflows/socle.yml") or "") or "Socle"
@@ -416,8 +447,12 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
     # Les actions de l'humain qui attendent encore une autre entrée
     # (ADR-0188).
     plus_tard: list[humain.Element] = []
+    # Les branches qu'une entrée ouverte du backlog garde (ADR-0195).
+    tenues: dict[str, list[str]] = {}
+    # Les défauts du socle que son dépôt a déjà reçus (ADR-0197).
+    arrives: dict[str, int] = {}
     try:
-        elements = humain.a_faire(projet, pour_l_agent, plus_tard)
+        elements = humain.a_faire(projet, pour_l_agent, plus_tard, tenues, arrives)
     except Exception as e:  # l'état ne bloque jamais le démarrage
         erreur = erreur_(e)
     autres, branche, mutation = [], [], []
@@ -468,12 +503,20 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         ajouter(ACTION, _elements([trad("plus tard pour l'humain : {n} — il ne peut pas encore le faire ; ne pas le "
                                         "mettre dans « Pour toi » avant", n=len(plus_tard))],
                                   [humain.lignes(e) for e in plus_tard], plafond))
+    if arrives:
+        from socle import defects as defauts
+
+        ajouter(ACTION, [[defauts.dire_les_recus(arrives)]])
     if pour_l_agent:
         from socle import branches
 
         ajouter(ACTION, [[trad("branches de l'agent à supprimer : {liste} — déjà contenues ailleurs, l'agent les "
                                "supprime : `{commande}`", liste=", ".join(f"`{b}`" for b in pour_l_agent),
                                commande=branches.COMMANDE)]])
+    if tenues:
+        ajouter(INFO, [[trad("branches gardées par le backlog : {liste} — à la clôture de l'entrée, chacune se juge "
+                             "comme les autres", liste=", ".join(f"`{b}` ({', '.join(ids)})"
+                                                                 for b, ids in tenues.items()))]])
     try:
         ajouter(ACTION, _demandes(projet, plafond, dites=elements is not None))
     except Exception as e:

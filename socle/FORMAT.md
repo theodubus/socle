@@ -329,6 +329,14 @@ jusqu'à ce qu'elle soit close. Tant qu'elle attend, elle ou son besoin, une
 entrée ouverte ou une demande sans réponse, elle n'y figure pas : l'état et la
 feuille de route la disent à part, avec ce qu'elle attend.
 
+Une entrée ouverte garde les branches distantes qu'elle nomme : `branche :
+proto/essai`, plusieurs séparées par des virgules, chacune par son nom exact,
+jamais un motif. Tant que l'entrée est ouverte, l'état ne donne plus ces
+branches à l'humain, à examiner ou à supprimer, et `socle prune-branches` les
+laisse, même contenues ailleurs ; il les dit à part, avec l'entrée. La raison
+de les garder, et ce qui y met fin, sont ceux de l'entrée : close, elle les
+rend au tri ordinaire (ADR-0195).
+
 Un défaut du socle lui-même, vu dans le projet, est un besoin `pour : socle`,
 que pose `socle new defect "…"` avec la version du socle où il est vu. Le
 projet ne le mène pas : il ne se découpe pas, ne se range ni dans un jalon ni
@@ -339,7 +347,11 @@ ligne de métadonnées ni sa section « Satisfait quand ». Son texte devient do
 public ; un défaut qui contient un terme de la liste privée n'entre dans aucun
 lien. Tant qu'il est ouvert, il figure dans « ce qui revient à l'humain » ;
 `socle defects --sent <ID>…` coche sa case et le clôt, quand l'humain dit
-l'avoir envoyé. « Fait » y veut dire transmis, pas corrigé.
+l'avoir envoyé, ou quand l'état et `socle defects` le disent déjà reçu : le
+dépôt du socle marque chaque issue reçue, et un projet dont l'origine est en
+ligne lit ces marques tant qu'il a un défaut ouvert. L'agent n'a donc pas à
+demander à l'humain s'il l'a envoyé, sauf d'un défaut trop long pour un seul
+lien (ADR-0197). « Fait » y veut dire transmis, pas corrigé.
 
 Une entrée par fichier, nommé comme une décision
 (`B-0001-<titre court>.md`), sous un titre de niveau un ; `socle new need`,
@@ -859,10 +871,15 @@ statut, ce qu'une entrée attend ou ce qu'elle a lu ne périme pas ses
 citations, et deux entrées qui se citent dans leurs métadonnées ne se
 périment pas l'une l'autre. Une citation à l'empreinte du texte entier,
 métadonnées comprises, celle d'avant cette règle, reste acceptée tant
-qu'elle correspond. Chaque index a aussi une empreinte (`decisions@…`
+qu'elle correspond. Une entrée rangée au journal, comme une consigne levée,
+garde son empreinte : ses titres, un niveau plus bas, s'y comptent à leur
+niveau d'avant. Chaque index a aussi une empreinte (`decisions@…`
 pour toutes les décisions, `backlog@…` pour le backlog ouvert).
 `socle show <ID>` et
 `socle show --index decisions|backlog` les impriment avec le texte.
+Un index trop long pour être montré en entier à l'agent s'imprime par
+pages, ses titres coupés : la fin de chaque page donne la commande de la
+suivante (`--page N`), et l'empreinte reste celle des titres entiers.
 L'empreinte d'index que `socle new` et `socle show --index` font citer
 est celle du dernier commit, sous les lignes de l'arbre : un changement
 pas encore commité, un statut passé à « en cours », ne la périme pas.

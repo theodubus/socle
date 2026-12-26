@@ -55,6 +55,21 @@ INSTRUCTIONS = "AGENTS.md"
 # Ce qui ouvre la section du socle dans le fichier d'instructions : AGENTS.md,
 # ou CLAUDE.md quand l'installeur l'a gardé comme source.
 DEBUT_SOCLE = "<!-- socle:debut — section posée par l'installeur, régénérée à chaque mise à jour -->"
+FIN_SOCLE = "<!-- socle:fin -->"
+# Un marqueur est seul sur sa ligne ; cité dans une phrase, il n'en est pas un
+# (ADR-0193).
+MARQUEUR_DE_DEBUT = re.compile(r"(?m)^<!-- socle:debut\b[^\n]*-->[ \t\r]*$")
+MARQUEUR_DE_FIN = re.compile(r"(?m)^<!-- socle:fin\b[^\n]*-->[ \t\r]*$")
+
+
+def section_du_socle(texte: str) -> tuple[int, int] | None:
+    """Où tient, dans un fichier d'instructions, la section du socle, ses deux
+    marqueurs compris ; `None` s'ils n'y sont pas chacun une fois, le début
+    avant la fin."""
+    debuts, fins = list(MARQUEUR_DE_DEBUT.finditer(texte)), list(MARQUEUR_DE_FIN.finditer(texte))
+    if len(debuts) != 1 or len(fins) != 1 or debuts[0].start() > fins[0].start():
+        return None
+    return debuts[0].start(), fins[0].end()
 
 
 @dataclass(frozen=True)
