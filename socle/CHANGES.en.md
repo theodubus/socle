@@ -19,6 +19,77 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.7.0 — 2026-12-28
+
+## 2026-12-28-g — The documentation in four texts, one per question; the guide keeps only the human's actions
+
+The guide had grown to nine times its size, one rule at a time, and mixed what the human does with what the agent must know. Each thing now
+has a single place, in French and in English, except the home page, in French:
+
+- the home page of the socle's repository: what it is, what one gains from it, everything it does, how to install it;
+- the guide (`HELP.en.md`, which `socle help` shows): what the human does and says to the agent, filed by what they want to obtain;
+- how it works (`HOW-IT-WORKS.en.md`, new): how it works, and what each protection stops and lets through;
+- the reference (`REFERENCE.en.md`, new): the detail of each rule, each setting and each rare case. What the guide said of the installation,
+  the directives, the requests, the protected files, the batches, the merge, the sessions, the hook, the CI, the update, the adapter and the
+  public copy is there, under the heading of the same name.
+
+An older note that points to the guide for a heading it no longer has therefore points to the reference. `socle help` ends by saying where the
+two other texts are. The instructions also say that the agent, when a decision is up to the human, carries out what does not depend on it
+before stopping; and the `socle-request` skill, that a test changed while waiting for its answer is committed and pushed when the socle's CI is
+required.
+
+To do: if a document of the project points to a heading of the guide, check that it is still there, otherwise point to the reference.
+
+## 2026-12-28-f — The hook allows the agent's merge even when the CI skips jobs, and says what holds it back
+
+In a repository whose CI keeps some jobs for pull requests or for the default branch, every commit carries skipped ones, and the hook, which
+wanted “success” everywhere, never allowed the merge that note 2026-12-26-e promised. A skipped job no longer holds it back, if at least one
+other succeeded; a failure, a cancellation, a neutral or running check still do. It also accepts `-f merge_method=…` before `-f sha=…`, and
+tells the agent which check held it back, instead of staying silent without a word.
+
+To do: nothing.
+
+## 2026-12-28-e — The resumption finds the project's finished sessions behind those of the other projects
+
+In a cloud session, the resumption looked only at the last ten sessions of the account, all projects mixed, to archive the project's finished
+ones: a finished session that ten others had followed never left the list again. It now reads on, up to a session of the project already
+archived and created more than two days ago, four more pages at most. A session opened without a handoff does the same.
+
+To do: nothing.
+
+## 2026-12-28-d — The direction review also counts the batches that were open when the previous one was held
+
+The direction review file gave the highest batch for the `direction-review` field, even one still open, and the state counted only the batches
+with a higher number: a batch open during a review and closed after it never counted, and the next review came too late. The file now gives
+the last closed batch, followed by the batches with a lower number still open, and all of them count once closed. A field already written
+reads as before.
+
+To do: nothing.
+
+## 2026-12-28-c — A session opened for something else, while a handoff is waiting, no longer leaves the previous session open without saying so
+
+A cloud session opened for a socle update started from the branch of the previous session, rewrote its handoff, and left it in the list. At
+the end of a turn, `socle session-title` now tells the agent, once, what becomes of the session that wrote the handoff: to archive if it
+carries its work; otherwise to leave to the one that takes it over, and to tell the human, with its link.
+
+To do: nothing.
+
+## 2026-12-28-b — A socle defect already received is no longer asked of the human again
+
+A project asked the human twice to send a socle defect that had already been received: the agent copied a line written before it was sent. The
+end of the turn now refuses, once, a "For you:" that names such a defect; it names its issue and gives the command that closes it. When a
+handoff is taken over, the guard also has the state run again, since the one of the start may have been computed before it.
+
+To do: nothing.
+
+## 2026-12-28-a — A socle update that is worth it is told in every recap, until the human starts it or dismisses it
+
+The state had it told once per session, under "Next:": a project told it in a waiting message, and the human did not see it. It now has its
+own line, right before "For you:", in every recap. If the human dismisses it, the agent records their words in the journal with the
+`version-dismissed` field; the state then says nothing about it until the next version.
+
+To do: nothing.
+
 # 0.6.0 — 2026-12-26
 
 ## 2026-12-26-e — In auto mode, the hook itself allows the agent to merge its pull request, once the CI is read green

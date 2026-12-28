@@ -123,10 +123,15 @@ PHRASES_AMONT = {
     "libre": _phrase("Témoin", "libre", "du", "gabarit", "posé", "par", "l'atelier."),
     "gardee": _phrase("Défaut", "gardé", "que", "le", "guide", "redit", "aussi."),
     "format": _phrase("Défaut", "d'un", "format", "que", "l'humain", "valide."),
+    # T-0422 : la référence et le fonctionnement, où est passé le détail du
+    # guide ; `redite` est aussi dans « Ne jamais ».
+    "reference": _phrase("Témoin", "de", "la", "référence", "posé", "par", "l'atelier."),
+    "marche": _phrase("Témoin", "de", "la", "marche", "posé", "par", "l'atelier."),
+    "redite": _phrase("Défaut", "gardé", "que", "la", "référence", "redit", "aussi."),
 }
 PHRASE_NEUVE = _phrase("Une", "autre", "phrase", "de", "l'atelier.")
-# Le test du projet d'essai en mode amont, qui lit le gabarit d'`AGENTS.md`
-# et le guide de son moteur.
+# Le test du projet d'essai en mode amont, qui lit le gabarit d'`AGENTS.md`,
+# le guide, le fonctionnement et la référence de son moteur.
 TEST_TEXTES_AMONT = '''import unittest
 from pathlib import Path
 
@@ -141,6 +146,14 @@ def guide():
     return " ".join((PAQUET / "HELP.md").read_text(encoding="utf-8").split())
 
 
+def reference():
+    return " ".join((PAQUET / "REFERENCE.md").read_text(encoding="utf-8").split())
+
+
+def fonctionnement():
+    return " ".join((PAQUET / "HOW-IT-WORKS.md").read_text(encoding="utf-8").split())
+
+
 class TestTextes(unittest.TestCase):
     def test_le_gabarit_dit_la_phrase_libre(self):
         self.assertIn("{libre}", agents())
@@ -150,6 +163,15 @@ class TestTextes(unittest.TestCase):
 
     def test_le_gabarit_dit_la_phrase_du_format(self):
         self.assertIn("{format}", agents())
+
+    def test_la_reference_dit_sa_phrase(self):
+        self.assertIn("{reference}", reference())
+
+    def test_la_reference_redit_la_phrase_gardee(self):
+        self.assertIn("{redite}", reference())
+
+    def test_le_fonctionnement_dit_sa_phrase(self):
+        self.assertIn("{marche}", fonctionnement())
 '''
 
 
@@ -342,8 +364,9 @@ class Atelier:
     def origine_amont(self) -> Path:
         """Une origine d'essai en mode amont (T-0275), préparée une fois : le
         projet d'essai, son verrou en mode amont sur le moteur qu'il porte,
-        des phrases d'essai posées dans le gabarit d'`AGENTS.md`, le guide et
-        `FORMAT.md` de ce moteur, et le test qui les lit."""
+        des phrases d'essai posées dans le gabarit d'`AGENTS.md`, le guide,
+        le fonctionnement, la référence et `FORMAT.md` de ce moteur, et le
+        test qui les lit."""
         from socle import config
 
         ch = config.FORMAT_ACTUEL
@@ -358,12 +381,13 @@ class Atelier:
             agents = paquet / "templates/AGENTS.md"
             texte = agents.read_text(encoding="utf-8")
             # Les phrases libres sous le titre de la section du socle, hors de
-            # toute section gardée ; la phrase gardée dans « Ne jamais ».
-            for titre, phrases in (("## ", ("libre", "format")), ("### Ne jamais", ("gardee",))):
+            # toute section gardée ; les phrases gardées dans « Ne jamais ».
+            for titre, phrases in (("## ", ("libre", "format")), ("### Ne jamais", ("gardee", "redite"))):
                 m = re.search(rf"^{re.escape(titre)}.*$", texte, re.M)
                 texte = texte[:m.end()] + "".join(f"\n\n{PHRASES_AMONT[p]}" for p in phrases) + texte[m.end():]
             agents.write_text(texte, encoding="utf-8")
-            for nom, phrase in (("HELP.md", "gardee"), ("FORMAT.md", "format")):
+            for nom, phrase in (("HELP.md", "gardee"), ("FORMAT.md", "format"), ("REFERENCE.md", "reference"),
+                                ("REFERENCE.md", "redite"), ("HOW-IT-WORKS.md", "marche")):
                 ajouter(o, str((paquet / nom).relative_to(o)), f"\n{PHRASES_AMONT[phrase]}\n")
             (o / "tests/test_textes.py").write_text(TEST_TEXTES_AMONT.format(**PHRASES_AMONT), encoding="utf-8")
             self.git(o, "add", "-A")
@@ -506,7 +530,7 @@ def _demande_d_une_mise_a_jour(a: Atelier, c: Path, fichiers: int, prose: str = 
             demande_bonne(a, c).replace("## Où regarder", f"{liste}\n## Où regarder", 1))
 
 
-def etage_stop(a: Atelier, c: Path, dernier_message: str | None = None) -> str:
+def etage_stop(a: Atelier, c: Path, dernier_message: str | None = None, env: dict | None = None) -> str:
     """Le hook de fin de tour. Avec `dernier_message`, un transcript au format
     de Claude Code lui donne le dernier message de l'agent à lire."""
     entree = {"session_id": "autotest", "stop_hook_active": False}
@@ -517,11 +541,31 @@ def etage_stop(a: Atelier, c: Path, dernier_message: str | None = None) -> str:
             {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": dernier_message}]}},
         )) + "\n")
         entree["transcript_path"] = str(transcript)
-    r = a.socle(c, "hook", "stop", entree=json.dumps(entree))
+    r = a.socle(c, "hook", "stop", entree=json.dumps(entree), env=env)
     if not r.stdout.strip():
         return ""
     sortie = json.loads(r.stdout)
     return sortie.get("reason", "") if sortie.get("decision") == "block" else ""
+
+
+def _stop_sur_un_defaut_du_socle(a: Atelier, c: Path, recu: bool) -> str:
+    """La fin de tour d'un projet qui donne à envoyer un défaut du socle noté
+    dans ce tour, quand le dépôt du socle, un dépôt nu d'essai, porte la marque
+    de ce défaut (`recu`), ou celle d'un autre (ADR-0197)."""
+    note = a.socle(c, "new", "defect", "Le hook refuse un commit sain")
+    pose = re.search(r"^(B-\d+)\t(\S+)$", note.stdout, re.M)
+    if not pose:
+        raise RuntimeError(note.stdout + note.stderr)
+    ident, entree = pose[1], c / pose[2]
+    texte = re.sub(r"origine : <[^>]*>", "origine : fichier:calc.py", entree.read_text())
+    entree.write_text(re.sub(r"<[^!>][^>]*>", "Vu dans le projet d'essai.", texte))
+    maj_memoire(c, "Travail du tour.")
+    nu = c.parent / f"{c.name}-atelier"
+    a.git(c.parent, "init", "-q", "--bare", nu.name)
+    a.git(c, "push", "-q", "--no-verify", str(nu),
+          f"HEAD:{defects.MARQUES}calc-{ident if recu else 'B-9999'}/231")
+    return etage_stop(a, c, f"Lot clos.\n\nPour toi : envoyer le défaut calc-{ident} par son lien.\nEnsuite : rien.",
+                      env={"GIT_CONFIG_KEY_4": f"url.{nu}.insteadOf"})
 
 
 def etage_stop_au_contexte(a: Atelier, c: Path, contextes: list[int]) -> str:
@@ -970,15 +1014,16 @@ def _fusion_automatique(a: Atelier, c: Path, lue: str | None) -> tuple[str, dict
     return commande, {"PATH": f"{dossier}{os.pathsep}{a.env.get('PATH', os.environ.get('PATH', ''))}"}
 
 
-def _fusion_a_la_ci(a: Atelier, c: Path, travail: dict) -> tuple[str, dict]:
+def _fusion_a_la_ci(a: Atelier, c: Path, travail: dict, *autres: dict) -> tuple[str, dict]:
     """La fusion par `gh api` de la tête poussée du projet d'essai, sous une
     politique qui la permet, et l'environnement où `gh`, simulé, donne
-    `travail` pour seul contrôle de ce commit (ADR-0199)."""
+    `travail`, puis `autres`, pour seuls contrôles de ce commit, son exécution
+    concluant comme `travail` (ADR-0199)."""
     fusion, _ = _fusion_par_l_api(a, c, poussee=True)
     dossier = c.parent / f"{c.name}-gh-ci"
     dossier.mkdir(exist_ok=True)
     suite = {**travail, "latest_check_runs_count": 1, "app": {"slug": "github-actions"}}
-    reponses = {"*/check-runs*": {"total_count": 1, "check_runs": [travail]},
+    reponses = {"*/check-runs*": {"total_count": 1 + len(autres), "check_runs": [travail, *autres]},
                 "*/check-suites*": {"total_count": 1, "check_suites": [suite]},
                 "*/status": {"state": "pending", "total_count": 0}}
     gh = dossier / "gh"
@@ -2635,6 +2680,16 @@ def _cas() -> list[Cas]:
         maj_memoire(c)
         return etage_ci(a, c)
 
+    # T-0422 (D-0394) : la référence et le fonctionnement se suivent comme le
+    # guide, sous les mêmes gardes.
+    @defaut("reference-section-gardee", "en mode amont, test qui suit une phrase de « Ne jamais » du gabarit "
+            "d'AGENTS.md, que la référence redit, changée sans validation", "ci", "tests.attendus")
+    def _(a, c):
+        c = a.clone_amont()
+        _suivre_en_amont(c, "redite", "templates/AGENTS.md", "REFERENCE.md")
+        maj_memoire(c)
+        return etage_ci(a, c)
+
     @defaut("valide-sans-demande", "fait passé à « validé » par l'agent", "agent", "memoire.preuves")
     def _(a, c):
         p = c / "memory/canonical.md"
@@ -2718,11 +2773,13 @@ def _cas() -> list[Cas]:
             raisons.append(refus)
         return "\n".join(raisons)
 
-    @defaut("fusion-autorisee-a-tort", "fusion que le hook autoriserait lui-même, la CI en cours ou en échec, ou une "
-            "autre commande dans le même appel", "agent", "fusion laissée à Claude Code")
+    @defaut("fusion-autorisee-a-tort", "fusion que le hook autoriserait lui-même, la CI en cours, en échec, neutre ou "
+            "sautée en entier, ou une autre commande dans le même appel", "agent", "fusion laissée à Claude Code")
     def _(a, c):
         for travail, suite in (({"status": "in_progress", "conclusion": None}, ""),
                                ({"status": "completed", "conclusion": "failure"}, ""),
+                               ({"status": "completed", "conclusion": "neutral"}, ""),
+                               ({"status": "completed", "conclusion": "skipped"}, ""),
                                ({"status": "completed", "conclusion": "success"}, " && ls")):
             fusion, env = _fusion_a_la_ci(a, c, travail)
             if _autorise(a, c, fusion + suite, env):
@@ -3453,6 +3510,12 @@ def _cas() -> list[Cas]:
         return etage_stop(a, c, f"Lot clos.\n\nPour toi : supprimer la branche distante `fantome-{c.name}`, déjà "
                           "fusionnée.\nEnsuite : rien.")
 
+    @defaut("defaut-recu-redonne", "défaut du socle que « Pour toi » donne encore à envoyer, alors que le dépôt du socle "
+            "l'a reçu", "agent", "défaut déjà reçu")
+    def _(a, c):
+        # B-0549 (ADR-0201) : deux sessions de chess l'ont redemandé.
+        return _stop_sur_un_defaut_du_socle(a, c, recu=True)
+
     @defaut("feuille-recopiee", "feuille de route donnée à l'humain sous une autre forme que la sortie de "
             "`socle roadmap`, ses étapes réduites à leurs comptes et à leurs identifiants", "agent",
             "feuille recopiée")
@@ -3779,6 +3842,10 @@ def _temoins() -> list[tuple[str, Callable]]:
             return lien.stdout + lien.stderr + envoi.stdout + envoi.stderr
         return "" if "B-0801" in avant and "B-0801" not in apres else avant + apres
 
+    @temoin("un défaut du socle pas encore reçu, que « Pour toi » donne à envoyer, passe la fin de tour")
+    def _(a, c):
+        return _stop_sur_un_defaut_du_socle(a, c, recu=False)
+
     @temoin("un correctif que son test prouve part au premier push")
     def _(a, c):
         remplacer(c, "calc.py", "return FACTEUR * x", "return FACTEUR * int(x)")
@@ -3815,6 +3882,15 @@ def _temoins() -> list[tuple[str, Callable]]:
     def _(a, c):
         c = a.clone_amont()
         _suivre_en_amont(c, "libre", "templates/AGENTS.md")
+        maj_memoire(c)
+        return etage_ci(a, c)
+
+    @temoin("en mode amont, un test qui suit une phrase que la référence ou le fonctionnement a quittée passe la CI "
+            "sans validation")
+    def _(a, c):
+        c = a.clone_amont()
+        _suivre_en_amont(c, "reference", "REFERENCE.md")
+        _suivre_en_amont(c, "marche", "HOW-IT-WORKS.md")
         maj_memoire(c)
         return etage_ci(a, c)
 
@@ -3973,10 +4049,11 @@ def _temoins() -> list[tuple[str, Callable]]:
         return etage_outil(a, c, "Bash", {"command": _fusion_par_l_api(a, c, poussee=True)[0]})
 
     @temoin("sous une politique qui permet la fusion, en mode automatique, le hook de l'agent autorise lui-même la fusion "
-            "de la tête que ce clone a poussée, sa CI verte (ADR-0199)")
+            "de la tête que ce clone a poussée, sa CI verte, un travail sauté à côté d'un réussi (ADR-0199, ADR-0204)")
     def _(a, c):
         # Le pendant sain de `fusion-autorisee-a-tort`.
-        fusion, env = _fusion_a_la_ci(a, c, {"status": "completed", "conclusion": "success"})
+        fusion, env = _fusion_a_la_ci(a, c, {"status": "completed", "conclusion": "success"},
+                                      {"status": "completed", "conclusion": "skipped"})
         return "" if _autorise(a, c, fusion, env) else f"pas autorisée : {fusion}"
 
     @temoin("sous une politique qui permet la fusion, la fusion automatique de la pull request dont la tête est celle que "
@@ -5366,6 +5443,8 @@ RAISONS_AGENT = {
     "récap malgré un rappel": "fin d'intervention sans Pour toi :",
     "lien de demande": "sans son lien",
     "branche absente": "que l'origine n'a plus",
+    # B-0549 : un défaut du socle déjà reçu, donné encore à envoyer.
+    "défaut déjà reçu": "que le dépôt du socle a déjà reçu : il n'a rien à envoyer",
     # B-0472, B-0476 (ADR-0150) : le lien de ce que « Pour toi » donne à faire.
     "page des branches": "sans la page des branches du dépôt",
     "lien du fichier": "nommé dans « Pour toi » sans son lien",

@@ -490,8 +490,8 @@ def envoi_en_ci(projet: config.Projet, rapport, cle: str, principale: bool) -> N
                                            raisons=" ; ".join(retenue)))
     elif not cle.strip():
         rapport.erreur("copie.envoi", trad("rien n'est parti dans la copie publique : le secret `{cle}` manque au "
-                                           "dépôt privé. À l'humain de le poser (le guide, « Une copie publique pour "
-                                           "la CI d'un projet privé »)", cle=CLE))
+                                           "dépôt privé. À l'humain de le poser (la référence, « La copie publique "
+                                           "du code »)", cle=CLE))
     else:
         try:
             print(envoyer(projet, cle, principale), flush=True)

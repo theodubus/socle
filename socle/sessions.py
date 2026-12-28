@@ -139,13 +139,24 @@ def nommee_par(racine: Path, sha: str) -> str | None:
     return m.group(0) if m else None
 
 
+def en_cours(environnement: dict | None = None) -> str | None:
+    """L'identifiant de la session cloud en cours, sous la forme que nomment
+    ses commits (`session_…`) ; `None` hors du cloud."""
+    environnement = os.environ if environnement is None else environnement
+    courante = environnement.get("CLAUDE_CODE_REMOTE_SESSION_ID", "").rpartition("_")[2]
+    return f"session_{courante}" if courante else None
+
+
 def du_commit(racine: Path, sha: str, environnement: dict | None = None) -> str | None:
     """La session cloud qui a fait le commit `sha` (`nommee_par`) ; `None`
     aussi quand c'est la session en cours (B-0469)."""
-    environnement = os.environ if environnement is None else environnement
     nommee = nommee_par(racine, sha)
-    courante = environnement.get("CLAUDE_CODE_REMOTE_SESSION_ID", "").rpartition("_")[2]
-    return None if nommee and courante and nommee == f"session_{courante}" else nommee
+    return None if nommee == en_cours(environnement) else nommee
+
+
+def lien(session: str) -> str:
+    """La page où l'humain ouvre une session cloud."""
+    return f"https://claude.ai/code/{session}"
 
 
 def a_nommer(source: str, environnement: dict | None = None) -> list[str]:

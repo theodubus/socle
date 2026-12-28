@@ -54,7 +54,10 @@ qui porte aussi les commits de {branche}.
 
 ## premier-commit
 
-Premier commit : retirer {chemin}, puis le pousser aussitôt.
+Premier commit : retirer {chemin}, puis le pousser aussitôt. Si la tête
+n'est plus celle du démarrage, relancer alors l'état
+(`python3 .socle/socle state`) : celui que la session a reçu est d'avant, et
+ce qui revient à l'humain a pu changer.
 
 ## fusionner-la-branche-par-defaut
 
@@ -124,7 +127,11 @@ archivées, qui ne travaillent pas (`status_bucket` autre que `working`,
 `blocked` compris) et qu'aucune tâche programmée ne vise
 (`list_triggers`), chacune une fois {adresse} lue
 dans ses sources (`session_context.sources` de `get_session`) : ✅ à la
-place du signe, le reste du nom inchangé (`set_session_title`). Puis
+place du signe, le reste du nom inchangé (`set_session_title`). La liste
+mêle tous les projets du compte : en lire la suite, par pages de 20
+(`after_id`, le `last_id` de la page lue), jusqu'à une session de ce
+projet archivée et créée depuis plus de deux jours, quatre pages de plus
+au plus ; arrêtée par ce nombre, le récap le dit. Puis
 archiver (`archive_session`) chacune de ces sessions, et celles du
 projet déjà à ✅, non archivées, aux mêmes conditions et sans travail non
 poussé (`unpushed_work`), qu'archiver perdrait avec son conteneur : celles

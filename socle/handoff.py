@@ -642,10 +642,11 @@ def _lot_inchange(racine: Path, tete: str, defaut: str) -> bool:
     return all([e.texte.strip() for e in avant.get(i, [])] == [e.texte.strip() for e in apres.get(i, [])] for i in ids)
 
 
-def _retraits(racine: Path, chemin: str) -> list[tuple[str, int, str]]:
-    """Les commits des branches distantes qui retirent la passation : leur
-    SHA, leur date et le texte retiré, lu dans leur diff (un appel git)."""
-    sortie = outils.git(racine, "log", f"--remotes={DISTANT}", "--no-merges", "--full-history", "--diff-filter=D",
+def _retraits(racine: Path, chemin: str, ou: str = f"--remotes={DISTANT}") -> list[tuple[str, int, str]]:
+    """Les commits des branches distantes, ou de l'option `ou` de `git log`,
+    qui retirent la passation : leur SHA, leur date et le texte retiré, lu dans
+    leur diff (un appel git)."""
+    sortie = outils.git(racine, "log", ou, "--no-merges", "--full-history", "--diff-filter=D",
                         "--no-renames", "--no-color", "--no-ext-diff", "--format=%x01%H %ct", "-p", "--", chemin,
                         check=False)
     res, sha, date, lignes, hunk = [], None, 0, [], False
@@ -1009,6 +1010,29 @@ def _marque_d_archivage(racine: Path) -> Path:
     return config.chemin_trace(racine).with_name("archiving-session.txt")
 
 
+def _marque_de_la_session_d_avant(racine: Path) -> Path:
+    """De même, pour `session_d_avant`."""
+    return config.chemin_trace(racine).with_name("previous-session.txt")
+
+
+def _deja_dit(marque: Path, session: str) -> bool:
+    """Si la marque nomme cette session. Jamais dit dans ce clone, ou marque
+    illisible : le redire ne coûte qu'une lecture."""
+    try:
+        return bool(session) and marque.read_text(encoding="utf-8").strip() == session
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _noter_dit(marque: Path, session: str) -> None:
+    if session:
+        try:
+            marque.parent.mkdir(parents=True, exist_ok=True)
+            marque.write_text(session + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+
 def archivage_sans_passation(projet: config.Projet, environnement: dict | None = None) -> str | None:
     """Ce que `socle session-title running` dit, une fois, à une session cloud
     qui n'a repris aucune passation : archiver les sessions terminées du
@@ -1024,11 +1048,8 @@ def archivage_sans_passation(projet: config.Projet, environnement: dict | None =
     if environnement.get(hooks.SESSION_CLOUD) != "true" or not adresse:
         return None
     session, marque = environnement.get("CLAUDE_CODE_SESSION_ID", ""), _marque_d_archivage(racine)
-    try:
-        if session and marque.read_text(encoding="utf-8").strip() == session:
-            return None
-    except (OSError, UnicodeDecodeError):
-        pass  # jamais dit dans ce clone, ou marque illisible : le redire ne coûte qu'une lecture
+    if _deja_dit(marque, session):
+        return None
     toutes = connues(projet)
     derniere = _derniere(toutes)
     if derniere is not None and derniere.retraits:
@@ -1037,19 +1058,96 @@ def archivage_sans_passation(projet: config.Projet, environnement: dict | None =
             return None
     elif derniere is not None and caduque(projet, toutes) is None:
         return None
-    if session:
-        try:
-            marque.parent.mkdir(parents=True, exist_ok=True)
-            marque.write_text(session + "\n", encoding="utf-8")
-        except OSError:
-            pass
+    _noter_dit(marque, session)
     return trad("socle — cette session n'a repris aucune passation : archiver maintenant, une seule fois, les sessions "
                 "terminées du projet {depot} (`archive_session`), parmi celles du compte (`list_sessions`, `mine`, "
                 "`limit` 10), autres qu'elle-même et non archivées : seulement celles dont `status_bucket` est "
                 "`completed`, sans travail non poussé (`unpushed_work`), qu'aucune tâche programmée ne vise "
                 "(`list_triggers`), chacune une fois {adresse} lue dans ses sources (`session_context.sources` de "
                 "`get_session`). Une session `blocked` ou `review_ready` reste : l'humain y a peut-être une réponse à "
-                "donner. Le récap nomme celles qu'elle a archivées.", depot=sessions.depot(projet), adresse=adresse)
+                "donner. La liste mêle tous les projets du compte : en lire la suite, par pages de 20 (`after_id`, le "
+                "`last_id` de la page lue), jusqu'à une session de ce projet archivée et créée depuis plus de deux "
+                "jours, quatre pages de plus au plus. Le récap nomme celles qu'elle a archivées.",
+                depot=sessions.depot(projet), adresse=adresse)
+
+
+def _portee_sans_reprise(racine: Path, chemin: str, courante: str) -> tuple[memoire.Passation, str] | None:
+    """La passation d'une autre session que la tête locale contient, et cette
+    session : la dernière écrite avant celles de la session `courante`. `None`
+    quand un commit l'a retirée, ce que fait la session qui la reprend, ou quand
+    le commit qui l'a écrite ne nomme pas sa session."""
+    shas = outils.git(racine, "log", "--no-merges", "--full-history", "--format=%H", "HEAD", "--", chemin,
+                      check=False).split()
+    for sha in shas[:LUS_AU_PLUS]:
+        texte = outils.lire_a(racine, sha, chemin)
+        p = memoire.lire_passation(texte)[0] if texte else None
+        session = sessions.nommee_par(racine, sha)
+        if p is None or session is None:
+            return None
+        if session != courante:
+            return p, session
+    return None
+
+
+def session_d_avant(projet: config.Projet, environnement: dict | None = None) -> str | None:
+    """Ce que `socle session-title` dit, une fois, à la fin d'un tour d'une
+    session cloud, de la session qui a écrit une passation avant son départ et
+    que rien n'a reprise (B-0550, ADR-0202). Si la tête locale contient cette
+    passation, la session en cours porte le travail de l'autre, même quand elle
+    a réécrit la passation : elle l'archive. Sinon, elle la laisse à qui la
+    reprendra, et le dit à l'humain. `None` hors du cloud, sans la
+    transcription qui dit le départ de la session, quand elle l'a déjà reçu,
+    quand aucune passation d'une autre n'attend, et quand la session de l'autre
+    passation n'est pas nommée. Une passation retirée dans ce clone n'attend
+    plus, même avant le push, ou une fois la branche du retrait supprimée après
+    un squash : son journal de références le garde."""
+    from socle import hooks
+
+    environnement = os.environ if environnement is None else environnement
+    racine, courante = projet.racine, sessions.en_cours(environnement)
+    if environnement.get(hooks.SESSION_CLOUD) != "true" or not courante:
+        return None
+    session, marque = environnement.get("CLAUDE_CODE_SESSION_ID", ""), _marque_de_la_session_d_avant(racine)
+    depart = sessions.depart_de_la_session(racine, environnement)
+    if depart is None or _deja_dit(marque, session):
+        return None
+    toutes, chemin = connues(projet), projet.chemins.passation
+    derniere = _derniere(toutes)
+    if derniere is None or derniere.retraits:
+        return None
+    retirees_ici = {q.estampille for _, _, texte in _retraits(racine, chemin, "--reflog")
+                    if (q := memoire.lire_passation(texte)[0])}
+
+    def attendait(p: memoire.Passation) -> bool:
+        connue = toutes.get(p.estampille)
+        return p.ecrite <= depart and p.estampille not in retirees_ici and not (connue and connue.retraits)
+
+    portee = _portee_sans_reprise(racine, chemin, courante)
+    if portee and attendait(portee[0]):
+        _noter_dit(marque, session)
+        return trad("socle — cette session porte le travail de {session}, qui a écrit la passation de {heure}, sans "
+                    "l'avoir reprise : l'archiver maintenant (`archive_session`), si ce n'est déjà fait, qu'aucun tour "
+                    "n'y tourne (`session_status` de `get_session` autre que `SESSION_STATUS_RUNNING`) et qu'aucune "
+                    "tâche programmée ne la vise (`list_triggers`) ; elle a tout poussé avant sa passation. Le récap "
+                    "le dit ; si elle reste ouverte, ou si elle est introuvable (un autre compte), il donne son lien à "
+                    "l'humain : {lien}.", session=portee[1], heure=portee[0].heure, lien=sessions.lien(portee[1]))
+    # La plus récente que cette session n'a pas écrite : elle a pu pousser la
+    # sienne avant de se renommer.
+    for c in sorted(toutes.values(), key=lambda c: c.passation.estampille, reverse=True):
+        if c.retraits:
+            return None
+        p, ref = c.passation, f"{DISTANT}/{c.passation.branche}"
+        ecrite = _ecrite_par(racine, ref if ref in c.tetes else sorted(c.tetes)[0], p, chemin)
+        autre = sessions.nommee_par(racine, ecrite) if ecrite else None
+        if autre != courante:
+            break
+    if autre in (None, courante) or not attendait(p) or _ancetre(racine, ecrite, "HEAD"):
+        return None
+    _noter_dit(marque, session)
+    return trad("socle — la passation que {session} a écrite à {heure} attend encore, et cette session n'en porte pas "
+                "le travail : ne pas archiver cette autre session, que celle qui reprendra la passation archivera. Le "
+                "récap dit à l'humain qu'elle reste ouverte, avec son lien : {lien}.", session=autre, heure=p.heure,
+                lien=sessions.lien(autre))
 
 
 def reveils_de_reprise(p: memoire.Passation, maintenant: datetime | None = None) -> list[tuple[str, datetime]]:

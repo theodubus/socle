@@ -529,8 +529,10 @@ def sans_documentation(corps: str) -> str:
 
 
 # Les textes de l'agent du produit, dans le paquet du moteur : les gabarits
-# des skills (ADR-0110), le gabarit d'`AGENTS.md` et le guide (T-0275).
-TEXTES_DE_L_AGENT = ("templates/skills/*/SKILL*.md", "templates/AGENTS*.md", "HELP*.md")
+# des skills (ADR-0110), le gabarit d'`AGENTS.md` et le guide (T-0275), le
+# fonctionnement et la référence, où est passé le détail du guide (T-0422).
+TEXTES_DE_L_AGENT = ("templates/skills/*/SKILL*.md", "templates/AGENTS*.md", "HELP*.md", "HOW-IT-WORKS*.md",
+                     "REFERENCE*.md")
 GABARIT_D_AGENTS = "templates/AGENTS*.md"
 # Les sections du gabarit d'`AGENTS.md` qui disent les règles qu'aucun
 # script n'applique : leurs phrases restent sous validation (B-0428).
@@ -564,7 +566,9 @@ def juge_des_skills(ctx):
     """En mode amont, le juge des phrases qu'un test perd (ADR-0110,
     T-0275) : il rend le texte de l'agent du produit qu'elles suivent, sinon
     `None`. Les textes de l'agent sont les gabarits de skills, le gabarit
-    d'`AGENTS.md` et le guide (`HELP.md`). Les phrases le suivent quand
+    d'`AGENTS.md`, le guide (`HELP.md`), le fonctionnement
+    (`HOW-IT-WORKS.md`) et la référence (`REFERENCE.md`), dans chaque
+    langue. Les phrases le suivent quand
     chacune était, à la base, dans un texte de l'agent que la plage change,
     que l'une au moins n'est plus dans aucun texte de l'agent, et qu'aucune
     n'était, à la base, dans un module Python du moteur (une phrase qu'il
@@ -648,16 +652,18 @@ def chaines_du_moteur(texte: str) -> list[str]:
 
 
 # Un test lit un texte de l'agent quand son corps, ou une aide de son
-# fichier qu'il nomme, nomme un skill, le gabarit d'`AGENTS.md` ou le guide.
-_LIT_UN_TEXTE_DE_L_AGENT = re.compile(r"SKILL|skills|AGENTS|HELP")
+# fichier qu'il nomme, nomme un skill, le gabarit d'`AGENTS.md`, le guide,
+# le fonctionnement ou la référence, celle-ci avec son extension : le mot
+# seul nomme aussi autre chose qu'un fichier (`REFERENCES`).
+_LIT_UN_TEXTE_DE_L_AGENT = re.compile(r"SKILL|skills|AGENTS|HELP|HOW-IT-WORKS|REFERENCE[^\s\"']*\.md")
 
 
 def lit_un_skill(texte: str, chemin: str, test, cfg: dict) -> bool:
     """Le test `test` du fichier `chemin` (son texte : `texte`) lit un texte
     de l'agent : son corps, ou le corps d'une aide de son fichier qu'il
-    nomme, nomme un skill (`SKILL`, `skills`), `AGENTS` ou `HELP`. Un test
-    de comportement qui n'en lit aucun n'est jamais jugé sur leur texte
-    (ADR-0111, T-0275)."""
+    nomme, nomme un skill (`SKILL`, `skills`), `AGENTS`, `HELP`,
+    `HOW-IT-WORKS` ou `REFERENCE.md`. Un test de comportement qui n'en lit
+    aucun n'est jamais jugé sur leur texte (ADR-0111, T-0275)."""
     corps = "\n".join([*test.attributs, test.corps])
     if _LIT_UN_TEXTE_DE_L_AGENT.search(corps):
         return True

@@ -21,6 +21,77 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.7.0 — 2026-12-28
+
+## 2026-12-28-g — La documentation en quatre textes, un par question ; le guide ne garde que les gestes de l'humain
+
+Le guide avait pris neuf fois sa taille, une règle à la fois, et mêlait ce que l'humain fait et ce que l'agent doit savoir. Chaque chose a
+maintenant un seul endroit, en français et en anglais, sauf la page d'accueil, en français :
+
+- la page d'accueil du dépôt du socle : ce qu'il est, ce qu'on y gagne, tout ce qu'il fait, comment l'installer ;
+- le guide (`HELP.md`, que `socle help` affiche) : ce que l'humain fait et dit à l'agent, rangé par ce qu'il veut obtenir ;
+- le fonctionnement (`HOW-IT-WORKS.md`, nouveau) : comment ça marche, et ce que chaque protection arrête et laisse passer ;
+- la référence (`REFERENCE.md`, nouveau) : le détail de chaque règle, de chaque réglage et de chaque cas rare. Ce que le guide disait de
+  l'installation, des consignes, des demandes, des fichiers protégés, des lots, de la fusion, des sessions, du hook, de la CI, de la mise à
+  jour, de l'adaptateur et de la copie publique y est, au titre du même nom.
+
+Une note plus ancienne qui renvoie au guide pour un titre qu'il n'a plus renvoie donc à la référence. `socle help` finit par dire où sont
+les deux autres textes. Les instructions disent aussi que l'agent, quand une décision revient à l'humain, mène ce qui n'en dépend pas avant
+de s'arrêter ; et le skill `socle-request`, qu'un test changé en attendant sa réponse se commite et se pousse quand la CI du socle est exigée.
+
+À faire : si un document du projet renvoie à un titre du guide, vérifier qu'il y est encore, sinon renvoyer à la référence.
+
+## 2026-12-28-f — Le hook autorise la fusion par l'agent même quand la CI saute des travaux, et dit ce qui le retient
+
+Sur un dépôt dont la CI réserve des travaux aux pull requests ou à la branche par défaut, chaque commit en porte de sautés, et le hook, qui
+voulait « réussi » partout, n'autorisait jamais la fusion que la note 2026-12-26-e promettait. Un travail sauté ne le retient plus, si au
+moins un autre a réussi ; un échec, une annulation, un contrôle neutre ou en cours le retiennent toujours. Il accepte aussi
+`-f merge_method=…` avant `-f sha=…`, et dit à l'agent quel contrôle l'a retenu, au lieu de se taire sans un mot.
+
+À faire : rien.
+
+## 2026-12-28-e — La reprise retrouve les sessions finies du projet derrière celles des autres projets
+
+En session cloud, la reprise ne regardait que les dix dernières sessions du compte, tous projets mêlés, pour archiver celles du projet qui
+sont finies : une session finie que dix autres avaient suivie n'en sortait plus jamais. Elle lit maintenant la suite de la liste, jusqu'à une
+session du projet déjà archivée et créée depuis plus de deux jours, quatre pages de plus au plus. Une session ouverte sans passation fait
+de même.
+
+À faire : rien.
+
+## 2026-12-28-d — La revue de cap compte aussi les lots qui étaient ouverts quand la précédente s'est tenue
+
+Le dossier de la revue de cap donnait pour le champ `revue-de-cap` le plus haut lot, même encore ouvert, et l'état ne comptait que les lots
+d'un numéro supérieur : un lot ouvert pendant une revue et clos après elle ne comptait jamais, et la suivante venait trop tard. Le dossier
+donne maintenant le dernier lot clos, suivi des lots d'un numéro plus petit encore ouverts, et tous comptent une fois clos. Un champ déjà
+écrit se lit comme avant.
+
+À faire : rien.
+
+## 2026-12-28-c — Une session ouverte pour autre chose, pendant qu'une passation attend, ne laisse plus ouverte la session d'avant sans le dire
+
+Une session cloud ouverte pour une mise à jour du socle est partie de la branche de la session d'avant, a réécrit sa passation, et l'a laissée
+dans la liste. À la fin d'un tour, `socle session-title` dit maintenant à l'agent, une fois, ce que devient la session qui a écrit la passation :
+à archiver s'il en porte le travail ; sinon à laisser à celle qui la reprendra, et à dire à l'humain, avec son lien.
+
+À faire : rien.
+
+## 2026-12-28-b — Un défaut du socle déjà reçu n'est plus redemandé à l'humain
+
+Un projet a redemandé deux fois à l'humain d'envoyer un défaut du socle déjà reçu : l'agent recopiait une ligne écrite avant l'envoi. La fin
+de tour refuse maintenant, une fois, un « Pour toi : » qui cite un tel défaut ; elle nomme son issue et donne la commande qui le clôt. À la
+reprise d'une passation, la garde fait aussi relancer l'état, celui du démarrage ayant pu être calculé avant elle.
+
+À faire : rien.
+
+## 2026-12-28-a — Une mise à jour du socle qui vaut la peine se dit dans chaque récap, jusqu'à ce que l'humain la lance ou l'écarte
+
+L'état la faisait dire une fois par session, sous « Ensuite : » : un projet l'a dite dans un message d'attente, et l'humain ne l'a pas
+vue. Elle a maintenant sa ligne, juste avant « Pour toi : », dans chaque récap. Si l'humain l'écarte, l'agent note sa parole au journal avec
+le champ `version-écartée` ; l'état n'en dit plus rien jusqu'à la version suivante.
+
+À faire : rien.
+
 # 0.6.0 — 2026-12-26
 
 ## 2026-12-26-e — En mode automatique, le hook autorise lui-même la fusion par l'agent de sa pull request, la CI lue verte

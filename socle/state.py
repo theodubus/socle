@@ -79,14 +79,22 @@ def _gh_json(racine, chemin: str):
         return None
 
 
-def controles_reussis(racine, depot: str, sha: str) -> bool:
+def controles_reussis(racine, depot: str, sha: str, raisons: list[str] | None = None) -> bool:
     """GitHub dit-il finis et réussis tous les contrôles du commit `sha` de
     `depot` ? Faux dès qu'il en manque un, ou que GitHub ne le dit pas en
-    entier : un travail en cours, en échec, annulé ou sauté, une exécution
+    entier : un travail en cours, en échec, annulé ou neutre, une exécution
     pas finie, dont un travail qui en attend un autre n'existe pas encore,
-    un statut externe pas réussi, aucun travail. Trois lectures à la fois,
-    cinq secondes au plus (T-0415)."""
+    un statut externe pas réussi, aucun travail. Un travail sauté par sa
+    condition ne retient rien, si au moins un autre a réussi (D-0387) ; sauté
+    parce qu'un autre a échoué, c'est cet échec qui retient. `raisons` reçoit
+    ce qui manque, dit pour l'agent. Trois lectures à la fois, cinq secondes
+    au plus (T-0415)."""
     from concurrent.futures import ThreadPoolExecutor
+
+    def non(raison: str) -> bool:
+        if raisons is not None:
+            raisons.append(raison)
+        return False
 
     commit = f"repos/{depot}/commits/{sha}"
     chemins = [f"{commit}/check-runs?per_page=100", f"{commit}/check-suites?per_page=100", f"{commit}/status"]
@@ -98,16 +106,35 @@ def controles_reussis(racine, depot: str, sha: str) -> bool:
         entiere = isinstance(elements, list) and reponse.get("total_count") == len(elements)
         return elements if entiere and all(isinstance(x, dict) for x in elements) else None
 
+    def pas_passes(elements: list) -> list:
+        return [x for x in elements
+                if x.get("status") != "completed" or x.get("conclusion") not in ("success", "skipped")]
+
+    def dits(elements: list, nom) -> str:
+        # Un nom vient du projet ou d'une application : une ligne, bornée.
+        textes = [f"« {' '.join(str(nom(x)).split())[:60]} » "
+                  f"({x.get('conclusion' if x.get('status') == 'completed' else 'status')})" for x in elements]
+        return ", ".join(textes[:3]) + (f" (+ {len(textes) - 3})" if len(textes) > 3 else "")
+
     travaux, suites = liste(travaux, "check_runs"), liste(suites, "check_suites")
-    if not travaux or suites is None or not isinstance(statuts, dict):
-        return False
+    if travaux is None or suites is None or not isinstance(statuts, dict):
+        return non(trad("une réponse de GitHub manque, ou n'est pas entière"))
+    if not travaux:
+        return non(trad("aucun travail sur ce commit"))
+    if retenus := pas_passes(travaux):
+        return non(trad("travaux pas réussis : {liste}", liste=dits(retenus, lambda x: x.get("name"))))
     if statuts.get("total_count") != 0 and statuts.get("state") != "success":
-        return False
+        return non(trad("statuts externes : {etat}", etat=statuts.get("state")))
     # Une application installée qui ne juge rien laisse une suite vide, en
     # attente pour toujours ; celles de GitHub Actions sont ses exécutions.
     suites = [s for s in suites if s.get("latest_check_runs_count") != 0
               or (s.get("app") or {}).get("slug") == "github-actions"]
-    return all(x.get("status") == "completed" and x.get("conclusion") == "success" for x in travaux + suites)
+    if retenues := pas_passes(suites):
+        return non(trad("exécutions pas finies ou pas réussies : {liste}",
+                        liste=dits(retenues, lambda x: (x.get("app") or {}).get("slug"))))
+    if not any(x.get("conclusion") == "success" for x in travaux):
+        return non(trad("tous les travaux sont sautés, aucun n'a réussi"))
+    return True
 
 
 def nom_de_la_ci(projet: config.Projet) -> str:
@@ -565,16 +592,6 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
     except Exception as e:
         ajouter(ACTION, [[trad("copies   : comparaison à leurs gabarits impossible ({erreur})", erreur=erreur_(e))]])
     ajouter(ACTION, _blocs(alerte_budget_actif(projet)))
-    # Le retard sur la dernière version publiée (ADR-0164) : à dire à l'humain
-    # quand elle vaut la peine, sinon plus bas, avec la version en place.
-    from socle import versions
-
-    try:
-        retard = versions.retard(projet)
-    except Exception as e:
-        retard = (False, trad("mise à jour du socle : retard incalculable ({erreur})", erreur=erreur_(e)))
-    if retard and retard[0]:
-        ajouter(ACTION, [[retard[1]]])
     # La mémoire, lue une fois : un lot ouvert qui ne se mène pas en une
     # session se dit avec ce qui demande d'agir (B-0233), le reste plus bas.
     mem, illisible = None, None
@@ -582,6 +599,17 @@ def calculer(projet: config.Projet, contenus: bool = True, supplement: list[str]
         mem = memoire.Memoire.charger(racine)
     except Exception as e:
         illisible = e
+    # Le retard sur la dernière version publiée (ADR-0164) : à dire à l'humain
+    # quand elle vaut la peine et qu'il ne l'a pas écartée (ADR-0200), sinon
+    # plus bas, avec la version en place.
+    from socle import versions
+
+    try:
+        retard = versions.retard(projet, mem)
+    except Exception as e:
+        retard = (False, trad("mise à jour du socle : retard incalculable ({erreur})", erreur=erreur_(e)))
+    if retard and retard[0]:
+        ajouter(ACTION, [[retard[1]]])
     if mem is not None:
         try:
             ajouter(ACTION, _blocs(memoire.lots_trop_longs(mem, projet.taches_par_session())))

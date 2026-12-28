@@ -93,8 +93,8 @@ Une réponse ne se relaie qu'à une demande poussée telle quelle. Une
 demande répondue est gelée. La réponse `contexte-insuffisant` renvoie la
 demande : la réécrire en une demande nouvelle, qui la remplace et la cite.
 
-Un test changé en attendant la demande qui le nomme peut rester dans
-l'arbre à la fin du tour ; il ne se commite qu'après la réponse.
+Un test que la demande nomme, changé avant réponse, reste dans l'arbre ;
+si la CI du socle est exigée, il se commite et se pousse après la demande.
 
 ## Un fichier protégé que l'humain a commité lui-même
 

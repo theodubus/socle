@@ -18,7 +18,7 @@ import re
 import sys
 from collections.abc import Collection
 from dataclasses import dataclass
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from socle import config, links as liens, memory as memoire, private as prive, utils as outils, versions
 from socle.messages import trad
@@ -40,6 +40,11 @@ LIEN_MAX = 7500
 # caractères.
 TITRE_MAX = 200
 COMMANDE = "python3 .socle/socle defects"
+# Un défaut cité dans un message : son identifiant, nu ou collé au nom du
+# projet, comme l'issue le porte (`jardin-B-0007`). Le texte que porte le lien
+# d'une issue n'en donne aucun : il peut en citer d'autres.
+CITE = re.compile(r"(?<![\w.-])(?:([\w.-]+)-)?(B-\d+)\b")
+TEXTE_DU_LIEN = re.compile(r"&body=[^\s)>]*")
 
 
 @dataclass(frozen=True)
@@ -182,6 +187,20 @@ def recus(projet: config.Projet, defauts: list[memoire.Entree]) -> dict[str, int
     for ident, issue in sorted((m[1], int(m[2])) for m in lues if m and m[1] in entiers):
         res.setdefault(ident, issue)
     return res
+
+
+def redonnes(projet: config.Projet, message: str) -> dict[str, int]:
+    """Les défauts que « Pour toi » donne encore à l'humain, et que le dépôt
+    du socle a déjà reçus, chacun avec le numéro de son issue (ADR-0201) :
+    l'agent recopie parfois une ligne écrite avant l'envoi. Le réseau ne se lit
+    que si le message cite un défaut noté et pas encore clos."""
+    from socle import human as humain
+
+    partie = unquote(TEXTE_DU_LIEN.sub("", humain.pour_toi(projet, message)))
+    cites = {ident for nom, ident in CITE.findall(partie) if nom in ("", _nom(projet))}
+    if not cites:
+        return {}
+    return recus(projet, [e for e in a_envoyer(memoire.Memoire.charger(projet.racine)) if e.id in cites])
 
 
 def dire_les_recus(arrives: dict[str, int]) -> str:

@@ -127,12 +127,10 @@ se cite dans le texte.
 
 ### Livrer le travail
 
-Tant que rien ne revient à l'humain, l'agent enchaîne les tâches prêtes
-sans attendre de message. Il annonce d'abord le lot, pas forcément tout ce
+L'agent enchaîne les tâches prêtes sans attendre de message. Il annonce d'abord le lot, pas forcément tout ce
 qui est prêt, puis s'y met ; à la fin du
-lot, il enchaîne le suivant si la session le permet, et s'arrête dès
-qu'une décision revient à l'humain. Il ne change pas
-une priorité que l'humain a donnée. Un besoin sans tâche ouverte se
+lot, il enchaîne le suivant si la session le permet, et s'arrête quand
+tout ce qui reste attend une décision de l'humain. Il ne change pas une priorité que l'humain a donnée. Un besoin sans tâche ouverte se
 découpe d'abord en tâches. Le lot se forme en balayant tout le backlog
 ouvert ; une tâche ouverte ensuite rejoint le prochain lot dont la règle
 s'applique, jamais celui en cours. Il se garde au backlog

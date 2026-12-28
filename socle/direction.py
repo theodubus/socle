@@ -5,10 +5,10 @@ va vers son but écrit, et rend au plus trois suggestions que l'humain
 retient ou écarte. Le moteur ne lance aucun agent : il prépare ce que le
 relecteur reçoit ; la procédure vit dans le skill `socle-direction-review`.
 L'entrée du journal qui consigne une revue porte le champ `revue-de-cap`,
-le plus haut lot de chaque zone ; l'état compte les lots clos au-delà
-(`memory.lots_clos_depuis_la_revue_de_cap`). Les entrées propres au projet,
-des mesures de son domaine, se déclarent dans ses adaptateurs
-(`[[direction_review.inputs]]`, T-0327, D-0336).
+le dernier lot clos, puis ceux d'un numéro plus petit encore ouverts ;
+l'état compte les lots clos depuis (`memory.lots_clos_depuis_la_revue_de_cap`).
+Les entrées propres au projet, des mesures de son domaine, se déclarent
+dans ses adaptateurs (`[[direction_review.inputs]]`, T-0327, D-0336).
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ LOTS_MONTRES = 10
 
 @dataclass(frozen=True)
 class Revue:
-    """La dernière revue de cap : son entrée du journal, les lots qu'elle
-    nomme, et le commit qui l'a écrite (`None` s'il est introuvable, dans un
+    """La dernière revue de cap : son entrée du journal, le lot où elle s'est
+    tenue, et le commit qui l'a écrite (`None` s'il est introuvable, dans un
     clone superficiel par exemple)."""
 
     entree: memoire.Entree
@@ -40,21 +40,13 @@ class Revue:
 
 
 def derniere_revue(projet: config.Projet, mem: memoire.Memoire) -> Revue | None:
-    """L'entrée du journal qui nomme le plus haut lot dans son champ
-    `revue-de-cap`, la plus récente à égalité ; `None` sans revue."""
-    meilleure, cle = None, None
-    for e in mem.entrees("J"):
-        nums = [n for t, c in e.refs("revue-de-cap") if t == "id"
-                for n in [memoire._numero_de_lot(c)] if n is not None]
-        if not nums:
-            continue
-        k = (max(nums), memoire.rang_au_journal(e.id))
-        if cle is None or k > cle:
-            meilleure, cle = e, k
-    if meilleure is None:
+    """La dernière revue de cap (`memory.derniere_revue_de_cap`), avec le
+    commit qui l'a écrite ; `None` sans revue."""
+    derniere = memoire.derniere_revue_de_cap(mem)
+    if derniere is None:
         return None
-    lots = ", ".join(c for t, c in meilleure.refs("revue-de-cap") if t == "id")
-    return Revue(meilleure, lots, commit_de_l_entree(projet.racine, meilleure))
+    entree, nums = derniere
+    return Revue(entree, f"L-{nums[0]:04d}", commit_de_l_entree(projet.racine, entree))
 
 
 def commit_de_l_entree(racine: Path, e: memoire.Entree) -> str | None:
@@ -519,6 +511,6 @@ def dossier(projet: config.Projet) -> str:
         s.append(trad("L'entrée du journal de cette revue porte, sur sa ligne de métadonnées, `{champ} : {valeur}`.",
                       champ=champ, valeur=valeur))
     else:
-        s.append(trad("Aucun lot au backlog : l'entrée du journal de cette revue n'a pas de champ `{champ}`.",
+        s.append(trad("Aucun lot clos au backlog : l'entrée du journal de cette revue n'a pas de champ `{champ}`.",
                       champ=champ))
     return "\n".join(s) + "\n"

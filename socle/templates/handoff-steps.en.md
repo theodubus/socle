@@ -52,7 +52,10 @@ commits of {branche}.
 
 ## premier-commit
 
-First commit: remove {chemin}, then push it at once.
+First commit: remove {chemin}, then push it at once. If the head is no
+longer the one of the start, then run the state again
+(`python3 .socle/socle state`): the one the session received is from
+before, and what is up to the human may have changed.
 
 ## fusionner-la-branche-par-defaut
 
@@ -121,7 +124,11 @@ archived, not working (`status_bucket` other than `working`, `blocked`
 included) and that no scheduled task targets (`list_triggers`), each
 once {adresse} is read in its
 sources (`session_context.sources` of `get_session`): ✅ in place of the
-sign, the rest of the name unchanged (`set_session_title`). Then archive
+sign, the rest of the name unchanged (`set_session_title`). The list
+mixes all the projects of the account: read on, in pages of 20
+(`after_id`, the `last_id` of the page read), up to a session of this
+project that is archived and was created more than two days ago, four
+more pages at most; stopped by that number, the recap says so. Then archive
 (`archive_session`) each of these sessions, and those of the project
 already at ✅, not archived, under the same conditions and without
 unpushed work (`unpushed_work`), which archiving would lose with its

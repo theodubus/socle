@@ -97,9 +97,8 @@ is frozen. The answer `insufficient-context` sends the request back:
 rewrite it as a new request that replaces it and cites it in its cited
 elements.
 
-A test whose expected value changes while waiting for a request that names
-it may stay changed in the tree at the end of the turn; it is only
-committed after the answer.
+A test the request names, changed before the answer, stays in the tree; if
+the socle's CI is required, it is committed and pushed after the request.
 
 ## A protected file the human committed themselves
 

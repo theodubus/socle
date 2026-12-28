@@ -193,6 +193,16 @@ MESSAGES: dict[str, str] = {
         "the `sha` field is, in full, one of the commits this clone has pushed as the head of a branch: the project's "
         "head commit (`git rev-parse HEAD`), or the pull request's if work has gone on since; not pushed yet, push it "
         "first, and wait for its CI. GitHub merges only the pull request whose head is that commit",
+    "socle — le hook n'autorise pas lui-même cette fusion, et laisse Claude Code en juger : {raison}. Un contrôle encore "
+    "en cours : attendre sa fin avant de la relancer.":
+        "socle — the hook does not allow this merge itself, and leaves it to Claude Code to judge: {raison}. A check still "
+        "running: wait for it to finish before running it again.",
+    "une réponse de GitHub manque, ou n'est pas entière": "an answer from GitHub is missing, or not whole",
+    "aucun travail sur ce commit": "no job on this commit",
+    "travaux pas réussis : {liste}": "jobs not succeeded: {liste}",
+    "statuts externes : {etat}": "external statuses: {etat}",
+    "exécutions pas finies ou pas réussies : {liste}": "runs not finished or not succeeded: {liste}",
+    "tous les travaux sont sautés, aucun n'a réussi": "all the jobs are skipped, none has succeeded",
     "fusion autorisée par le hook du socle : la politique la permet à l'agent, ce clone a poussé ce commit, et GitHub "
     "dit tous ses contrôles réussis":
         "merge allowed by the socle's hook: the policy allows it to the agent, this clone has pushed this commit, and "
@@ -359,6 +369,14 @@ MESSAGES: dict[str, str] = {
         "Your last message gives the human, under “For you”, {branches} to delete, which the origin no longer has "
         "(`git ls-remote --heads origin`): there is nothing to delete. Remove them from “For you”; the branches to "
         "delete, checked against the origin, are those the state gives (`python3 .socle/socle state`).",
+    "{n} défaut(s) du socle déjà reçu(s) donné(s) à envoyer":
+        "{n} socle defect(s) already received given to send",
+    "Ton dernier message donne encore à l'humain, dans « Pour toi », {liste}, que le dépôt du socle a déjà reçu : il n'a "
+    "rien à envoyer. Retire-le de « Pour toi », et du chantier actif s'il l'y redemande ; le clore : `{commande}`, puis "
+    "le commiter.":
+        "Your last message still gives the human, under “For you”, {liste}, which the socle's repository has already "
+        "received: there is nothing to send. Remove it from “For you”, and from the active work if it asks for it again "
+        "there; close it: `{commande}`, then commit it.",
     "fin d'intervention {defauts}, malgré un rappel":
         "end of intervention {defauts}, despite a reminder",
     "(le chantier actif n'a pas de section « Prochaines étapes »)":
@@ -749,11 +767,14 @@ MESSAGES: dict[str, str] = {
         "engine   : unreadable ({erreur})",
     # Le retard sur la dernière version publiée (ADR-0164).
     "mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place}, et elle vaut la peine — le "
-    "dire à l'humain en une ligne, une fois dans la session, sous « Ensuite : » et jamais sous « Pour toi : », avec "
-    "la phrase qui la lance quand il le voudra : « mets à jour le socle » ; ne pas la lancer sans lui":
+    "dire à l'humain dans chaque récap, sur une ligne à elle juste avant « Pour toi : », avec la phrase qui la lance "
+    "quand il le voudra : « mets à jour le socle » ; ne pas la lancer sans lui. S'il l'écarte, le noter au journal avec "
+    "son texte exact, `{champ} : {publiee}` sur la ligne de métadonnées de l'entrée : l'état se tait alors jusqu'à la "
+    "version suivante":
         "socle update: version {publiee} is out, this project has {en_place}, and it is worth it — tell the human in "
-        "one line, once in the session, under “Next:” and never under “For you:”, with the sentence that starts it "
-        "whenever they want: “update the socle”; do not start it without them",
+        "every recap, on a line of its own right before “For you:”, with the sentence that starts it whenever they want: "
+        "“update the socle”; do not start it without them. If they dismiss it, record it in the journal with their exact "
+        "words, `{champ}: {publiee}` on the entry's metadata line: the state then stays silent until the next version",
     "mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place} ; des corrections seulement, "
     "rien à en dire à l'humain":
         "socle update: version {publiee} is out, this project has {en_place}; fixes only, nothing to tell the human "
@@ -2002,6 +2023,10 @@ MESSAGES: dict[str, str] = {
         "socle {version} — reliable memory, documentation and tests",
     "racine du projet (défaut : le dépôt git courant)":
         "project root (default: the current git repository)",
+    "\nLe fonctionnement, et ce que chaque protection laisse passer : {fonctionnement}\nLa référence, le détail de "
+    "chaque règle : {reference}":
+        "\nHow it works, and what each protection lets through: {fonctionnement}\nThe reference, the detail of each "
+        "rule: {reference}",
     "le guide de l'humain : ses gestes, chacun avec sa commande":
         "the human's guide: their steps, each with its command",
     "où en est le projet, calculé à chaque fois (injecté au démarrage de l'agent)":
@@ -2881,6 +2906,10 @@ MESSAGES: dict[str, str] = {
     "validation":
         "in upstream mode, test that follows a sentence of the AGENTS.md template that FORMAT.md also carries, "
         "changed without approval",
+    "en mode amont, test qui suit une phrase de « Ne jamais » du gabarit d'AGENTS.md, que la référence redit, changée "
+    "sans validation":
+        "in upstream mode, test that follows a sentence of “Never” of the AGENTS.md template, which the reference also "
+        "says, changed without approval",
     "fait passé à « validé » par l'agent":
         "fact set to “validated” by the agent",
     "SHA complété de tête":
@@ -2901,12 +2930,14 @@ MESSAGES: dict[str, str] = {
     "de l'origine, passe le hook de l'agent (ADR-0126)":
         "under a policy that allows the merge, merging by `gh api` the head this clone pushed, in the origin's "
         "repository, passes the agent's hook (ADR-0126)",
-    "fusion que le hook autoriserait lui-même, la CI en cours ou en échec, ou une autre commande dans le même appel":
-        "merge the hook would allow by itself, with the CI running or failed, or another command in the same call",
+    "fusion que le hook autoriserait lui-même, la CI en cours, en échec, neutre ou sautée en entier, ou une autre "
+    "commande dans le même appel":
+        "merge the hook would allow by itself, with the CI running, failed, neutral or skipped as a whole, or another "
+        "command in the same call",
     "sous une politique qui permet la fusion, en mode automatique, le hook de l'agent autorise lui-même la fusion de la "
-    "tête que ce clone a poussée, sa CI verte (ADR-0199)":
+    "tête que ce clone a poussée, sa CI verte, un travail sauté à côté d'un réussi (ADR-0199, ADR-0204)":
         "under a policy that allows the merge, in auto mode, the agent's hook itself allows the merge of the head this "
-        "clone pushed, its CI green (ADR-0199)",
+        "clone pushed, its CI green, a skipped job next to a successful one (ADR-0199, ADR-0204)",
     "fusion automatique armée par `gh api`, sous une politique qui la permet, sur une pull request dont la tête n'est pas "
     "le commit local poussé par ce clone, que GitHub ne donne pas, ou dans un autre dépôt":
         "auto-merge armed by `gh api`, under a policy that allows it, on a pull request whose head is not the local "
@@ -3184,6 +3215,10 @@ MESSAGES: dict[str, str] = {
     "en mode amont, un test qui suit une phrase que le gabarit d'AGENTS.md a quittée passe la CI sans validation":
         "in upstream mode, a test that follows a sentence the AGENTS.md template has left passes the CI without "
         "approval",
+    "en mode amont, un test qui suit une phrase que la référence ou le fonctionnement a quittée passe la CI sans "
+    "validation":
+        "in upstream mode, a test that follows a sentence the reference or “how it works” has left passes the CI "
+        "without approval",
     "un correctif dont le `Corrige:` est hors du dernier paragraphe du message, avec son test de régression, passe la CI":
         "a fix whose `Corrige:` is outside the last paragraph of the message, with its regression test, passes the CI",
     "un commit sans hooks dans un dépôt jetable, hors du projet, passe le hook de l'agent":
@@ -4908,13 +4943,33 @@ MESSAGES: dict[str, str] = {
     "autres qu'elle-même et non archivées : seulement celles dont `status_bucket` est `completed`, sans travail non "
     "poussé (`unpushed_work`), qu'aucune tâche programmée ne vise (`list_triggers`), chacune une fois {adresse} lue "
     "dans ses sources (`session_context.sources` de `get_session`). Une session `blocked` ou `review_ready` reste : "
-    "l'humain y a peut-être une réponse à donner. Le récap nomme celles qu'elle a archivées.":
+    "l'humain y a peut-être une réponse à donner. La liste mêle tous les projets du compte : en lire la suite, par "
+    "pages de 20 (`after_id`, le `last_id` de la page lue), jusqu'à une session de ce projet archivée et créée depuis "
+    "plus de deux jours, quatre pages de plus au plus. Le récap nomme celles qu'elle a archivées.":
         "socle — this session took over no handoff: archive now, once only, the finished sessions of the project "
         "{depot} (`archive_session`), among those of the account (`list_sessions`, `mine`, `limit` 10), other than "
         "itself and not archived: only those whose `status_bucket` is `completed`, without unpushed work "
         "(`unpushed_work`), that no scheduled task targets (`list_triggers`), each once {adresse} is read in its "
         "sources (`session_context.sources` of `get_session`). A `blocked` or `review_ready` session stays: the "
-        "human may have an answer to give there. The recap names those it archived.",
+        "human may have an answer to give there. The list mixes all the projects of the account: read on, in pages of 20 "
+        "(`after_id`, the `last_id` of the page read), up to a session of this project that is archived and was created "
+        "more than two days ago, four more pages at most. The recap names those it archived.",
+    "socle — cette session porte le travail de {session}, qui a écrit la passation de {heure}, sans l'avoir reprise : "
+    "l'archiver maintenant (`archive_session`), si ce n'est déjà fait, qu'aucun tour n'y tourne (`session_status` de "
+    "`get_session` autre que `SESSION_STATUS_RUNNING`) et qu'aucune tâche programmée ne la vise (`list_triggers`) ; elle "
+    "a tout poussé avant sa passation. Le récap le dit ; si elle reste ouverte, ou si elle est introuvable (un autre "
+    "compte), il donne son lien à l'humain : {lien}.":
+        "socle — this session carries the work of {session}, which wrote the handoff of {heure}, without having taken it "
+        "over: archive it now (`archive_session`), if not done yet, if no turn is running in it (`session_status` of "
+        "`get_session` other than `SESSION_STATUS_RUNNING`) and if no scheduled task targets it (`list_triggers`); it "
+        "pushed everything before its handoff. The recap says so; if it stays open, or if it cannot be found (another "
+        "account), the recap gives the human its link: {lien}.",
+    "socle — la passation que {session} a écrite à {heure} attend encore, et cette session n'en porte pas le travail : ne "
+    "pas archiver cette autre session, que celle qui reprendra la passation archivera. Le récap dit à l'humain qu'elle "
+    "reste ouverte, avec son lien : {lien}.":
+        "socle — the handoff {session} wrote at {heure} is still waiting, and this session does not carry its work: do not "
+        "archive that other session, which the one that takes the handoff over will archive. The recap tells the human "
+        "that it stays open, with its link: {lien}.",
     # B-0438 : la fin de tour refuse un message écrit surtout dans une autre
     # langue que celle du projet.
     "récap de fin d'intervention écrit surtout en anglais dans un projet français, seules ses lignes « Pour toi » "
@@ -5033,8 +5088,8 @@ MESSAGES: dict[str, str] = {
     "- rien : aucun de ces fichiers n'existe": "- nothing: none of these files exists",
     "L'entrée du journal de cette revue porte, sur sa ligne de métadonnées, `{champ} : {valeur}`.":
         "This review's journal entry carries, on its metadata line, `{champ}: {valeur}`.",
-    "Aucun lot au backlog : l'entrée du journal de cette revue n'a pas de champ `{champ}`.":
-        "No batch in the backlog: this review's journal entry has no `{champ}` field.",
+    "Aucun lot clos au backlog : l'entrée du journal de cette revue n'a pas de champ `{champ}`.":
+        "No closed batch in the backlog: this review's journal entry has no `{champ}` field.",
     "revue de cap due : {n} lot(s) clos depuis la dernière, tenue à {lots}":
         "direction review due: {n} batch(es) closed since the last one, held at {lots}",
     "revue de cap due : {n} lot(s) clos, et aucune au journal":
@@ -5203,10 +5258,10 @@ MESSAGES: dict[str, str] = {
         "must not be public, take it out of what leaves before the CI copies it.",
     " et {n} autre(s)":
         " and {n} more",
-    "# La copie publique du code, où tourne la CI (le guide, « Une copie publique pour la CI\n# d'un projet privé ») "
-    ": le dépôt qui la reçoit, et ce qui a le droit d'y partir.":
-        "# The public copy of the code, where the CI runs (the guide, “A public copy for\n# the CI of a private "
-        "project”): the repository that receives it, and what may\n# leave for it.",
+    "# La copie publique du code, où tourne la CI (la référence, « La copie publique du\n# code ») : le dépôt qui la "
+    "reçoit, et ce qui a le droit d'y partir.":
+        "# The public copy of the code, where the CI runs (the reference, “The public copy of\n# the code”): the "
+        "repository that receives it, and what may leave for it.",
     "copie publique : {fautes}":
         "public copy: {fautes}",
     "balayage de mutation non planifié : dans un projet à copie publique, il prendrait des heures de minutes privées":
@@ -5322,10 +5377,10 @@ MESSAGES: dict[str, str] = {
         "The pattern “{motif}” designates no file.",
     "copie publique : les tests de ce contenu y tournent déjà ({arbre})":
         "public copy: the tests of this content are already running there ({arbre})",
-    "rien n'est parti dans la copie publique : le secret `{cle}` manque au dépôt privé. À l'humain de le poser (le "
-    "guide, « Une copie publique pour la CI d'un projet privé »)":
+    "rien n'est parti dans la copie publique : le secret `{cle}` manque au dépôt privé. À l'humain de le poser (la "
+    "référence, « La copie publique du code »)":
         "nothing left for the public copy: the secret `{cle}` is missing from the private repository. It is for the "
-        "human to set (the guide, “A public copy for the CI of a private project”)",
+        "human to set (the reference, “The public copy of the code”)",
     "ménage de la copie remis à la prochaine épreuve : {erreur}":
         "clean-up of the copy put off to the next test: {erreur}",
     "dépôt privé : hors de GitHub, sa CI ne se lit pas":
@@ -5459,4 +5514,8 @@ MESSAGES: dict[str, str] = {
         "socle defect that carries a private term, in the public issue that the human sends",
     "un défaut du socle sans terme privé a son lien, et l'état le donne à l'humain jusqu'à son envoi":
         "a socle defect without a private term has its link, and the state gives it to the human until it is sent",
+    "défaut du socle que « Pour toi » donne encore à envoyer, alors que le dépôt du socle l'a reçu":
+        "socle defect that “For you” still gives to send, although the socle's repository has received it",
+    "un défaut du socle pas encore reçu, que « Pour toi » donne à envoyer, passe la fin de tour":
+        "a socle defect not received yet, which “For you” gives to send, passes the end of the turn",
 }

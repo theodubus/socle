@@ -14,7 +14,7 @@ import os
 import re
 import subprocess
 
-from socle import config
+from socle import config, language as langue, memory as memoire
 from socle.messages import trad
 
 # Le dépôt public où chaque version se publie, sous l'étiquette `v<numéro>`.
@@ -59,24 +59,38 @@ def derniere_publiee(depot: str, delai: float = DELAI) -> Numero | None:
     return max((n for n in map(numero, etiquettes) if n), default=None)
 
 
-def retard(projet: config.Projet) -> tuple[bool, str] | None:
+def ecartee(mem: memoire.Memoire) -> Numero | None:
+    """La plus haute version que l'humain a écartée : un champ
+    `version-écartée` du journal, sur l'entrée qui porte sa parole
+    (ADR-0200) ; `None` sans elle."""
+    dites = (numero(memoire.nettoyer(e.meta.get("version-ecartee", ""))) for e in mem.entrees("J"))
+    return max((n for n in dites if n), default=None)
+
+
+def retard(projet: config.Projet, mem: memoire.Memoire | None = None) -> tuple[bool, str] | None:
     """Le retard du projet sur la dernière version publiée : si la mise à
-    jour vaut la peine, et la ligne de l'état qui le dit ; `None` à jour ou
-    sans réponse. Rien ne se demande au réseau en mode amont, où le moteur
-    est la source, ni pour un projet dont l'origine n'est pas en ligne."""
+    jour vaut la peine, et la ligne de l'état qui le dit ; `None` à jour,
+    sans réponse, ou quand l'humain a écarté cette version, que dit le
+    journal de `mem`. Rien ne se demande au réseau en mode amont, où le
+    moteur est la source, ni pour un projet dont l'origine n'est pas en
+    ligne."""
     from socle import links as liens
 
     en_place = numero(projet.lock.get("version"))
     if projet.mode == config.MODE_AMONT or en_place is None or not liens.url_depot(projet):
         return None
     publiee = derniere_publiee(DEPOT)
-    if publiee is None or publiee <= en_place:
+    vue = ecartee(mem) if mem is not None else None
+    if publiee is None or publiee <= max(en_place, vue or en_place):
         return None
     dites = {"publiee": ".".join(map(str, publiee)), "en_place": ".".join(map(str, en_place))}
     if vaut_la_peine(en_place, publiee):
         return True, trad("mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place}, et elle "
-                          "vaut la peine — le dire à l'humain en une ligne, une fois dans la session, sous "
-                          "« Ensuite : » et jamais sous « Pour toi : », avec la phrase qui la lance quand il le "
-                          "voudra : « mets à jour le socle » ; ne pas la lancer sans lui", **dites)
+                          "vaut la peine — le dire à l'humain dans chaque récap, sur une ligne à elle juste avant "
+                          "« Pour toi : », avec la phrase qui la lance quand il le voudra : « mets à jour le socle » ; "
+                          "ne pas la lancer sans lui. S'il l'écarte, le noter au journal avec son texte exact, "
+                          "`{champ} : {publiee}` sur la ligne de métadonnées de l'entrée : l'état se tait alors "
+                          "jusqu'à la version suivante",
+                          champ=langue.mot(langue.CHAMPS, "version-ecartee", langue.du_projet(projet)), **dites)
     return False, trad("mise à jour du socle : la version {publiee} est sortie, ce projet a la {en_place} ; des "
                        "corrections seulement, rien à en dire à l'humain", **dites)

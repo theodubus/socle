@@ -102,8 +102,8 @@ ci_runner = "ubuntu-24.04"
 
 Elle vaut pour la CI, le balayage de mutation et la copie publique. Avec
 plusieurs adaptateurs, la première déclarée l'emporte, celle du principal
-d'abord. L'adaptateur est protégé, et les workflows aussi : le
-[guide](../HELP.md), « Remplacer l'adaptateur », dit comment l'humain approuve
+d'abord. L'adaptateur est protégé, et les workflows aussi : la
+[référence](../REFERENCE.md#remplacer-ladaptateur) dit comment l'humain approuve
 les deux d'un coup. GitHub finit par retirer une version ancienne : la clé se
 met alors à jour.
 

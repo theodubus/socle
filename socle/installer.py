@@ -670,8 +670,8 @@ def politique_de_la_copie(texte: str, depot: str, motifs: list[str]) -> str:
     if m:
         suivante = re.search(r"(?m)^\[", texte[m.end():])
         avant, apres = texte[:m.start()], texte[m.end() + suivante.start():] if suivante else ""
-    commentaire = trad("# La copie publique du code, où tourne la CI (le guide, « Une copie publique pour la CI\n"
-                       "# d'un projet privé ») : le dépôt qui la reçoit, et ce qui a le droit d'y partir.")
+    commentaire = trad("# La copie publique du code, où tourne la CI (la référence, « La copie publique du\n"
+                       "# code ») : le dépôt qui la reçoit, et ce qui a le droit d'y partir.")
     lignes = [f"[{copie_publique.SECTION}]", *commentaire.splitlines(), f"repo = {json.dumps(depot)}", "paths = [",
               *(f"  {json.dumps(m_, ensure_ascii=False)}," for m_ in motifs), "]"]
     return avant.rstrip("\n") + "\n\n" + "\n".join(lignes) + "\n" + (f"\n{apres}" if apres else "")

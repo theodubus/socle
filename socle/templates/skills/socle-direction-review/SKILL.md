@@ -83,8 +83,9 @@ projet s'appliquent ; tu n'écris rien dans le dépôt. » Puis le dossier, et :
 3. Au journal, une entrée « Revue de cap » : la fenêtre, les suggestions
    et leurs preuves, celles tombées à la vérification, le modèle, les
    jetons et le coût ; sur sa ligne de métadonnées, le champ
-   `revue-de-cap` que le dossier donne, d'où l'état compte les lots de la
-   suivante. Elle se commite et se pousse avant d'attendre la réponse.
+   `revue-de-cap` tel que le dossier le donne, d'où l'état compte les lots
+   de la suivante : le dernier lot clos, puis ceux d'avant lui encore
+   ouverts. Elle se commite et se pousse avant d'attendre la réponse.
 4. La réponse de l'humain se consigne en séance (skill `socle-request`) ;
    ce qu'il retient entre au backlog, au lot dont la règle s'applique ;
    ce qu'il garde de côté reste au journal, et la revue suivante le

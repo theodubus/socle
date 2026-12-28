@@ -1331,31 +1331,52 @@ def champs_de_reserve(mem: "Memoire") -> str:
 
 # --------------------------------------------------------------------------
 # La revue de cap (B-0466) : l'entrée du journal qui la consigne porte le
-# champ `revue-de-cap`, le plus haut lot au moment de la
-# revue, comme le `trié` d'un besoin de la réserve. Les lots clos au-delà
-# comptent ; à `[direction_review] every_batches`, la suivante est due.
+# champ `revue-de-cap`, le dernier lot clos au moment de la revue, son
+# seuil, puis les lots d'un numéro plus petit encore ouverts (B-0551). Les
+# lots clos au-delà du seuil comptent, et ceux-là une fois clos ; à
+# `[direction_review] every_batches`, la suivante est due.
 # --------------------------------------------------------------------------
 
 
+def derniere_revue_de_cap(mem: "Memoire") -> tuple[Entree, list[int]] | None:
+    """L'entrée du journal qui nomme le plus haut lot dans son champ
+    `revue-de-cap`, la plus récente à égalité, et les numéros de ce champ, le
+    plus haut d'abord ; `None` sans revue."""
+    revues = []
+    for e in mem.entrees("J"):
+        nums = {_numero_de_lot(c) for t, c in e.refs("revue-de-cap") if t == "id"} - {None}
+        if nums:
+            revues.append((e, sorted(nums, reverse=True)))
+    return max(revues, key=lambda r: (r[1][0], rang_au_journal(r[0].id)), default=None)
+
+
 def lot_de_la_revue_de_cap(mem: "Memoire") -> int:
-    """Le plus haut numéro de lot que nomme un champ `revue-de-cap` du
-    journal ; 0 sans lui."""
-    return max((_numero_de_lot(c) or 0 for e in mem.entrees("J") for t, c in e.refs("revue-de-cap") if t == "id"),
-               default=0)
+    """Le seuil de la dernière revue de cap : le plus haut lot de son champ ;
+    0 sans revue."""
+    revue = derniere_revue_de_cap(mem)
+    return revue[1][0] if revue else 0
 
 
 def lots_clos_depuis_la_revue_de_cap(mem: "Memoire") -> list[Entree]:
-    """Les lots clos (`fait`) dont le numéro dépasse le plus haut lot que
-    nomme un champ `revue-de-cap` du journal ; sans lui, tous les lots
-    clos."""
-    depuis = lot_de_la_revue_de_cap(mem)
-    return [e for n, e in sorted(_lots(mem).items()) if n > depuis and e.statut == "fait"]
+    """Les lots clos (`fait`) depuis la dernière revue de cap : ceux d'un
+    numéro au-delà de son seuil, et ceux que son champ nomme en dessous,
+    encore ouverts quand elle s'est tenue ; sans revue, tous les lots clos."""
+    revue = derniere_revue_de_cap(mem)
+    seuil, *ouverts = revue[1] if revue else [0]
+    return [e for n, e in sorted(_lots(mem).items()) if (n > seuil or n in ouverts) and e.statut == "fait"]
 
 
 def valeur_de_revue_de_cap(mem: "Memoire") -> str | None:
     """Ce qu'écrit le champ `revue-de-cap` d'une revue tenue maintenant :
-    le plus haut lot ; `None` sans lot."""
-    return tri_a_ecrire(mem)
+    le dernier lot clos, puis les lots d'un numéro plus petit encore ouverts ;
+    `None` sans lot clos, d'où tous compteront."""
+    lots = _lots(mem)
+    clos = [n for n, e in lots.items() if e.statut in BACKLOG_CLOS]
+    if not clos:
+        return None
+    seuil = max(clos)
+    ouverts = sorted((n for n, e in lots.items() if n < seuil and e.statut not in BACKLOG_CLOS), reverse=True)
+    return ", ".join(f"L-{n:04d}" for n in [seuil, *ouverts])
 
 
 # Où en est ce qu'un lot attend, tel que l'état le dit ; une tâche close ou

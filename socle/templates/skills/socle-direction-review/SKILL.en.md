@@ -82,9 +82,10 @@ and:
 3. In the journal, a "Direction review" entry: the window, the
    suggestions and their evidence, those dropped at verification, the
    model, the tokens and the cost; on its metadata line, the
-   `direction-review` field the file gives, from which the state counts
-   the batches of the next one. It is committed and pushed before waiting
-   for the answer.
+   `direction-review` field as the file gives it, from which the state
+   counts the batches of the next one: the last closed batch, then those
+   before it still open. It is committed and pushed before waiting for the
+   answer.
 4. The human's answer is recorded in session (`socle-request` skill);
    what they keep enters the backlog, in the batch whose rule applies;
    what they set aside stays in the journal, and the next review judges
