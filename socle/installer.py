@@ -1435,6 +1435,26 @@ def ci_du_socle(cible: Path, textes: list[str], lg: str = "fr",
     return workflow, None
 
 
+# L'application GitHub Actions : la CI exigée ne peut venir que d'elle, pas
+# d'un statut du même nom qu'une autre application poserait.
+GITHUB_ACTIONS = 15368
+
+
+def regles_de_la_branche(ci: str) -> str:
+    """L'ensemble de règles de la branche par défaut, dans le JSON que GitHub
+    importe (« Import a ruleset ») et que son API reçoit tel quel : la CI
+    `ci` exigée avant toute fusion, le push forcé et la suppression refusés,
+    sans personne pour passer outre (ADR-0205). La branche s'y dit par ce
+    qu'elle est, `~DEFAULT_BRANCH`, quel que soit son nom."""
+    regles = [{"type": "deletion"}, {"type": "non_fast_forward"},
+              {"type": "required_status_checks",
+               "parameters": {"strict_required_status_checks_policy": False, "do_not_enforce_on_create": False,
+                              "required_status_checks": [{"context": ci, "integration_id": GITHUB_ACTIONS}]}}]
+    return json.dumps({"name": trad("Socle — la branche par défaut"), "target": "branch", "enforcement": "active",
+                       "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+                       "rules": regles, "bypass_actors": []}, ensure_ascii=False, indent=2) + "\n"
+
+
 def copies_du_socle(cible: Path) -> dict[str, str]:
     """Les copies protégées que l'installeur poserait dans `cible` telle
     qu'elle est, par leur chemin : les skills du socle, ses hooks git et sa
@@ -1496,6 +1516,7 @@ def _poser_etages(cible: Path, texte_adaptateur: str, dossier_moteur: str, propr
         journal.append(trad("nom du travail de CI gardé : « {nom} », celui qu'une protection de branche exige "
                             "peut-être", nom=garde))
     outils.ecrire(cible / CI_DU_SOCLE, workflow)
+    outils.ecrire(cible / config.REGLES_DE_LA_BRANCHE, regles_de_la_branche(outils.nom_du_travail(workflow) or "Socle"))
     if balayage:
         outils.ecrire(cible / mutation.WORKFLOW, workflow_de_balayage(textes, lg))
     elif copie_publique.declaree(config.Projet.charger(cible)) and (cible / mutation.WORKFLOW).is_file():
@@ -1507,7 +1528,8 @@ def _poser_etages(cible: Path, texte_adaptateur: str, dossier_moteur: str, propr
     journal += _gitignore(cible)
     journal += _non_ignores(cible, [config.LANCEUR, ch.lock, ch.politique, ch.adaptateur, ch.garde_fous,
                                     *config.fichiers_adaptateurs(cible, ch.adaptateurs),
-                                    f"{config.GIT_HOOKS}/pre-commit", ".github/workflows/socle.yml", mutation.WORKFLOW,
+                                    f"{config.GIT_HOOKS}/pre-commit", config.REGLES_DE_LA_BRANCHE,
+                                    ".github/workflows/socle.yml", mutation.WORKFLOW,
                                     ".claude/settings.json", f"{SKILLS}/socle-request/SKILL.md", config.INSTRUCTIONS,
                                     "CLAUDE.md", ch.canonique,
                                     f"{dossier_moteur}/socle/cli.py"])
@@ -2584,14 +2606,20 @@ def et_maintenant(cible: Path, mise_a_jour: bool, echecs: list[str], notes: list
         from socle import state as etat
 
         page = etat.page_protection(projet)
+        reglages = page.removesuffix("/rules") if page else trad("réglages du dépôt")
         # L'auteur d'une pull request ne peut pas l'approuver, et l'agent ouvre
         # les siennes au nom de l'humain : seul, il ne fusionnerait plus (B-0093).
-        etapes.append(trad("après ce premier push, protéger la branche par défaut : un ensemble de règles qui y "
-                           "exige la CI « {ci} » ({page}) ; sans lui, une CI rouge n'empêche pas de fusionner, et "
-                           "`socle state` le signale. La revue des propriétaires du code ne s'y ajoute que si un "
-                           "autre humain relit : l'auteur d'une pull request ne peut pas l'approuver, et l'agent "
-                           "ouvre les siennes au nom de l'humain. Dans les réglages généraux, cocher « Automatically "
-                           "delete head branches » : une branche fusionnée s'efface alors seule",
-                           ci=etat.nom_de_la_ci(projet), page=page or trad("réglages du dépôt")))
+        etapes.append(trad("une fois l'installation fusionnée, protéger la branche par défaut : un ensemble de règles "
+                           "qui y exige la CI « {ci} » (`{fichier}`), à importer tel quel. Le télécharger "
+                           "({adresse}), puis, dans les règles du dépôt ({page}), « New ruleset », « Import a "
+                           "ruleset », « Create » ; sans lui, une CI rouge n'empêche pas de fusionner, et `socle "
+                           "state` le signale. La revue des propriétaires du code ne s'y ajoute que si un autre "
+                           "humain relit : l'auteur d'une pull request ne peut pas l'approuver, et l'agent ouvre "
+                           "les siennes au nom de l'humain. Dans les réglages généraux ({reglages}), cocher "
+                           "« Automatically delete head branches » : une branche fusionnée s'efface alors seule. "
+                           "Rien d'autre à y cocher",
+                           ci=etat.nom_de_la_ci(projet), fichier=config.REGLES_DE_LA_BRANCHE,
+                           adresse=etat.page_des_regles(projet) or trad("depuis le dépôt"),
+                           page=page or trad("réglages du dépôt"), reglages=reglages))
     etapes.append(trad("ensuite, tes gestes, chacun avec sa commande : `python3 .socle/socle help`"))
     return etapes

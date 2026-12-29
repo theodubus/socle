@@ -97,11 +97,11 @@ allowed = []
 
 # La passation programmée (skill `socle-handoff`) : son départ recule à la
 # remise à zéro de la semaine quand l'utilisation de la semaine plus le coût
-# estimé du lot passe ce plafond, en % ; 75 sans ce réglage. À 100, la
+# estimé du lot passe ce plafond, en % ; 80 sans ce réglage. À 100, la
 # semaine ne borne pas : pour l'humain qui change lui-même de compte quand le
 # quota manque. La passation note le plafond réglé.
 # [handoff]
-# week_ceiling = 75
+# week_ceiling = 80
 
 # Langue de la mémoire : les mots-clés du format, les gabarits et les
 # messages du moteur, "fr" ou "en" ; la lecture accepte toutes les langues,

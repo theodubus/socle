@@ -51,7 +51,7 @@ A shorter wait runs in the background, control handed back.
 
 A session starts only if its batch's estimated cost fits in what
 remains of the five-hour window, the tidying-up margin included, and
-never on a week beyond 75% (the default of `[handoff] week_ceiling`,
+never on a week beyond 80% (the default of `[handoff] week_ceiling`,
 which the policy sets; at 100, the week sets no bound): otherwise, its
 time moves back to the reset of that window, plus five minutes. The
 command computes this time, or takes the one the human asks for

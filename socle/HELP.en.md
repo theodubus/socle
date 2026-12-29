@@ -36,13 +36,16 @@ and opens the pull request, the rest is yours:
    agent works: the installer gives the commands. In a cloud session, the
    socle installs them by itself in every later session.
 3. Commit and push, then merge the pull request of the installation.
-4. Protect the default branch on GitHub (repository settings, “Rules”).
-   Require the CI “Socle — verify, checks, self-test” before any merge:
-   without it, a red CI does not prevent merging. Also tick “Block force
-   pushes” and “Restrict deletions”. In the general settings, “Automatically
-   delete head branches” deletes a merged branch by itself. A private
-   repository of a free account does not have these rules: a red CI shows
-   there, and it is up to you not to merge.
+4. Protect the default branch on GitHub:
+   - download `.socle/ruleset.json` and import it in the repository settings,
+     “Rulesets”, “New ruleset”, “Import a ruleset”. It requires the CI and
+     carries “Block force pushes” and “Restrict deletions”.
+   - tick, in the general settings, “Automatically delete head branches”.
+     “Allow auto-merge” is of no use.
+
+   In a terminal, [one command](REFERENCE.en.md#protecting-the-default-branch)
+   is enough. A private repository of a free account does not have these rules:
+   do not merge a red CI there.
 5. Open a new session. The agent gives you the link of the starting
    questions: the goal of the project, its confidentiality, the agent's
    autonomy. Answering `approve` accepts all the proposed answers; otherwise,
@@ -233,7 +236,7 @@ gives the merge back to you. Its conditions:
 | --- | --- |
 | have one pull request per task, instead of a single one | tell the agent |
 | space out or bring closer the direction reviews (every five batches) | `[direction_review] every_batches` in `.socle/guardrails.toml` |
-| let scheduled sessions go further, or less far, into the week's usage limit (75% at first) | `[handoff] week_ceiling` in `.socle/policy.toml` |
+| let scheduled sessions go further, or less far, into the week's usage limit (80% at first) | `[handoff] week_ceiling` in `.socle/policy.toml` |
 | have the agent no longer delete its already merged branches itself | `prune_branches = false` in `.socle/policy.toml` |
 
 Making a threshold stricter is free; loosening it, more widely spaced

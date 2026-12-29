@@ -116,8 +116,26 @@ from the block only the socle's.
 Without the CI “Socle — verify, checks, self-test” required before any merge,
 a red CI does not prevent merging. Outside the agent's hook, only GitHub
 refuses a force push to the default branch, or its deletion; the state says
-whether they are refused, and otherwise asks you to have them refused. The
-code owners' review is added only if another human reviews: the author of a
+whether they are refused, and otherwise asks you to have them refused.
+
+The installer writes `.socle/ruleset.json`, the ruleset that requires the CI,
+under the name it has in the project, and refuses the force push and the
+deletion. It protects nothing until you have imported it: the agent is not
+allowed to write the repository's settings.
+GitHub shows it before “Create”: three rules, on the default branch, and nobody
+in the “Bypass list”. A branch already protected does not need it. One box
+remains, “Automatically delete head branches”: in a cloud session, the agent can
+delete only its own branch. “Allow auto-merge” is of no use: merging is up to
+you, or to the agent if the policy allows it, once the CI is green.
+
+In a terminal where `gh` is logged in to your account, from the up-to-date
+project, one command does both steps, once and for all:
+
+```sh
+gh api -X POST "repos/{owner}/{repo}/rulesets" --input .socle/ruleset.json && gh api -X PATCH "repos/{owner}/{repo}" -F delete_branch_on_merge=true
+```
+
+The code owners' review is added only if another human reviews: the author of a
 pull request cannot approve it, and the agent opens its own under your name.
 GitHub offers these rules to a private repository only from a paid account
 ([its
@@ -618,7 +636,7 @@ for instance; “auto” makes the sessions chain until your next message, two
 batches at most.
 
 **The start time.** The next session does not start if its batch's cost does
-not fit in what remains of the five-hour window, nor on a week at 75%: it then
+not fit in what remains of the five-hour window, nor on a week at 80%: it then
 waits for the reset. This week ceiling is set in the policy (`[handoff]
 week_ceiling`); at 100, the week sets no bound, if you switch accounts
 yourself when the quota runs out. The command that writes the handoff computes

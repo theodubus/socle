@@ -36,14 +36,18 @@ la pull request, le reste est à vous :
 2. Installer les outils de test du langage (pytest, par exemple) là où l'agent
    travaille : l'installeur en donne les commandes. En session cloud, le socle
    les installe seul à chaque session suivante.
-3. Commiter et pousser, puis fusionner la pull request de l'installation.
-4. Protéger la branche par défaut sur GitHub (réglages du dépôt, « Rules »).
-   Exiger la CI « Socle — verify, contrôles, auto-test » avant toute fusion :
-   sans cela, une CI rouge n'empêche pas de fusionner. Cocher aussi « Block
-   force pushes » et « Restrict deletions ». Dans les réglages généraux,
-   « Automatically delete head branches » efface seule une branche fusionnée.
-   Un dépôt privé d'un compte gratuit n'a pas ces règles : une CI rouge s'y
-   voit, à vous de ne pas fusionner.
+3. Commiter, pousser, puis fusionner la pull request de l'installation.
+4. Protéger la branche par défaut sur GitHub :
+   - télécharger `.socle/ruleset.json` et l'importer dans les réglages du
+     dépôt, « Rulesets », « New ruleset », « Import a ruleset ». Il exige la CI
+     et porte « Block force pushes » et « Restrict deletions ».
+   - cocher, dans les réglages généraux, « Automatically delete head
+     branches ». « Allow auto-merge » ne sert pas.
+
+   En terminal, [une
+   commande](REFERENCE.md#la-protection-de-la-branche-par-défaut) suffit. Un
+   dépôt privé d'un compte gratuit n'a pas ces règles : n'y fusionnez pas une
+   CI rouge.
 5. Ouvrir une session neuve. L'agent y donne le lien des questions de
    départ : le but du projet, sa confidentialité, l'autonomie de l'agent.
    Répondre `valider` accepte toutes les réponses proposées ; sinon, une
@@ -243,7 +247,7 @@ requests, une fois leur CI verte, décommenter la ligne `tools` de la section
 | --- | --- |
 | une pull request par tâche, au lieu d'une seule | le dire à l'agent |
 | espacer ou rapprocher les revues de cap (tous les cinq lots) | `[direction_review] every_batches` dans `.socle/guardrails.toml` |
-| laisser les sessions programmées aller plus, ou moins, loin dans la limite d'usage de la semaine (75 % au départ) | `[handoff] week_ceiling` dans `.socle/policy.toml` |
+| laisser les sessions programmées aller plus, ou moins, loin dans la limite d'usage de la semaine (80 % au départ) | `[handoff] week_ceiling` dans `.socle/policy.toml` |
 | que l'agent ne supprime plus lui-même ses branches déjà fusionnées | `prune_branches = false` dans `.socle/policy.toml` |
 
 Rendre un seuil plus strict est libre ; le relâcher, revues de cap plus

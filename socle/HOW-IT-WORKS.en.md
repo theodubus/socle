@@ -172,7 +172,7 @@ flowchart LR
 | --- | --- | --- |
 | **The agent's hooks** | Before it takes effect, an irreversible action: a push that is forced or to the default branch, a publication, the deletion of the project, a protected file. | They exist only for Claude Code. They stop the mistakes of a cooperative agent, not an agent that would look for a roundabout form. |
 | **The git hooks** | A commit whose checks fail, a push whose checks or tests fail, whatever the agent. | `git commit --no-verify` skips them. The hook refuses it to the agent; nothing forbids it to you. |
-| **The CI** | Before the merge, any check the other two missed: it runs them again. | An action already gone. Against a force push to the default branch, only GitHub remains: “Block force pushes”. And the CI blocks the merge only if GitHub requires it: two settings to make at the installation, which the state asks for if they are missing, and which GitHub does not offer to a private repository of a free account. |
+| **The CI** | Before the merge, any check the other two missed: it runs them again. | An action already gone. Against a force push to the default branch, only GitHub remains: “Block force pushes”. And the CI blocks the merge only if GitHub requires it: one ruleset to import at the installation does both; the state asks for it if it is missing, and GitHub does not offer it to a private repository of a free account. |
 
 **A Claude Code commit carries the trace of its hooks.** If a session worked
 without them, the CI sees it and refuses.

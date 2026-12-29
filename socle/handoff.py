@@ -20,7 +20,7 @@ message de l'humain.
   plus grand des trois derniers lots clos mesurés, que `socle start` et
   `socle close` inscrivent sur la ligne du lot, ou celui que l'agent donne.
   Le plafond de la semaine se règle dans la politique (`[handoff]
-  week_ceiling`, 75 % sans réglage ; à 100, la semaine ne borne pas), que la
+  week_ceiling`, 80 % sans réglage ; à 100, la semaine ne borne pas), que la
   passation note alors.
 - `check`, sans argument : parmi les passations que l'origine connaît (à la
   tête d'une branche distante, ou qu'un commit d'une branche distante a
@@ -82,9 +82,9 @@ class PassationRefusee(Exception):
 # Les deux fenêtres, dans l'ordre des arguments `--usage` et `--cost`.
 FENETRES = (a_traduire("cinq heures"), a_traduire("semaine"))
 # Ce que chaque fenêtre laisse à un lot : la limite des cinq heures moins la
-# marge du rangement, dix points ; 75 % de la semaine, que la politique
+# marge du rangement, dix points ; 80 % de la semaine, que la politique
 # règle (`plafond_de_la_semaine`, B-0419).
-PLAFONDS = (90.0, 75.0)
+PLAFONDS = (90.0, 80.0)
 SEMAINE = 1
 # La clé de la politique qui règle le plafond de la semaine ; à 100, la
 # semaine ne borne pas : l'humain qui change lui-même de compte quand le

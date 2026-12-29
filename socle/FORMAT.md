@@ -217,7 +217,7 @@ l'utilisation plus le coût tient sous 90 % de la fenêtre de cinq heures
 (la marge du rangement) et sous le plafond de la semaine ; sinon la remise
 à zéro de la fenêtre qui bloque, plus cinq minutes. Le plafond de la
 semaine se règle dans la politique, `[handoff] week_ceiling` (un
-pourcentage, de plus de 0 à 100 ; 75 sans ce réglage) ; à 100, la semaine
+pourcentage, de plus de 0 à 100 ; 80 sans ce réglage) ; à 100, la semaine
 ne borne pas. Une autre valeur refuse la passation programmée.
 L'`utilisation` de chaque fenêtre, les cinq heures puis la semaine, avec
 sa remise à zéro, telle que l'agent la passe (`--usage`) ; le `coût`

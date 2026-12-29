@@ -174,7 +174,7 @@ flowchart LR
 | --- | --- | --- |
 | **Les hooks de l'agent** | Avant qu'elle n'agisse, une action irréversible : push forcé ou sur la branche par défaut, publication, suppression du projet, fichier protégé. | Ils n'existent que pour Claude Code. Ils arrêtent les erreurs d'un agent coopératif, pas un agent qui chercherait une forme détournée. |
 | **Les hooks git** | Un commit dont les contrôles échouent, un push dont les contrôles ou les tests échouent, quel que soit l'agent. | `git commit --no-verify` les saute. Le hook le refuse à l'agent ; rien ne vous l'interdit. |
-| **La CI** | Avant la fusion, tout contrôle que les deux autres auraient manqué : elle les rejoue. | Une action déjà partie. Contre un push forcé sur la branche par défaut, seul GitHub reste : « Block force pushes ». Et la CI ne bloque la fusion que si GitHub l'exige : deux réglages à faire à l'installation, que l'état réclame s'ils manquent, et que GitHub n'offre pas à un dépôt privé d'un compte gratuit. |
+| **La CI** | Avant la fusion, tout contrôle que les deux autres auraient manqué : elle les rejoue. | Une action déjà partie. Contre un push forcé sur la branche par défaut, seul GitHub reste : « Block force pushes ». Et la CI ne bloque la fusion que si GitHub l'exige : un ensemble de règles à importer à l'installation fait les deux ; l'état le réclame s'il manque, et GitHub ne l'offre pas à un dépôt privé d'un compte gratuit. |
 
 **Un commit de Claude Code porte la trace de ses hooks.** Si une session a
 travaillé sans eux, la CI le voit et refuse.

@@ -8,6 +8,9 @@
 - `.socle/guardrails.toml` — seuils et couverture des contrôles (cliquet :
   durcir est libre, assouplir exige une demande validée).
 
+`.socle/ruleset.json`, que le socle ne lit pas, est l'ensemble de règles que
+l'humain importe sur GitHub (ADR-0205).
+
 Les chemins et les clés sont en anglais, les commentaires et messages en
 français.
 """
@@ -26,6 +29,8 @@ from socle.messages import trad
 DOSSIER = ".socle"
 LANCEUR = ".socle/socle"
 GIT_HOOKS = ".socle/git-hooks"
+# L'ensemble de règles de la branche par défaut, que GitHub importe (ADR-0205).
+REGLES_DE_LA_BRANCHE = ".socle/ruleset.json"
 TRACE = ".socle/trace/hooks.log"  # hors dépôt git seulement
 # Les préfixes des branches jetables quand les garde-fous n'en disent rien
 # (D-0087). Un préfixe se compare littéralement au nom de la branche, et la

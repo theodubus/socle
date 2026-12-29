@@ -1084,16 +1084,24 @@ MESSAGES: dict[str, str] = {
     "demande à laquelle tu réponds dans la conversation":
         "open the agent in the project: it reads the state at startup, and gives you the link of the starting "
         "questions, a request you answer in the conversation",
-    "après ce premier push, protéger la branche par défaut : un ensemble de règles qui y exige la CI « {ci} » "
-    "({page}) ; sans lui, une CI rouge n'empêche pas de fusionner, et `socle state` le signale. La revue des "
-    "propriétaires du code ne s'y ajoute que si un autre humain relit : l'auteur d'une pull request ne peut pas "
-    "l'approuver, et l'agent ouvre les siennes au nom de l'humain. Dans les réglages généraux, cocher "
-    "« Automatically delete head branches » : une branche fusionnée s'efface alors seule":
-        "after this first push, protect the default branch: a ruleset that requires the CI “{ci}” there ({page}); "
-        "without it, a red CI does not prevent merging, and `socle state` reports it. The code owners' review is "
-        "added only if another human reviews: the author of a pull request cannot approve it, and the agent opens "
-        "its own under the human's name. In the general settings, tick “Automatically delete head branches”: a "
-        "merged branch then deletes itself",
+    "une fois l'installation fusionnée, protéger la branche par défaut : un ensemble de règles qui y exige la CI "
+    "« {ci} » (`{fichier}`), à importer tel quel. Le télécharger ({adresse}), puis, dans les règles du dépôt "
+    "({page}), « New ruleset », « Import a ruleset », « Create » ; sans lui, une CI rouge n'empêche pas de fusionner, "
+    "et `socle state` le signale. La revue des propriétaires du code ne s'y ajoute que si un autre humain relit : "
+    "l'auteur d'une pull request ne peut pas l'approuver, et l'agent ouvre les siennes au nom de l'humain. Dans les "
+    "réglages généraux ({reglages}), cocher « Automatically delete head branches » : une branche fusionnée s'efface "
+    "alors seule. Rien d'autre à y cocher":
+        "once the installation is merged, protect the default branch: a ruleset that requires the CI “{ci}” there "
+        "(`{fichier}`), to import as it is. Download it ({adresse}), then, in the repository's rules ({page}), “New "
+        "ruleset”, “Import a ruleset”, “Create”; without it, a red CI does not prevent merging, and `socle state` "
+        "reports it. The code owners' review is added only if another human reviews: the author of a pull request "
+        "cannot approve it, and the agent opens its own under the human's name. In the general settings "
+        "({reglages}), tick “Automatically delete head branches”: a merged branch then deletes itself. Nothing else "
+        "to tick there",
+    "depuis le dépôt":
+        "from the repository",
+    "Socle — la branche par défaut":
+        "Socle — the default branch",
     "examiner la branche distante `{branche}` : {n} commit(s) absents de la branche par défaut, sans activité "
     "depuis {jours} jours ; la livrer par une pull request si son travail sert, sinon la supprimer":
         "examine the remote branch `{branche}`: {n} commit(s) missing from the default branch, no activity for "
@@ -1805,6 +1813,8 @@ MESSAGES: dict[str, str] = {
         "requests : unreadable ({erreur})",
     "protéger la branche `{nom}` : y exiger la CI « {ci} » avant toute fusion":
         "protect the branch `{nom}`: require the CI “{ci}” there before any merge",
+    " ; télécharger `{fichier}` ({adresse}), puis l'importer par « New ruleset », « Import a ruleset »":
+        "; download `{fichier}` ({adresse}), then import it with “New ruleset”, “Import a ruleset”",
     "branche  : {nom} — CI du socle exigée avant fusion{revue}{gardes}":
         "branch   : {nom} — socle CI required before merging{revue}{gardes}",
     "branche  : {nom} — CI du socle NON exigée : une CI rouge n'empêche pas de fusionner{gardes}":

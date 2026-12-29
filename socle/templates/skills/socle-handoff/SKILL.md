@@ -52,7 +52,7 @@ Une attente plus courte part en arrière-plan, la main rendue.
 
 Une session ne part que si le coût estimé de son lot tient dans ce qui
 reste de la fenêtre de cinq heures, la marge du rangement comprise, et
-jamais sur une semaine au-delà de 75 % (le défaut de `[handoff]
+jamais sur une semaine au-delà de 80 % (le défaut de `[handoff]
 week_ceiling`, que la politique règle ; à 100, la semaine ne borne pas) :
 sinon, son heure recule à la remise à zéro de cette fenêtre, plus cinq
 minutes. La commande calcule
