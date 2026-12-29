@@ -19,7 +19,9 @@ workflow cesse de tourner.
 
 from __future__ import annotations
 
+import fnmatch
 import json
+import os
 import re
 import shlex
 import shutil
@@ -35,6 +37,33 @@ from socle.messages import a_traduire, trad
 from socle.report import Rapport
 
 
+def _copie_de_travail(dossier: Path) -> bool:
+    """Un clone, ou un worktree de git, dont le `.git` est un fichier qui
+    pointe sous `worktrees`. Celui d'un sous-module pointe sous `modules` :
+    il fait partie du projet."""
+    git = dossier / ".git"
+    if git.is_dir():
+        return True
+    try:
+        texte = git.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"[/\\]worktrees[/\\][^/\\]+\s*$", texte))
+
+
+def _fichiers(dossier: Path, motif: str) -> list[Path]:
+    """Les fichiers de ce nom sous `dossier`, sans entrer dans une copie de
+    travail : celle d'un sous-agent, sous `.claude/worktrees/`, porte les
+    mêmes rapports et les mêmes sources, qui compteraient deux fois (B-0560)."""
+    res = []
+    for ici, dossiers, fichiers in os.walk(dossier):
+        if Path(ici) != dossier and (".git" in dossiers or ".git" in fichiers) and _copie_de_travail(Path(ici)):
+            dossiers.clear()
+            continue
+        res += [Path(ici, f) for f in fnmatch.filter(fichiers, motif)]
+    return sorted(res)
+
+
 def lire_cargo_mutants(dossier: Path) -> dict[str, Counter]:
     """`missed.txt`, `caught.txt`, `timeout.txt`, `unviable.txt` de chaque
     `mutants.out` sous `dossier` : une ligne `chemin:ligne:col: description`."""
@@ -42,7 +71,7 @@ def lire_cargo_mutants(dossier: Path) -> dict[str, Counter]:
     vus: set[tuple[str, str]] = set()
     for nom, issue in (("missed.txt", "survivants"), ("caught.txt", "attrapes"),
                        ("timeout.txt", "expires"), ("unviable.txt", "inviables")):
-        for f in sorted(dossier.rglob(nom)):
+        for f in _fichiers(dossier, nom):
             for ligne in f.read_text(encoding="utf-8", errors="replace").splitlines():
                 if not ligne.strip() or (issue, ligne) in vus:
                     continue
@@ -71,7 +100,7 @@ def lire_mutmut(dossier: Path) -> dict[str, Counter]:
     chaque chemin possible (module, `__init__.py` d'un paquet, sous `src/`),
     et le verdict ne lit que celui du plafond."""
     res: dict[str, Counter] = {}
-    for f in sorted(dossier.rglob("mutmut-results.txt")):
+    for f in _fichiers(dossier, "mutmut-results.txt"):
         for ligne in f.read_text(encoding="utf-8", errors="replace").splitlines():
             nom, _, statut = ligne.rpartition(":")
             m = NOM_MUTMUT.match(nom.strip())
@@ -117,7 +146,7 @@ RAPPORTS_STRYKER = ("mutation.json", "mutation-report.json")
 
 def lire_stryker(dossier: Path) -> dict[str, Counter]:
     res: dict[str, Counter] = {}
-    for f in sorted(f for nom in RAPPORTS_STRYKER for f in dossier.rglob(nom)):
+    for f in sorted(f for nom in RAPPORTS_STRYKER for f in _fichiers(dossier, nom)):
         if "node_modules" in f.parts or not isinstance(d := _json(f), dict):
             continue
         for chemin, contenu in (d.get("files") or {}).items():
@@ -132,7 +161,7 @@ STATUTS_GREMLINS = {"KILLED": "attrapes", "TIMED OUT": "expires", "NOT VIABLE": 
 
 def lire_gremlins(dossier: Path) -> dict[str, Counter]:
     res: dict[str, Counter] = {}
-    for f in sorted(dossier.rglob("gremlins.json")):
+    for f in _fichiers(dossier, "gremlins.json"):
         if not isinstance(d := _json(f), dict):
             continue
         for fichier in d.get("files") or []:
@@ -160,7 +189,7 @@ def _source_pit(dossier: Path, paquet: str, source: str, connus: dict) -> str:
     cle = (paquet, source)
     if cle not in connus:
         attendu = f"{paquet}/{source}" if paquet else source
-        trouves = [p for p in dossier.rglob(source)
+        trouves = [p for p in _fichiers(dossier, source)
                    if p.is_file() and not DOSSIERS_DE_CONSTRUCTION & set(p.relative_to(dossier).parts[:-1])]
         rangs = [p for p in trouves if p.relative_to(dossier).as_posix().endswith(attendu)]
         if len(rangs) != 1 and paquet:
@@ -175,7 +204,7 @@ def lire_pit(dossier: Path) -> dict[str, Counter]:
 
     res: dict[str, Counter] = {}
     connus: dict = {}
-    for f in sorted(dossier.rglob("mutations.xml")):
+    for f in _fichiers(dossier, "mutations.xml"):
         try:
             racine = ET.parse(f).getroot()
         except ET.ParseError:
@@ -194,7 +223,8 @@ def lire_mutant(dossier: Path) -> dict[str, Counter]:
     attrapée si l'un de ses critères l'a tuée (un test a échoué, le
     processus s'est arrêté) ; expirée si seul le délai l'a fait."""
     res: dict[str, Counter] = {}
-    sessions = sorted(dossier.rglob(".mutant/results/*.json"), key=lambda f: f.name)
+    sessions = sorted((f for f in _fichiers(dossier, "*.json") if f.parts[-3:-1] == (".mutant", "results")),
+                      key=lambda f: f.name)
     if not sessions or not isinstance(d := _json(sessions[-1]), dict):
         return res
     for sujet in d.get("subject_results") or []:
@@ -214,7 +244,7 @@ ISSUES_INFECTION = {"killed": "attrapes", "timeouted": "expires", "errored": "in
 
 def lire_infection(dossier: Path) -> dict[str, Counter]:
     res: dict[str, Counter] = {}
-    for f in sorted(dossier.rglob("infection.json")):
+    for f in _fichiers(dossier, "infection.json"):
         if "vendor" in f.parts or not isinstance(d := _json(f), dict) or "stats" not in d:
             continue
         for cle, issue in ISSUES_INFECTION.items():

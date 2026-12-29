@@ -19,6 +19,24 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.7.3 — 2026-12-29
+
+## 2026-12-29-g — The mutation verdict no longer counts the reports left in a working copy
+
+`socle mutation-run` and `socle mutation-verdict` looked for the reports in the whole repository, the subagents' working copies included
+(`.claude/worktrees/`): each report left there added its survivors to the project's, and `--record` could write caps twice too high, without a word. The
+search no longer enters a worktree or a clone placed under the repository, whatever the mutation tool.
+
+To do: nothing; a cap written too high for this reason is pointed out by the next sweep (“tighten the cap”), and lowering it is free.
+
+## 2026-12-29-f — When a cloud session starts, a setup step written on several lines is no longer cut
+
+When a cloud session starts, the socle runs the adapter's `ci_setup` commands again, each `run: |` block brought down to a single line. A line ending
+with a backslash was cut there from the line it continues on: the installation failed although the CI passed, and the state gave the very command that
+failed as the one to run again. The two lines are now joined, as in the CI; a `run: >` block is folded with spaces, as YAML reads it.
+
+To do: nothing; a step rewritten on a single line to work around the defect can stay so.
+
 # 0.7.2 — 2026-12-29
 
 ## 2026-12-29-e — Without a setting, a scheduled session starts up to 80% of the week, instead of 75%

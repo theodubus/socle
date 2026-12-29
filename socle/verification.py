@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import textwrap
 import time
 
 from socle import config, utils as outils
@@ -234,19 +235,38 @@ def _commandes_ci(texte: str) -> list[str]:
     for ligne in texte.splitlines():
         if bloc is not None:
             if ligne.strip() and len(ligne) - len(ligne.lstrip()) > bloc[0]:
-                bloc[1].append(ligne.strip())
+                bloc[1].append(ligne)
                 continue
             if bloc[1]:
-                res.append(" ; ".join(bloc[1]))
+                res.append(_bloc_en_une_ligne(*bloc[1:]))
             bloc = None
         m = re.match(r"^(\s*)(?:- )?run:\s*(.*?)\s*$", ligne)
         if m and m.group(2) in ("|", ">"):
-            bloc = (len(m.group(1)), [])
+            bloc = (len(m.group(1)), [], m.group(2) == ">")
         elif m and m.group(2):
             res.append(m.group(2))
     if bloc and bloc[1]:
-        res.append(" ; ".join(bloc[1]))
+        res.append(_bloc_en_une_ligne(*bloc[1:]))
     return res
+
+
+def _bloc_en_une_ligne(lignes: list[str], replie: bool) -> str:
+    """Un bloc `run:` en une seule commande, celle que la CI lance : YAML
+    replie `>` par des espaces ; dans `|`, le shell recolle à la suivante une
+    ligne qui finit par une barre oblique inverse (B-0559)."""
+    if replie:
+        return " ".join(l.strip() for l in lignes)
+    res, continuee = [], False
+    for l in textwrap.dedent("\n".join(lignes)).split("\n"):
+        if not continuee:
+            res.append(l)
+        elif l[:1].isspace():
+            res[-1] = f"{res[-1][:-1].rstrip()} {l.lstrip()}"
+        else:
+            res[-1] = res[-1][:-1] + l
+        # Deux barres de suite en font une seule, littérale.
+        continuee = (len(l) - len(l.rstrip("\\"))) % 2 == 1
+    return " ; ".join(l.strip() for l in res)
 
 
 def executer_etapes(projet: config.Projet, rapide: bool, rapport: Rapport, flux=None) -> list[tuple[str, float]]:
