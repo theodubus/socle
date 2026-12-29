@@ -47,6 +47,18 @@ et 2 quand il refuse d'installer. Son audit lance les contrôles, pas la
 compilation ni les tests de l'adaptateur : `python3 .socle/socle verify
 --fast` les lance, avant le premier commit.
 
+**Un dépôt distant encore vide.** Quand l'origine n'a aucune branche et que la
+branche courante n'est ni `main` ni `master`, l'installeur refuse avant
+d'écrire quoi que ce soit : la pull request de l'installation n'aurait pas de
+base, et GitHub prendrait pour branche par défaut la première poussée, celle
+de l'agent. L'humain crée `main` sur GitHub par un premier fichier, ou pousse
+lui-même la branche par défaut du projet ; l'agent en part (`git pull --rebase
+origin main`) et relance l'installeur. Sur `main`, `master`, sans origine, ou quand
+elle ne répond pas, l'installation continue.
+
+**Un projet sans code.** Rien n'y dit le langage : l'installeur refuse tant
+qu'il n'est pas nommé par `--adapter`.
+
 ### En session cloud
 
 L'agent installe le socle depuis son dépôt public, qui se clone sans être
@@ -901,7 +913,9 @@ ne passent que par les hooks que git lance.
 si chaque commit qui part ne change que la mémoire, et rejoue les tests des
 correctifs qui partent, trois minutes au plus en tout. Supprimer la branche
 distante d'un travail non fusionné ne remet pas sa plage à neuf : il juge la
-suite depuis le dernier commit que ce clone y a poussé.
+suite depuis le dernier commit que ce clone y a poussé. Un commit fait
+pendant qu'il vérifie fait refuser le push : par HTTPS, git enverrait ce
+commit, que rien n'aurait jugé. Le même push relancé le juge.
 
 **Les dispenses.** `Dispense-doc: <raison>` et `Dispense-test: f, g —
 <raison>`, dans le dernier paragraphe du message, valent pour ce commit

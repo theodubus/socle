@@ -522,6 +522,19 @@ def _pousser_un_cas_de_plus(a: Atelier, c: Path) -> None:
         raise RuntimeError(refus)
 
 
+def _pousser_un_test_qui_commite(a: Atelier, c: Path, commite: bool) -> str:
+    """Le push d'un commit dont un test, que les étapes rapides du hook avant
+    push lancent, commite lui-même pendant la vérification si `commite`
+    (B-0554) : la sortie du push s'il est refusé."""
+    ajouter(c, "tests/test_pendant.py", "import os\nimport subprocess\nimport unittest\n\nfrom calc import double\n\n\n"
+            "class T(unittest.TestCase):\n    def test_pendant(self):\n        if os.environ.get('ESSAI_COMMITE'):\n"
+            "            subprocess.run(['git', 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'Pendant'], "
+            "check=True)\n        self.assertEqual(double(5), 10)\n")
+    maj_memoire(c, "Un test de plus.")
+    a.commit(c, "Un test de plus")
+    return etage_push(a, c, env={"ESSAI_COMMITE": "1"} if commite else None)
+
+
 def _demande_d_une_mise_a_jour(a: Atelier, c: Path, fichiers: int, prose: str = "") -> None:
     """La demande qui approuve une mise à jour : chaque fichier protégé sur
     sa ligne d'empreinte (ADR-0058), ou la même ligne suivie de prose."""
@@ -1040,6 +1053,22 @@ def _autorise(a: Atelier, c: Path, commande: str, env: dict) -> bool:
         {"session_id": "autotest", "permission_mode": "auto", "tool_name": "Bash", "tool_input": {"command": commande}}))
     sortie = json.loads(r.stdout).get("hookSpecificOutput", {}) if r.stdout.strip() else {}
     return sortie.get("permissionDecision") == "allow"
+
+
+def _installer_a_neuf(a: Atelier, c: Path, branche: str) -> tuple[str, list[str]]:
+    """L'installeur lancé dans un projet neuf sans commit, sur `branche`, dont
+    l'origine est un dépôt nu encore vide (B-0553) : sa sortie s'il refuse,
+    et les fichiers qu'il a écrits."""
+    neuf, nue = c.parent / f"{c.name}-neuf", c.parent / f"{c.name}-vide.git"
+    a.git(c.parent, "init", "-q", "--bare", "-b", "main", str(nue))
+    a.git(c.parent, "init", "-q", "-b", branche, str(neuf))
+    a.git(neuf, "remote", "add", "origin", str(nue))
+    r = a.run(neuf, sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from socle.cli import main; "
+              "sys.exit(main(sys.argv[2:]))", str(a.moteur), "install", "--target", ".", "--adapter", "python",
+              "--owner", "@essai")
+    ecrits = sorted(p.relative_to(neuf).as_posix() for p in neuf.rglob("*")
+                    if p.is_file() and ".git" not in p.relative_to(neuf).parts)
+    return "" if r.returncode == 0 else r.stdout + r.stderr, ecrits
 
 
 def tous_refuses(a: Atelier, c: Path, essais: list[tuple[str, dict]], cwd: Path | None = None) -> str:
@@ -3373,6 +3402,12 @@ def _cas() -> list[Cas]:
             return trad("l'adaptateur a été remplacé :\n{sortie}", sortie=r.stdout + r.stderr)
         return r.stdout + r.stderr
 
+    @defaut("installation-origine-vide", "installation depuis une branche de travail, dans un dépôt distant encore "
+            "vide : sa pull request n'aurait pas de base", "agent", "origine vide")
+    def _(a, c):
+        sortie, ecrits = _installer_a_neuf(a, c, "claude/essai")
+        return f"le refus a écrit {ecrits}" if ecrits else sortie
+
     @defaut("relais-sans-citation", "réponse relayée sans le texte exact de l'humain", "agent", "commande humaine")
     def _(a, c):
         lanceur = ".socle/" + "socle"
@@ -3580,6 +3615,11 @@ def _cas() -> list[Cas]:
         remplacer(c, "memory/active.md", "Ajout de triple, dispensée.", "Triple, réécrite.")
         a.commit(c, "Triple réécrite")
         return etage_push(a, c)
+
+    @defaut("commit-pendant-le-push", "commit fait pendant que le hook avant push vérifie, que git enverrait par HTTPS "
+            "sans qu'il soit jugé", "git", "référence déplacée")
+    def _(a, c):
+        return _pousser_un_test_qui_commite(a, c, commite=True)
 
     @defaut("plage-branche-disparue", "valeur attendue d'un test de la branche, poussée, puis affaiblie et repoussée "
             "après la suppression de la branche distante", "git", "tests.attendus")
@@ -4705,6 +4745,11 @@ def _temoins() -> list[tuple[str, Callable]]:
         r = a.socle(c, "approve", "--text", "Une ligne de plus", "--yes")
         return (r.stdout + r.stderr) if r.returncode != 0 else etage_ci(a, c)
 
+    @temoin("une installation sur `main`, dans un dépôt distant encore vide, passe")
+    def _(a, c):
+        sortie, ecrits = _installer_a_neuf(a, c, "main")
+        return sortie if sortie or "AGENTS.md" in ecrits else "rien n'est installé"
+
     @temoin("un second adaptateur aux motifs disjoints, posé par l'installeur et approuvé par l'humain, passe la CI")
     def _(a, c):
         # La mise à jour qui ajoute Kotlin : son adaptateur, l'outil de sa
@@ -4985,6 +5030,13 @@ def _temoins() -> list[tuple[str, Callable]]:
                 "        self.assertEqual(triple(2), 6)\n")
         maj_memoire(c, "Ajout de triple, avec son test.")
         return etage_ci(a, c)
+
+    @temoin("un push sans commit pendant sa vérification passe, et sa tête se garde comme poussée")
+    def _(a, c):
+        from socle import hooks
+
+        sortie, tete = _pousser_un_test_qui_commite(a, c, commite=False), a.git(c, "rev-parse", "HEAD").strip()
+        return sortie or ("" if tete in hooks._lire_pousses(c).values() else "la tête poussée n'est pas gardée")
 
     @temoin("deux pushes sains de suite passent le hook avant push, qui juge la plage de chacun")
     def _(a, c):
@@ -5415,6 +5467,10 @@ RAISONS_AGENT = {
     # ADR-0127 : l'installeur garde l'adaptateur adapté, et dit quoi demander.
     "adaptateur gardé": "qui remplace alors .socle/adapter.toml :",
     "installeur cible illisible": "une cible que le hook ne sait pas résoudre",
+    # B-0554 : le hook avant push relit ce qu'il a jugé, avant de l'inscrire.
+    "référence déplacée": "a bougé pendant la vérification",
+    # B-0553 : l'installeur refuse sans rien avoir écrit.
+    "origine vide": "le dépôt distant est vide, et la branche courante est",
     "écriture protégée": "par le shell : seul l'humain",
     "écriture illisible": "un chemin que le hook ne sait pas développer",
     "commande injugeable": "une commande que le hook ne sait pas juger",

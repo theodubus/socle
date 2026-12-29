@@ -47,6 +47,18 @@ refuses to install. Its audit runs the checks, not the adapter's build or
 tests: `python3 .socle/socle verify --fast` runs them, before the first
 commit.
 
+**A remote repository still empty.** When the origin has no branch and the
+current branch is neither `main` nor `master`, the installer refuses before
+writing anything: the pull request of the installation would have no base, and
+GitHub would take the first branch pushed, the agent's, for the default
+branch. The human creates `main` on GitHub with a first file, or pushes the
+project's default branch themselves; the agent starts from it (`git pull
+--rebase origin main`) and runs the installer again. On `main` or `master`, without an origin,
+or when it does not answer, the installation goes on.
+
+**A project without code.** Nothing there tells the language: the installer
+refuses until it is named with `--adapter`.
+
 ### In a cloud session
 
 The agent installs the socle from its public repository, which is cloned
@@ -872,7 +884,9 @@ Your own commits go only through the hooks git runs.
 commit being sent changes only the memory, and replays the tests of the fixes
 being sent, three minutes at most in all. Deleting the remote branch of
 unmerged work does not reset its range: it judges what follows from the last
-commit this clone pushed there.
+commit this clone pushed there. A commit made while it verifies gets the push
+refused: over HTTPS, git would send that commit, which nothing would have
+judged. The same push run again judges it.
 
 **Waivers.** `Waive-doc: <reason>` and `Waive-test: f, g — <reason>`, in the
 last paragraph of the message, hold for that commit alone; the CI reads them

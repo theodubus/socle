@@ -21,6 +21,35 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.7.1 — 2026-12-29
+
+## 2026-12-29-c — Le dossier de revue montre le code du lot même quand un fichier engendré est énorme, et nomme ce qu'il ne montre pas
+
+`socle review` coupait le diff du lot à 60 000 octets, dans l'ordre des noms de fichiers : un verrou de dépendances de cinq mille lignes prenait
+toute la place, et le relecteur recevait un lot sans son code. Le diff se remplit maintenant du plus petit fichier au plus gros, chacun entier ;
+ceux qui ne tiennent pas sont nommés, avec leur taille et la commande qui montre chacun.
+
+À faire : rien.
+
+## 2026-12-29-b — Un commit fait pendant que le hook avant push vérifie fait refuser le push, au lieu de partir sans avoir été jugé
+
+Le hook avant push juge un commit, puis git relit la branche : par HTTPS, un commit fait entre-temps, par l'agent ou par un sous-agent sur la
+même branche, partait à la place du premier, sans contrôle local, et la fusion par l'agent était ensuite refusée, ce clone n'ayant pas inscrit
+ce commit comme poussé. Le hook relit maintenant ce qui part à la fin de sa vérification : si la branche a bougé, il refuse, nomme les deux
+commits, et dit de relancer le même push.
+
+À faire : rien ; un push refusé pour cela se relance tel quel.
+
+## 2026-12-29-a — Dans un dépôt distant encore vide, l'installeur s'arrête avant d'écrire et dit quoi y créer
+
+Lancé par un agent sur sa branche de travail, dans un dépôt GitHub sans aucun commit, l'installeur prenait cette branche pour la branche par
+défaut, l'écrivait dans la CI, et la pull request qu'il demandait ensuite n'avait pas de base. Il refuse maintenant avant d'écrire quoi que ce
+soit, et dit le geste : que l'humain crée `main` sur GitHub par un premier fichier, puis repartir d'elle. Sur `main` ou `master`, sans origine,
+ou quand elle ne répond pas, rien ne change. La page d'accueil et le guide disent ce cas, et qu'un projet sans code nomme son langage par
+`--adapter`.
+
+À faire : rien.
+
 # 0.7.0 — 2026-12-28
 
 ## 2026-12-28-g — La documentation en quatre textes, un par question ; le guide ne garde que les gestes de l'humain

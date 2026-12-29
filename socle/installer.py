@@ -785,7 +785,23 @@ def _refus_cible(cible: Path) -> str | None:
 
     garde = prive.modes_retires(config.Projet.charger(cible)) if (cible / config.FORMAT_ACTUEL.politique).is_file() \
         else None
-    return prive.dire_les_modes_retires(garde) if garde else None
+    return prive.dire_les_modes_retires(garde) if garde else _refus_origine_vide(cible)
+
+
+def _refus_origine_vide(cible: Path) -> str | None:
+    """Une origine encore sans branche, et une branche de travail : la pull
+    request de l'installation n'aurait pas de base, et GitHub prendrait pour
+    branche par défaut la première poussée, celle de l'agent (B-0553).
+    `None` sur `main` ou `master`, qu'on y pousse la première, hors de toute
+    branche, sans origine, ou quand elle ne répond pas."""
+    branche = outils.branche_courante(cible)
+    if branche in (None, "main", "master") or not outils.origine_sans_branche(cible):
+        return None
+    return trad("le dépôt distant est vide, et la branche courante est `{branche}` : la pull request de l'installation "
+                "n'aurait pas de base, et GitHub prendrait pour branche par défaut la première branche poussée. Rien "
+                "n'est écrit, et rien n'est à pousser. Demander à l'humain d'y créer `main`, par un premier fichier "
+                "sur GitHub (le document de cadrage, un README), ou d'y pousser lui-même la branche par défaut du "
+                "projet ; puis partir d'elle (`git pull --rebase origin main`), et relancer l'installeur", branche=branche)
 
 
 # Les notes de version du moteur, dans son dossier `socle`, comme le guide :

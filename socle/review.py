@@ -22,14 +22,15 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shlex
 import subprocess
 from datetime import date
 
 from socle import config, language as langue, memory as memoire, utils as outils
 from socle.messages import a_traduire, trad
 
-# Au-delà, le diff se tronque, et le dossier le dit : un relecteur qui reçoit
-# un diff énorme le survole.
+# Au-delà, le diff se coupe entre deux fichiers, et le dossier nomme ceux qui
+# n'y sont pas : un relecteur qui reçoit un diff énorme le survole.
 PLAFOND_DIFF = 60_000
 # Au-delà, le dossier ne donne que le chemin du fichier qu'approuve une
 # décision de séance, que le relecteur lit dans le dépôt (B-0286) : 20 000
@@ -217,6 +218,77 @@ def _diff(projet: config.Projet, base: str) -> tuple[str, list[str]]:
     diff = outils.git(projet.racine, "diff", debut, *_hors_memoire(projet), check=False)
     fichiers = outils.git(projet.racine, "diff", "--name-only", debut, *_hors_memoire(projet), check=False).split()
     return diff, fichiers
+
+
+def diff_par_fichier(diff: str) -> list[tuple[str, str]]:
+    """Le diff de git coupé en fichiers, `(chemin, sa part du diff)`. Un
+    changement de type (un fichier devenu lien) y a deux parts de même
+    en-tête : c'est le même fichier."""
+    parts: dict[str, str] = {}
+    for part in re.split(r"(?m)^(?=diff --git )", diff):
+        if part.strip():
+            entete = part.split("\n", 1)[0]
+            parts[entete] = parts.get(entete, "") + part
+    return [(_chemin_du_diff(entete, part), part) for entete, part in parts.items()]
+
+
+def _chemin_du_diff(entete: str, part: str) -> str:
+    """Le chemin du fichier d'une part de diff : le nouveau, l'ancien d'un
+    fichier supprimé, sinon, sans contenu changé, celui que dit l'en-tête."""
+    haut = part.split("\n@@", 1)[0]
+    for motif in (r"^\+\+\+ (.+?)\t?$", r"^--- (.+?)\t?$", r"^(?:rename|copy) to (.+)$"):
+        m = re.search(motif, haut, re.M)
+        if m and m.group(1) != "/dev/null":
+            return _sans_prefixe(m.group(1), nu=" to " in motif)
+    # `a/<chemin> b/<chemin>`, le même deux fois.
+    reste = entete.removeprefix("diff --git ")
+    return _sans_prefixe(reste[len(reste) // 2 + 1:])
+
+
+def _sans_prefixe(chemin: str, nu: bool = False) -> str:
+    """Le chemin que git écrit dans un diff, sans ses guillemets, ses
+    échappements ni, sauf `nu`, son préfixe `a/` ou `b/`."""
+    if len(chemin) > 1 and chemin[0] == chemin[-1] == '"':
+        # Chaque octet hors de l'ASCII y est écrit en octal.
+        chemin = re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3
+                        else {b"t": b"\t", b"n": b"\n"}.get(m[1], m[1]),
+                        chemin[1:-1].encode("utf-8")).decode("utf-8", errors="replace")
+    return chemin if nu else re.sub(r"^[a-z]/", "", chemin)
+
+
+def diff_montre(diff: str, base: str, plafond: int) -> list[str]:
+    """Les lignes du dossier pour le diff du lot : ses fichiers du plus petit
+    au plus gros, chacun entier, tant que leur total tient sous `plafond`
+    octets ; ceux qui n'y tiennent pas, nommés, avec leur taille et la
+    commande qui les montre. Un fichier engendré, un verrou de dépendances,
+    n'y prend plus la place du code (B-0555). Quand même le plus petit
+    dépasse, il est coupé : un dossier sans aucun diff ne se relit pas."""
+    parts = sorted(((len(part.encode("utf-8")), chemin, part) for chemin, part in diff_par_fichier(diff)),
+                   key=lambda x: x[0])
+    total, n = 0, 0
+    while n < len(parts) and total + parts[n][0] <= plafond:
+        total, n = total + parts[n][0], n + 1
+    lignes = []
+    if n:
+        lignes += ["```diff", "\n".join(part.rstrip("\n") for _, _, part in parts[:n]), "```"]
+    else:
+        n, (_, chemin, part) = 1, parts[0]
+        montre = part.encode("utf-8")[:plafond].decode("utf-8", errors="ignore")
+        lignes += ["```diff", montre.rstrip("\n"), "```",
+                   trad("(diff tronqué : {n} caractère(s) de plus non montrés ; `git diff {base}` les "
+                        "donne)", n=len(part) - len(montre),
+                        base=base if len(parts) == 1 else f"{base} -- {shlex.quote(chemin)}")]
+    if parts[n:]:
+        lignes += ["", trad("**{n} fichier(s) du lot ne sont pas dans ce diff**, qui s'arrête à {plafond} octets. Les "
+                            "lire un par un, ou dire dans ton compte rendu lesquels tu n'as pas lus :",
+                            n=len(parts) - n, plafond=plafond), ""]
+        lignes += [trad("- `{chemin}`, {taille} octets de diff : `git diff {base} -- {argument}`", chemin=chemin,
+                        taille=taille, base=base, argument=shlex.quote(chemin))
+                   for taille, chemin, _ in parts[n:n + PLAFOND_LISTE]]
+        if len(parts) > n + PLAFOND_LISTE:
+            lignes.append(trad("- et {n} autre(s), plus gros : `git diff --name-only {base}` les nomme",
+                               n=len(parts) - n - PLAFOND_LISTE, base=base))
+    return lignes
 
 
 def sujets_du_lot(projet: config.Projet, base: str) -> tuple[list, list]:
@@ -578,11 +650,7 @@ def dossier(projet: config.Projet, base: str | None = None, plafond: int = PLAFO
     if not diff.strip():
         lignes.append(trad("(aucun changement hors de la mémoire : rien à relire)"))
     else:
-        montre = diff.encode("utf-8")[:plafond].decode("utf-8", errors="ignore")
-        lignes += ["```diff", montre.rstrip("\n"), "```"]
-        if len(montre) < len(diff):
-            lignes.append(trad("(diff tronqué : {n} caractère(s) de plus non montrés ; `git diff {base}` les "
-                               "donne)", n=len(diff) - len(montre), base=origine))
+        lignes += diff_montre(diff, origine, plafond)
     servis, ouverts = sujets_du_lot(projet, origine_du_lot)
     if court:
         lignes += ["", trad("## Les critères des tâches du lot : ta barre"), ""]

@@ -4267,6 +4267,23 @@ def plage_de_memoire_seule(projet: config.Projet, lignes: list[str], base: str |
     return plages > 0
 
 
+def references_deplacees(projet: config.Projet, lignes: list[str]) -> list[tuple[str, str, str]]:
+    """Les références locales du push qui ne désignent plus le commit que
+    git a donné au hook, `(référence, commit jugé, commit d'à présent)` : un
+    commit fait pendant la vérification. Par HTTPS, git relit la référence
+    après le hook, et enverrait le second, que rien n'a jugé (B-0554). Une
+    suppression n'a pas de commit ; un commit nommé par son identifiant ne
+    bouge pas ; une référence disparue, git ne l'envoie pas."""
+    res = []
+    for morceaux in (l.split() for l in lignes):
+        if len(morceaux) < 4 or set(morceaux[1]) == {"0"}:
+            continue
+        actuel = outils.git(projet.racine, "rev-parse", "--verify", "-q", morceaux[0], check=False).strip()
+        if actuel and actuel != morceaux[1]:
+            res.append((morceaux[0], morceaux[1], actuel))
+    return res
+
+
 def git_pre_push(projet: config.Projet) -> int:
     from socle import context as contexte, verification
 
@@ -4321,6 +4338,16 @@ def git_pre_push(projet: config.Projet) -> int:
                            "juge depuis lui, comme si elle y était encore. Supprimer la branche distante n'est pas "
                            "une issue. Si elle a fusionné, `git fetch` fait connaître la fusion à ce clone.",
                            reference=reference, sha=garde[:10]), file=sys.stderr)
+        return 1
+    deplacees = references_deplacees(projet, lignes)
+    if deplacees:
+        tracer_refus(projet.racine, "git-pre-push", "référence déplacée")
+        for reference, juge, actuel in deplacees:
+            print(trad("socle — push refusé : `{reference}` a bougé pendant la vérification, qui a jugé {juge} ; elle "
+                       "désigne maintenant {actuel}, que rien n'a jugé et que git pourrait envoyer à sa place. Relancer "
+                       "le même push : il jugera ce commit. D'ici là, ne rien commiter sur cette branche.",
+                       reference=reference.removeprefix("refs/heads/"), juge=juge[:10], actuel=actuel[:10]),
+                  file=sys.stderr)
         return 1
     garder_pousses(projet.racine, lignes)
     _dire_avertissements(rapport, (verification.CONTROLE_DUREE, "tests.regression"))

@@ -48,6 +48,12 @@ and opens the pull request, the rest is yours:
    autonomy. Answering `approve` accepts all the proposed answers; otherwise,
    one answer per question.
 
+A repository still empty on GitHub first gets a first file on `main`, which you
+create there: the project brief, or a README. Otherwise, the installer refuses
+on the agent's branch: its pull request would have no base. A project without
+code names its language at installation, for instance `--adapter
+python-pytest`.
+
 A project that already has code is installed with `--adoption`: the defects it
 already has are recorded and do not prevent working, only new ones fail. The
 old ones are fixed when you ask the agent to. A project in several languages

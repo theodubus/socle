@@ -671,6 +671,16 @@ MESSAGES: dict[str, str] = {
         "{cible} is not a git repository",
     "{cible} n'est pas la racine du dépôt git ({haut}) ; le socle s'installe à la racine":
         "{cible} is not the root of the git repository ({haut}); the socle is installed at the root",
+    "le dépôt distant est vide, et la branche courante est `{branche}` : la pull request de l'installation "
+    "n'aurait pas de base, et GitHub prendrait pour branche par défaut la première branche poussée. Rien "
+    "n'est écrit, et rien n'est à pousser. Demander à l'humain d'y créer `main`, par un premier fichier "
+    "sur GitHub (le document de cadrage, un README), ou d'y pousser lui-même la branche par défaut du "
+    "projet ; puis partir d'elle (`git pull --rebase origin main`), et relancer l'installeur":
+        "the remote repository is empty, and the current branch is `{branche}`: the pull request of the installation "
+        "would have no base, and GitHub would take the first branch pushed for the default branch. Nothing is "
+        "written, and nothing is to be pushed. Ask the human to create `main` there, with a first file on GitHub "
+        "(the project brief, a README), or to push the project's default branch there themselves; then start from it "
+        "(`git pull --rebase origin main`), and run the installer again",
     "moteur déjà en place dans {dossier_moteur}/socle (installeur lancé depuis le projet) : conservé ; pour une "
     "autre version, lancer l'installeur depuis le clone du socle":
         "engine already in place in {dossier_moteur}/socle (installer run from the project): kept; for another "
@@ -2195,6 +2205,14 @@ MESSAGES: dict[str, str] = {
         "deepened by `git fetch --unshallow`; otherwise, `socle review --base <the commit before the batch>`",
     "(diff tronqué : {n} caractère(s) de plus non montrés ; `git diff {base}` les donne)":
         "(diff truncated: {n} more character(s) not shown; `git diff {base}` gives them)",
+    "**{n} fichier(s) du lot ne sont pas dans ce diff**, qui s'arrête à {plafond} octets. Les lire un par un, ou dire "
+    "dans ton compte rendu lesquels tu n'as pas lus :":
+        "**{n} file(s) of the batch are not in this diff**, which stops at {plafond} bytes. Read them one by one, or "
+        "say in your report which ones you did not read:",
+    "- `{chemin}`, {taille} octets de diff : `git diff {base} -- {argument}`":
+        "- `{chemin}`, {taille} bytes of diff: `git diff {base} -- {argument}`",
+    "- et {n} autre(s), plus gros : `git diff --name-only {base}` les nomme":
+        "- and {n} other(s), larger: `git diff --name-only {base}` names them",
     "## Les entrées du backlog que sert le lot : leurs critères sont ta barre":
         "## The backlog entries the batch serves: their criteria are your bar",
     "## Les entrées que le lot ouvre : ce qu'il renvoie au backlog":
@@ -3135,6 +3153,9 @@ MESSAGES: dict[str, str] = {
     "empreinte":
         "the agent runs the installer again to replace the project's adapted adapter, without a validated request "
         "that cites its fingerprint",
+    "installation depuis une branche de travail, dans un dépôt distant encore vide : sa pull request n'aurait pas de "
+    "base":
+        "installation from a work branch, in a remote repository still empty: its pull request would have no base",
     "l'adaptateur a été remplacé :\n{sortie}":
         "the adapter was replaced:\n{sortie}",
     "l'agent relance l'installeur sur une cible écrite par une variable, vide dans le shell neuf de l'appel : elle "
@@ -3404,6 +3425,18 @@ MESSAGES: dict[str, str] = {
         "a recap that names only the next of the three open milestones passes the end-of-turn hook (B-0392)",
     "une fonction ajoutée avec le test qui la nomme passe la CI":
         "a function added with the test that names it passes the CI",
+    "une installation sur `main`, dans un dépôt distant encore vide, passe":
+        "an installation on `main`, in a remote repository still empty, passes",
+    "socle — push refusé : `{reference}` a bougé pendant la vérification, qui a jugé {juge} ; elle désigne maintenant "
+    "{actuel}, que rien n'a jugé et que git pourrait envoyer à sa place. Relancer le même push : il jugera ce commit. "
+    "D'ici là, ne rien commiter sur cette branche.":
+        "socle — push refused: `{reference}` moved during the verification, which judged {juge}; it now designates "
+        "{actuel}, which nothing has judged and which git could send in its place. Run the same push again: it will "
+        "judge that commit. Until then, commit nothing on this branch.",
+    "commit fait pendant que le hook avant push vérifie, que git enverrait par HTTPS sans qu'il soit jugé":
+        "commit made while the pre-push hook verifies, which git would send over HTTPS without it being judged",
+    "un push sans commit pendant sa vérification passe, et sa tête se garde comme poussée":
+        "a push without a commit during its verification passes, and its head is kept as pushed",
     "deux pushes sains de suite passent le hook avant push, qui juge la plage de chacun":
         "two sound pushes in a row pass the pre-push hook, which judges the range of each",
     "une branche fusionnée, que l'humain a changée sur la branche par défaut, puis repartie d'elle sous le même nom "
