@@ -698,8 +698,9 @@ ouvert sur votre message, en déduisant ce qu'une session neuve relirait pour
 finir le lot : les fichiers que le lot a déjà lus, elle les relirait aussi. La
 fin de tour vous dit la taille du contexte dès qu'un tour de travail y coûte
 plus que dans une session neuve, et le dit une fois à l'agent. Un lot mené
-sans vous tient en un seul tour : au-delà du même seuil, le hook avant commit
-le redit à l'agent à chaque commit, sans rien refuser. Le contexte se lit dans
+sans vous tient en un seul tour : au-delà du même seuil, l'agent le reçoit
+avec le résultat d'un commit, puis de nouveau chaque fois que le contexte a
+grossi de 125 000 jetons, sans que rien soit refusé. Le contexte se lit dans
 la transcription : `get_session` le donne en retard.
 
 ### Le nom des sessions, et leur archivage

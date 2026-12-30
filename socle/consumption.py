@@ -270,19 +270,29 @@ COUT_D_UN_CHANGEMENT = 5_000_000
 # skills, la passation, la tâche et ses fichiers) : quelque 70 000 jetons
 # mesurés dans une session avant le premier code d'un lot.
 RELU_PAR_UNE_SESSION_NEUVE = 60_000
+# Le rappel à l'agent, au commit, se redit quand le contexte a changé d'autant
+# depuis la dernière fois : ce qu'un tour de travail relit alors de plus vaut
+# un changement de session, 125 000 jetons.
+PALIER_DU_RAPPEL = COUT_D_UN_CHANGEMENT // APPELS_D_UN_TOUR
+
+
+def contextes_de_la_session(transcription: Path) -> list[int]:
+    """Le contexte de chaque appel du modèle de la conversation, dans
+    l'ordre, lu dans sa transcription ; vide si elle ne se lit pas. Le format
+    appartient à Claude Code : un enregistrement inattendu (sans horodatage,
+    d'un autre type) ne fait jamais planter la fin de tour ni le commit qui
+    le lisent."""
+    try:
+        return [a.contexte for a in lire_conversation(transcription).appels]
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
+        return []
 
 
 def contexte_de_la_session(transcription: Path) -> tuple[int, int] | None:
     """B et C : le contexte du premier appel du modèle de la conversation et
-    celui du dernier, lus dans sa transcription ; `None` sans appel, ou si
-    elle ne se lit pas. Le format appartient à Claude Code : un
-    enregistrement inattendu (sans horodatage, d'un autre type) ne fait
-    jamais planter la fin de tour ni le commit qui le lisent."""
-    try:
-        appels = lire_conversation(transcription).appels
-        return (appels[0].contexte, appels[-1].contexte) if appels else None
-    except (OSError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
-        return None
+    celui du dernier ; `None` sans appel."""
+    contextes = contextes_de_la_session(transcription)
+    return (contextes[0], contextes[-1]) if contextes else None
 
 
 def surcout_d_un_tour(premier: int, dernier: int) -> int:
@@ -295,6 +305,17 @@ def changer_de_session_paie(premier: int, dernier: int) -> bool:
     """Un tour de travail coûte-t-il plus ici que la passation, la reprise et
     le même tour dans une session neuve ?"""
     return surcout_d_un_tour(premier, dernier) > COUT_D_UN_CHANGEMENT
+
+
+def rappel_deja_fait(contextes: list[int], dit: int | None) -> bool:
+    """Le rappel du contexte, fait à `dit` jetons (`None` : jamais), vaut-il
+    encore au dernier appel de la conversation ? Plus quand elle a grossi
+    d'un palier depuis, ni quand elle en est retombée d'un entre-temps : un
+    compactage, qui a pu emporter le rappel avec le reste."""
+    if dit is None:
+        return False
+    depuis = contextes[len(contextes) - 1 - contextes[::-1].index(dit):] if dit in contextes else contextes[-1:]
+    return depuis[-1] - dit < PALIER_DU_RAPPEL and dit - min(depuis) < PALIER_DU_RAPPEL
 
 
 def dossier_de_claude_code(racine: Path, configuration: Path | None = None) -> Path:

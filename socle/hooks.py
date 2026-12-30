@@ -2827,6 +2827,10 @@ def pre_tool_use(projet: config.Projet, entree: dict) -> int:
         # décision : l'outil suit son cours, et ses invites de permission.
         if liens_gardes := liens_a_rendre(racine, entree):
             textes.append(liens_gardes)
+        # La taille du contexte, au commit, où un lot mené sans l'humain peut
+        # encore passer la main (B-0561, ADR-0206).
+        if contexte := contexte_a_rendre(racine, entree):
+            textes.append(contexte)
         if textes:
             rendu["additionalContext"] = "\n\n".join(textes)
         if rendu:
@@ -3120,11 +3124,70 @@ def alerte_du_contexte(mesure: tuple[int, int] | None) -> str | None:
                 s=_nombre(consommation.COUT_D_UN_CHANGEMENT / 1e6))
 
 
+# Le rappel du contexte que le hook avant outil a fait à l'agent, dans la
+# trace : sa session, et la taille dite.
+RAPPEL_DU_CONTEXTE = "Contexte"
+
+
+def _rappel_du_contexte(contextes: list[int], dit: int | None) -> str | None:
+    """Ce que l'agent lit, à un commit, quand la conversation passe le seuil
+    d'ADR-0140 et que le rappel fait à `dit` jetons ne vaut plus.
+    `contextes` : celui de chaque appel de la conversation, dans l'ordre."""
+    from socle import consumption as consommation
+
+    if not contextes or not consommation.changer_de_session_paie(contextes[0], contextes[-1]) \
+            or consommation.rappel_deja_fait(contextes, dit):
+        return None
+    premier, dernier = contextes[0], contextes[-1]
+    return trad("socle — la conversation principale de la session relit {c} jetons à chaque appel, {b} à son premier : "
+                "confier la suite à un sous-agent, ou finir la tâche en cours, ranger et passer la main (skill "
+                "`socle-handoff`). Un sous-agent n'est pas concerné.", c=_nombre(dernier), b=_nombre(premier))
+
+
+def _contexte_rappele(racine: Path, session: str) -> int | None:
+    """La taille que le dernier rappel du hook avant outil a dite à cette
+    session ; `None` sans rappel."""
+    for l in reversed([x.split("\t") for x in config.lire_trace(racine)]):
+        if len(l) >= 4 and l[1] == RAPPEL_DU_CONTEXTE and l[2] == session and l[3].isdigit():
+            return int(l[3])
+    return None
+
+
+def _lance_un_commit(entree: dict) -> bool:
+    """L'appel d'outil lance-t-il un `git commit` ?"""
+    cmd = str((entree.get("tool_input") or {}).get("command") or "")
+    if entree.get("tool_name") != "Bash" or "commit" not in cmd:
+        return False
+    try:
+        return any(c.programme == "git" and commandes.git_sous_commande(c.argv)[0] == "commit"
+                   for c in commandes.analyser(cmd))
+    except Exception:  # un rappel ne fait pas planter le hook : le hook avant commit le fera
+        return False
+
+
+def contexte_a_rendre(racine: Path, entree: dict) -> str | None:
+    """Le rappel du contexte trop lourd, joint au résultat d'un `git commit`
+    de l'agent (B-0561, ADR-0206) : la sortie de la commande, l'agent la
+    coupe (`| tail`) ou la filtre, pas ce texte (F-0028). Fait une fois par
+    palier, et tracé. L'appel d'un sous-agent, qui porte la session de
+    l'agent qui l'a lancé, n'est pas concerné (F-0029)."""
+    from socle import consumption as consommation
+
+    session, chemin = entree.get("session_id", ""), entree.get("transcript_path")
+    if not session or not chemin or entree.get("agent_id") or not _lance_un_commit(entree):
+        return None
+    contextes = consommation.contextes_de_la_session(Path(chemin))
+    texte = _rappel_du_contexte(contextes, _contexte_rappele(racine, session))
+    if texte:
+        tracer(racine, RAPPEL_DU_CONTEXTE, session, str(contextes[-1]))
+    return texte
+
+
 def ligne_du_contexte(racine: Path) -> str | None:
     """Ce que le hook avant commit dit à l'agent, sans rien refuser, quand la
-    conversation passe le seuil d'ADR-0140 (B-0526) : un lot mené sans
-    l'humain tient en un tour, dont la fin arrive trop tard pour épargner
-    quoi que ce soit. Un hook git ne reçoit pas la transcription : c'est
+    conversation passe le seuil d'ADR-0140 (B-0526) et que le hook avant
+    outil ne l'a pas dit : un commit que celui-ci n'a pas reconnu, lancé par
+    un script. Un hook git ne reçoit pas la transcription : c'est
     celle de `CLAUDE_CODE_SESSION_ID`, dans le dossier du projet ; `None`
     sans elle, comme dans la copie isolée d'un sous-agent. Dans la copie
     principale, rien ne distingue un sous-agent, qui porte la même session :
@@ -3134,13 +3197,8 @@ def ligne_du_contexte(racine: Path) -> str | None:
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not os.environ.get("CLAUDECODE") or not session:
         return None
-    mesure = consommation.contexte_de_la_session(consommation.dossier_de_claude_code(racine) / f"{session}.jsonl")
-    if not mesure or not consommation.changer_de_session_paie(*mesure):
-        return None
-    premier, dernier = mesure
-    return trad("socle — la conversation principale de la session relit {c} jetons à chaque appel, {b} à son premier : "
-                "confier la suite à un sous-agent, ou finir la tâche en cours, ranger et passer la main (skill "
-                "`socle-handoff`). Un sous-agent n'est pas concerné.", c=_nombre(dernier), b=_nombre(premier))
+    contextes = consommation.contextes_de_la_session(consommation.dossier_de_claude_code(racine) / f"{session}.jsonl")
+    return _rappel_du_contexte(contextes, _contexte_rappele(racine, session))
 
 
 def _contexte_deja_dit(racine: Path, session: str) -> bool:

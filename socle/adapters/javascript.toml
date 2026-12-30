@@ -80,8 +80,9 @@ paths = ["**/*.test.js", "**/*.test.ts", "**/*.test.mjs", "**/*.test.jsx", "**/*
          "**/*.spec.js", "**/*.spec.ts", "test/**/*.js", "tests/**/*.js", "test/**/*.ts", "tests/**/*.ts"]
 exclude = ["node_modules/**"]
 # Une fonction nommée, une constante qui vaut une fonction, ou un test,
-# `test("…", …)` ou `it("…", …)`, dont la description est le nom.
-function = '''^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)|^\s*(?:test|it)(?:\.\w+)?\s*\(\s*['"`]([^'"`]+)['"`]'''
+# `test("…", …)` ou `it("…", …)`, dont la description est le nom, jusqu'au
+# guillemet qui l'a ouverte : `"l'étoile brille"` a une apostrophe (B-0562).
+function = '''^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)|^\s*(?:test|it)(?:\.\w+)?\s*\(\s*(?:"((?:\\.|[^"\\])+)"|'((?:\\.|[^'\\])+)'|`((?:\\.|[^`\\])+)`)'''
 comment = '^\s*//'
 # Un commentaire de bloc (une docstring en Python) : un mot qui y figure
 # n'appelle ni n'affirme rien.
@@ -93,7 +94,7 @@ line_comment = '//.*$'
 assertion = '\bexpect\s*\(|\bassert\w*\s*[.(]|\bexpectTypeOf\s*\('
 ignore = '^\s*(?:test|it|describe)\.(?:skip|todo)\b|^\s*x(?:it|test|describe)\b'
 # Un test désactivé dit pourquoi dans sa description : `test.skip("… — raison : …", …)`.
-ignore_reason = '''\(\s*['"`][^'"`]*(?:raison|reason)\s*:'''
+ignore_reason = '''\(\s*(?:"(?:\\.|[^"\\])*?|'(?:\\.|[^'\\])*?|`(?:\\.|[^`\\])*?)(?:raison|reason)\s*:'''
 tautology = [
   'expect\(\s*([^()]+?)\s*\)\.(?:toBe|toEqual|toStrictEqual)\(\s*\1\s*\)',
   'expect\(\s*true\s*\)\.toBe\(\s*true\s*\)',

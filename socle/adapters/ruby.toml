@@ -73,7 +73,7 @@ private = '^\s*(?:private|protected)\s+def\b|^\s*def\s+(?:self\.)?_'
 paths = ["spec/**/*_spec.rb"]
 exclude = ["vendor/**"]
 # Une méthode, ou un exemple RSpec, `it "…" do`, dont la description est le nom.
-function = '''^\s*(?:private\s+|protected\s+)?def\s+(?:self\.)?([\w?!=]+)|^\s*(?:it|specify|example|xit|xspecify|fit)\s*\(?\s*['"]([^'"]+)['"]'''
+function = '''^\s*(?:private\s+|protected\s+)?def\s+(?:self\.)?([\w?!=]+)|^\s*(?:it|specify|example|xit|xspecify|fit)\s*\(?\s*(?:"((?:\\.|[^"\\])+)"|'((?:\\.|[^'\\])+)')'''
 comment = '^\s*#'
 # Un commentaire de bloc (une docstring en Python) : un mot qui y figure
 # n'appelle ni n'affirme rien.

@@ -21,6 +21,25 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.7.4 — 2026-12-30
+
+## 2026-12-30-b — Le rappel d'une session devenue trop lourde n'est plus une ligne répétée à chaque commit
+
+Au-delà du seuil où une session neuve coûterait moins, le hook avant commit disait la taille du contexte à chaque commit, dans la sortie de la commande : l'agent finissait par la filtrer, et un
+long tour passait 700 000 jetons sans qu'il y pense. Il la reçoit maintenant avec le résultat de son commit, hors de cette sortie, une fois au passage du seuil, puis chaque fois que le
+contexte a grossi de 125 000 jetons. Rien n'est refusé.
+
+À faire : rien.
+
+## 2026-12-30-a — Un test dont le nom porte une apostrophe se lit jusqu'au bout, en JavaScript et en Ruby
+
+Le nom d'un test s'arrêtait au premier guillemet venu, l'apostrophe de `test("l'étoile brille", …)` comprise. Deux tests qui commençaient pareil se confondaient : en ajouter un avertissait que
+l'autre avait changé, et changer pour de bon la valeur attendue de l'autre pouvait passer sans refus. En JavaScript, la raison écrite d'un `test.skip` ne se lisait pas non plus après une
+apostrophe, et le test était refusé. Le nom et la raison vont maintenant jusqu'au guillemet qui les a ouverts.
+
+À faire : rien ; la mise à jour recopie l'adaptateur que le projet n'a pas adapté, et l'installeur dit quoi reporter dans celui qu'il a adapté. Un test renommé pour contourner le
+défaut peut le rester.
+
 # 0.7.3 — 2026-12-29
 
 ## 2026-12-29-g — Le verdict de mutation ne compte plus les rapports laissés dans une copie de travail

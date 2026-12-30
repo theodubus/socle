@@ -19,6 +19,25 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.7.4 — 2026-12-30
+
+## 2026-12-30-b — The reminder of a session grown too heavy is no longer a line repeated on every commit
+
+Beyond the threshold where a new session would cost less, the pre-commit hook told the size of the context on every commit, in the output of the command: the agent ended up filtering it out, and
+a long turn went past 700,000 tokens without a thought for it. The agent now receives it with the result of its commit, outside that output, once when the threshold is passed, then each
+time the context has grown by 125,000 tokens. Nothing is refused.
+
+To do: nothing.
+
+## 2026-12-30-a — A test whose name has an apostrophe is read to its end, in JavaScript and in Ruby
+
+The name of a test stopped at the first quote met, the apostrophe of `test("the star's glow", …)` included. Two tests that began alike were taken for one: adding one warned that the other had
+changed, and really changing the expected value of the other could pass without a refusal. In JavaScript, the written reason of a `test.skip` was not read after an apostrophe either, and the
+test was refused. The name and the reason now go up to the quote that opened them.
+
+To do: nothing; the update copies again the adapter that the project has not adapted, and the installer says what to carry over into one it has adapted. A test renamed to work around the
+defect can stay so.
+
 # 0.7.3 — 2026-12-29
 
 ## 2026-12-29-g — The mutation verdict no longer counts the reports left in a working copy

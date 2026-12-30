@@ -677,9 +677,10 @@ an open batch on your message, less what a new session would reread to finish
 the batch: the files the batch has already read, it would reread too. The end
 of turn tells you the size of the context as soon as a turn of work costs more
 there than in a new session, and tells the agent once. A batch done without
-you holds in a single turn: beyond the same threshold, the pre-commit hook
-tells the agent again on every commit, without refusing anything. The context
-is read in the transcript: `get_session` gives it late.
+you holds in a single turn: beyond the same threshold, the agent receives it
+with the result of a commit, then again each time the context has grown by
+125,000 tokens, without anything being refused. The context is read in the
+transcript: `get_session` gives it late.
 
 ### Session names, and their archiving
 
