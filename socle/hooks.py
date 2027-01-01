@@ -4407,9 +4407,11 @@ def git_pre_push(projet: config.Projet) -> int:
                        reference=reference.removeprefix("refs/heads/"), juge=juge[:10], actuel=actuel[:10]),
                   file=sys.stderr)
         return 1
+    # Lues avant que ce push ne s'y ajoute : ce que chaque branche avait déjà envoyé.
+    poussees = [avant for _, avant, _, _ in _plages_qui_partent(projet, lignes)]
     garder_pousses(projet.racine, lignes)
     _dire_avertissements(rapport, (verification.CONTROLE_DUREE, "tests.regression"))
-    _dire_la_copie_publique(projet, base, tete)
+    _dire_la_copie_publique(projet, base, tete, poussees)
     return 0
 
 
@@ -4467,16 +4469,18 @@ def correctifs_qui_partent(projet: config.Projet, lignes: list[str], base: str, 
 PREMIERS_DEPARTS_DITS = 15
 
 
-def _dire_la_copie_publique(projet: config.Projet, base: str | None, tete: str | None) -> None:
+def _dire_la_copie_publique(projet: config.Projet, base: str | None, tete: str | None,
+                            poussees: list[str] | None = None) -> None:
     """Avant le push d'un projet à copie publique, les fichiers qui y
     partiraient pour la première fois : le dernier moment où l'agent peut les
-    relire, un fichier publié ne se reprenant pas. Puis comment lire sa CI,
+    relire, un fichier publié ne se reprenant pas ; ceux que la branche a déjà
+    `poussees` se sont dits à leur push (B-0565). Puis comment lire sa CI,
     dont GitHub ne montre ici que la moitié."""
     from socle import public_copy as copie
 
     if not copie.declaree(projet) or not tete:
         return
-    nouveaux = copie.premiers_departs(projet, base, tete)
+    nouveaux = copie.premiers_departs(projet, base, tete, poussees or [])
     if nouveaux:
         reste = len(nouveaux) - PREMIERS_DEPARTS_DITS
         print(trad("socle — {n} fichier(s) partent pour la première fois dans la copie publique {depot} : {liste}{suite}. "

@@ -292,9 +292,10 @@ asks you for their order.
   its first open tasks; with no batch in progress, the first ready task, under
   its need, with the number of the others.
 - **Next**: the open milestones, in their order of execution, each with its
-  needs closed out of their total. Only the first is unfolded into its needs:
-  the closed ones counted on one ✓ line, then ▶ served by a batch in progress,
-  · other (`--all` unfolds them all).
+  needs closed out of their total; one whose needs are all closed says
+  “finished, to close”. Only the first is unfolded into its needs: the closed
+  ones counted on one ✓ line, then ▶ served by a batch in progress, · other
+  (`--all` unfolds them all).
 - **For you**: the actions to take and the pending requests; a “For you,
   later” line tells the actions you cannot take yet, and what they come after.
 - **In reserve**: the needs in no milestone, counted, and how many are to
@@ -709,7 +710,9 @@ sessions of the project, even if a question was waiting for you there: the
 session that resumes gives it to you again. A session you open with no handoff
 to take over, by pasting a report into it for example, also archives the
 finished sessions of the project, on its first turn that acts; it leaves those
-where an answer from you is awaited. To find them, both go back through the
+where an answer from you is awaited, and names them to you. If you open it by
+asking to resume, it archives them too, and tells you again what they asked of
+you. To find them, both go back through the
 list of your account, all projects mixed, up to a session of the project
 already archived and created more than two days ago, four more pages at most.
 A session opened for something else, while a handoff is waiting, archives the
@@ -1121,8 +1124,8 @@ nothing from it.
 - *What everyone reads*: that code, and the log of the tests, with what they
   print. Private content written in a code file would leave with it, and what
   has been read cannot be taken back: the hook before the push names each file
-  that leaves for the first time. In a binary file (an image, a sound), nothing
-  looks for private names.
+  that leaves for the first time, on the push that sends it. In a binary file
+  (an image, a sound), nothing looks for private names.
 - *What runs there*: the adapter's steps, and nothing else. A test it designates
   and the list forgets stops the copy: no CI would run it any more. Tests that
   another workflow of the project runs stay in the private repository, with

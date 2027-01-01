@@ -511,7 +511,10 @@ def texte(s: Suite, tout: bool = False, nom: str = "", jour: datetime.date | Non
         ensuite = [trad("Ensuite")]
         for e in f.etapes:
             tete = f"{e.rang:>{numero}}. {_compte(e, largeur)} "
-            ensuite += plier(_nomme(e.jalon.entree), tete)
+            # Tous ses besoins clos, il ne reste rien à y faire que le clore :
+            # sans ce mot, l'humain le lit inachevé (B-0566).
+            fini = 0 < e.jalon.total == e.jalon.clos
+            ensuite += plier(_nomme(e.jalon.entree) + (trad(" — fini, à clore") if fini else ""), tete)
             marge = " " * (len(tete) if sous_jalon is None else sous_jalon)
             if e.clos:
                 ensuite += plier(_nombre(e.clos, CLOS_N), marge + CLOS + " ")

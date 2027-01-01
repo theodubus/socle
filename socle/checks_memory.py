@@ -183,15 +183,27 @@ def ancres(texte: str) -> set[str]:
 
 def _existe(ctx, chemin: str, historique: bool = False) -> bool:
     """Le chemin existe. Avec `historique` (une couche qui ne se réécrit
-    pas), un chemin qui a existé dans l'historique du dépôt vaut aussi : la
-    mémoire ne suit pas un renommage."""
+    pas), un chemin qui a existé dans l'historique du dépôt vaut aussi, dans
+    une rustine retirée depuis comprise : la mémoire ne suit ni un renommage
+    ni l'intégration d'une passation."""
     chemin = chemin.strip("/")
     if _existe_tel_quel(ctx, chemin) or historique and _a_existe(ctx, chemin):
         return True
-    return _dans_une_rustine(ctx, chemin)
+    return _dans_une_rustine(ctx, chemin) or historique and _dans_une_rustine_d_avant(ctx, chemin)
 
 
 RUSTINE = re.compile(r"^\+\+\+ b/(\S+)", re.M)
+# La même ligne, ajoutée par le commit qui a apporté la rustine.
+RUSTINE_AJOUTEE = re.compile(r"^\+\+\+\+ b/(\S+)", re.M)
+
+
+def _avec_leurs_dossiers(chemins) -> set[str]:
+    """Ces chemins, et chacun des dossiers qui les portent."""
+    res: set[str] = set()
+    for c in chemins:
+        parts = c.split("/")
+        res.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return res
 
 
 def _dans_une_rustine(ctx, chemin: str) -> bool:
@@ -200,12 +212,24 @@ def _dans_une_rustine(ctx, chemin: str) -> bool:
     appliquée."""
     ecrits = ctx._cache.get("rustines")
     if ecrits is None:
-        ecrits = set()
-        for f in outils.filtrer(ctx.fichiers, ["**/*.patch", "**/*.diff"]):
-            for m in RUSTINE.finditer(ctx.lire(f) or ""):
-                parts = m.group(1).split("/")
-                ecrits |= {"/".join(parts[:i]) for i in range(1, len(parts) + 1)}
-        ctx._cache["rustines"] = ecrits
+        ecrits = ctx._cache["rustines"] = _avec_leurs_dossiers(
+            m.group(1) for f in outils.filtrer(ctx.fichiers, ["**/*.patch", "**/*.diff"])
+            for m in RUSTINE.finditer(ctx.lire(f) or ""))
+    return chemin in ecrits
+
+
+def _dans_une_rustine_d_avant(ctx, chemin: str) -> bool:
+    """De même, pour une rustine que l'historique du dépôt porte, toutes
+    branches comprises : le correctif d'une passation se retire une fois
+    intégré, et le journal qui cite un de ses fichiers ne se corrige pas
+    (B-0563). Un seul `git log` par contexte, quand rien d'autre n'a reconnu
+    le chemin."""
+    ecrits = ctx._cache.get("rustines d'avant")
+    if ecrits is None:
+        sortie = outils.git(ctx.racine, "log", "--all", "--no-renames", "--format=", "-p", "-U0", "--text",
+                            "--no-color", "--no-ext-diff", "--", "*.patch", "*.diff", check=False)
+        ecrits = ctx._cache["rustines d'avant"] = _avec_leurs_dossiers(
+            m.group(1) for m in RUSTINE_AJOUTEE.finditer(sortie))
     return chemin in ecrits
 
 
@@ -220,12 +244,7 @@ def _a_existe(ctx, chemin: str) -> bool:
     connus = ctx._cache.get("historique")
     if connus is None:
         sortie = outils.git(ctx.racine, "log", "--all", "--no-renames", "--format=", "--name-only", check=False)
-        connus = set()
-        for f in sortie.splitlines():
-            if f:
-                parts = f.split("/")
-                connus.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
-        ctx._cache["historique"] = connus
+        connus = ctx._cache["historique"] = _avec_leurs_dossiers(f for f in sortie.splitlines() if f)
     return chemin in connus
 
 

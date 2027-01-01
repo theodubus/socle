@@ -23,6 +23,7 @@ import re
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -745,12 +746,22 @@ def en_un_mot(projet: config.Projet, rev: str = "HEAD") -> str:
     return mots[moitie_publique(projet, rev, detail=False, delai=DELAI_DU_DEMARRAGE).etat]
 
 
-def premiers_departs(projet: config.Projet, base: str | None, rev: str = "HEAD") -> list[str]:
+def _deja_parti(projet: config.Projet, rev: str) -> set[str]:
+    """Ce que cette révision a envoyé dans la copie, lu avec la politique
+    qu'elle avait : rien sans copie déclarée, ni sans l'accord de l'humain sur
+    cette politique, qui la retenait (ADR-0183)."""
+    avant = config.Projet.charger(projet.racine, rev)
+    return set(partent(avant, rev)) if declaree(avant) and accord_manquant(avant, rev) is None else set()
+
+
+def premiers_departs(projet: config.Projet, base: str | None, rev: str = "HEAD",
+                     poussees: Iterable[str] = ()) -> list[str]:
     """Les fichiers du projet qui partiraient pour la première fois avec cette
-    révision ; vide sans copie. Ceux de la base se lisent avec la politique
-    qu'elle avait : une liste élargie dit tout ce qu'elle ajoute."""
+    révision ; vide sans copie. Ceux de la base, et des révisions que la même
+    branche a déjà `poussees`, sont partis, chacun selon la politique de sa
+    révision : une liste élargie dit tout ce qu'elle ajoute, et un second
+    push ne redit pas le premier (B-0565)."""
     if not declaree(projet):
         return []
-    avant = config.Projet.charger(projet.racine, base) if base else None
-    deja = set(partent(avant, base)) if avant is not None and declaree(avant) else set()
+    deja = set().union(*(_deja_parti(projet, r) for r in dict.fromkeys([base, *poussees]) if r))
     return [c for c in partent(projet, rev) if c not in deja and not accompagne(projet, c)]

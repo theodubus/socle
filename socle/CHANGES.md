@@ -21,6 +21,47 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.7.5 — 2027-01-01
+
+## 2027-01-01-e — La feuille de route dit d'un jalon fini qu'il est à clore
+
+Un jalon dont tous les besoins sont clos restait numéroté parmi ceux à faire, « 2. [5/5] Un cœur fiable », sans un mot de plus : il se lisait inachevé. Sa ligne dit maintenant « fini, à
+clore ».
+
+À faire : rien ; un jalon que la feuille de route dit fini se clôt par `socle close`.
+
+## 2027-01-01-d — « Reprends » sans passation archive aussi la session d'avant, même si une question vous y attendait
+
+Une session peut finir sur une question sans écrire de passation, et vous renvoyer vers une session neuve. Ouverte par « reprends », celle-ci laissait la session d'avant dans votre liste, parce
+que la plateforme la dit en attente d'une réponse. Elle l'archive maintenant, et vous redit ce qu'elle vous demandait. Une session ouverte pour autre chose la laisse toujours, mais son récap
+la nomme, avec la raison.
+
+À faire : rien.
+
+## 2027-01-01-c — La fin de tour ne prend plus le nom d'un test pour une branche à supprimer
+
+« Supprimer le test `test_exemple`. Il est déjà retiré de ma branche… » : sur une ligne de « Pour toi » qui disait supprimer et branche, tout nom entre accents graves passait pour une branche
+à supprimer, et le récap était refusé. Un nom que porte déjà le code ou un fichier du dépôt, sur la branche en cours ou sur la branche par défaut, n'en est plus une, sauf juste après le mot
+« branche ».
+
+À faire : rien.
+
+## 2027-01-01-b — Le hook avant envoi ne redit plus à chaque push les fichiers déjà partis dans la copie publique
+
+Dans un projet à copie publique, le hook nomme les fichiers qui deviendraient publics pour la première fois. Il ne comparait qu'à la branche par défaut : jusqu'à la fusion, chaque push d'une
+même branche redisait les mêmes fichiers, et un fichier vraiment neuf se perdait parmi eux. Ce que la branche a déjà poussé compte maintenant comme parti, sauf si l'humain n'avait pas
+encore approuvé la politique qui l'envoie.
+
+À faire : rien.
+
+## 2027-01-01-a — Un correctif de passation se retire, même si le journal cite un fichier qu'il contenait
+
+Le journal peut citer un fichier que seul un correctif suivi (`*.patch`, `*.diff`) contient. Une fois le correctif intégré et retiré, le contrôle des références refusait la citation, et le
+journal ne se corrige pas : le correctif restait dans le dépôt pour toujours. Le journal, les décisions, les demandes et la mémoire canonique gardent maintenant ce chemin, comme celui
+d'un fichier supprimé. Le chantier actif, le backlog et la documentation, qui se réécrivent, ne le gardent pas.
+
+À faire : rien ; un correctif gardé pour cette seule raison peut se retirer.
+
 # 0.7.4 — 2026-12-30
 
 ## 2026-12-30-b — Le rappel d'une session devenue trop lourde n'est plus une ligne répétée à chaque commit

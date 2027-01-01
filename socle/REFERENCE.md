@@ -295,9 +295,10 @@ la feuille de route le dit, et l'agent vous en demande l'ordre.
   mène, avec ses premières tâches ouvertes ; sans lot en cours, la première
   tâche prête, sous son besoin, avec le nombre des autres.
 - **Ensuite** : les jalons ouverts, dans leur ordre d'exécution, chacun avec
-  ses besoins clos sur leur total. Seul le premier est déplié en ses
-  besoins : les clos comptés sur une ligne ✓, puis ▶ servi par un lot en
-  cours, · autre (`--all` les déplie tous).
+  ses besoins clos sur leur total ; celui dont tous le sont se dit « fini, à
+  clore ». Seul le premier est déplié en ses besoins : les clos comptés sur
+  une ligne ✓, puis ▶ servi par un lot en cours, · autre (`--all` les déplie
+  tous).
 - **Pour toi** : les gestes à faire et les demandes en attente ; une ligne
   « Pour toi, plus tard » dit les gestes que vous ne pouvez pas encore
   faire, et après quoi ils viendront.
@@ -731,7 +732,9 @@ question vous y attendait : la session qui reprend vous la redonne. Une
 session que vous ouvrez sans passation à reprendre, en y collant un compte
 rendu par exemple, archive elle aussi les sessions terminées du projet, à son
 premier tour qui agit ; elle laisse celles où une réponse de votre part est
-attendue. Pour les trouver, l'une et l'autre remontent la liste de votre
+attendue, et vous les nomme. Si vous l'ouvrez en demandant de reprendre, elle
+les archive aussi, et vous redit ce qu'elles vous demandaient. Pour les
+trouver, l'une et l'autre remontent la liste de votre
 compte, tous projets mêlés, jusqu'à une session du projet déjà archivée et
 créée depuis plus de deux jours, quatre pages de plus au plus. Une session
 ouverte pour autre chose, pendant qu'une passation attend, archive celle qui
@@ -1152,8 +1155,8 @@ dans ses minutes n'y gagne rien.
 - *Ce que tout le monde lit* : ce code, et le journal des tests, avec ce
   qu'ils impriment. Un contenu privé écrit dans un fichier de code partirait
   avec lui, et ce qui a été lu ne se reprend pas : le hook avant envoi dit
-  chaque fichier qui part pour la première fois. D'un fichier binaire (une
-  image, un son), rien ne cherche les noms privés.
+  chaque fichier qui part pour la première fois, au push qui l'envoie. D'un
+  fichier binaire (une image, un son), rien ne cherche les noms privés.
 - *Ce qui y tourne* : les étapes de l'adaptateur, et rien d'autre. Un test
   qu'il désigne et que la liste oublie arrête la copie : aucune CI ne le
   lancerait plus. Des tests qu'un autre workflow du projet lance restent

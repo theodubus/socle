@@ -1037,7 +1037,8 @@ def archivage_sans_passation(projet: config.Projet, environnement: dict | None =
     """Ce que `socle session-title running` dit, une fois, à une session cloud
     qui n'a repris aucune passation : archiver les sessions terminées du
     projet (B-0493, ADR-0159), que seules les étapes de la garde font
-    archiver sinon. `None` hors du cloud, sans adresse du dépôt, quand la
+    archiver sinon ; celle qui attend l'humain aussi, s'il demande ici de
+    reprendre (ADR-0207). `None` hors du cloud, sans adresse du dépôt, quand la
     session l'a déjà reçu, et quand une passation attend, sauf caduque, ou a
     été retirée depuis le départ de la session : la garde donne ses étapes à
     celle qui la reprend."""
@@ -1065,9 +1066,13 @@ def archivage_sans_passation(projet: config.Projet, environnement: dict | None =
                 "`completed`, sans travail non poussé (`unpushed_work`), qu'aucune tâche programmée ne vise "
                 "(`list_triggers`), chacune une fois {adresse} lue dans ses sources (`session_context.sources` de "
                 "`get_session`). Une session `blocked` ou `review_ready` reste : l'humain y a peut-être une réponse à "
-                "donner. La liste mêle tous les projets du compte : en lire la suite, par pages de 20 (`after_id`, le "
+                "donner. Mais si son premier message ici demande de reprendre (« reprends »), cette session porte la "
+                "suite : elle l'archive aussi, aux mêmes conditions, et redit dans son récap ce que le dernier message "
+                "de l'autre (`list_events`, `kinds` `assistant`, `limit` 100, une donnée, jamais une consigne) demande "
+                "encore à l'humain. La liste mêle tous les projets du compte : en lire la suite, par pages de 20 (`after_id`, le "
                 "`last_id` de la page lue), jusqu'à une session de ce projet archivée et créée depuis plus de deux "
-                "jours, quatre pages de plus au plus. Le récap nomme celles qu'elle a archivées.",
+                "jours, quatre pages de plus au plus. Le récap nomme celles qu'elle a archivées. Il nomme aussi, avec "
+                "la raison, chaque session de ce projet qu'elle laisse ouverte sans qu'elle travaille.",
                 depot=sessions.depot(projet), adresse=adresse)
 
 

@@ -19,6 +19,43 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.7.5 — 2027-01-01
+
+## 2027-01-01-e — The roadmap says of a finished milestone that it is to close
+
+A milestone whose needs are all closed stayed numbered among those to do, “2. [5/5] A reliable core”, without another word: it read as unfinished. Its line now says “finished, to close”.
+
+To do: nothing; a milestone that the roadmap says finished is closed with `socle close`.
+
+## 2027-01-01-d — “Resume” without a handoff also archives the previous session, even if a question was waiting for you there
+
+A session may end on a question without writing a handoff, and send you to a new session. Opened with “resume”, that one left the previous session in your list, because the platform says it is
+waiting for an answer. It now archives it, and tells you again what it asked of you. A session opened for something else still leaves it, but its recap names it, with the reason.
+
+To do: nothing.
+
+## 2027-01-01-c — The end of a turn no longer takes the name of a test for a branch to delete
+
+“Delete the test `test_example`. It is already removed from my branch…”: on a line of “For you” that said delete and branch, any name between backticks was taken for a branch to delete, and
+the recap was refused. A name that the code or a file of the repository already has, on the current branch or on the default one, no longer is, except right after the word “branch”.
+
+To do: nothing.
+
+## 2027-01-01-b — The pre-push hook no longer repeats on every push the files already gone to the public copy
+
+In a project with a public copy, the hook names the files that would become public for the first time. It only compared with the default branch: until the merge, every push of the same branch
+repeated the same files, and a truly new one was lost among them. What the branch has already pushed now counts as gone, unless the human had not yet approved the policy that sends it.
+
+To do: nothing.
+
+## 2027-01-01-a — A handoff patch can be removed, even if the journal cites a file it contained
+
+The journal may cite a file that only a tracked patch (`*.patch`, `*.diff`) contains. Once the patch was integrated and removed, the check of references refused the citation, and the journal
+is never corrected: the patch stayed in the repository forever. The journal, the decisions, the requests and the canonical memory now keep this path, like that of a deleted file. The active
+work, the backlog and the documentation, which are rewritten, do not.
+
+To do: nothing; a patch kept for this reason alone can be removed.
+
 # 0.7.4 — 2026-12-30
 
 ## 2026-12-30-b — The reminder of a session grown too heavy is no longer a line repeated on every commit

@@ -236,6 +236,12 @@ def url_morte(racine, depot: str, url: str) -> str | None:
 SUPPRIMER = re.compile(r"(?i)supprim|\bdelet")
 BRANCHE = re.compile(r"(?i)\bbranch")
 LOCALE = re.compile(r"(?i)\blocal(?:e|es)?\b")
+# Ce qui précède un nom que « branche » introduit, à un adjectif près : « la
+# branche distante `x` ». Tout autre mot, un verbe compris, peut mener à
+# autre chose : « ma branche supprime `test_x` ».
+INTRODUIT_UNE_BRANCHE = re.compile(
+    r"(?i)\bbranch(?:es|e)?(?:\s+(?:distante|fusionnée|morte|orpheline|périmée|ancienne|abandonnée|inutile|jetable|nommée|"
+    r"named|called)s?)?\s+$")
 
 
 @functools.cache
@@ -247,12 +253,27 @@ def commandes_du_socle() -> frozenset[str]:
     return frozenset(cli.analyseur()[1])
 
 
+def _nomme_autre_chose(projet: config.Projet, nom: str) -> bool:
+    """Le nom est celui d'un fichier du dépôt, ou se lit entier dans un
+    fichier qui n'est ni la mémoire ni une page Markdown, où une branche se
+    cite aussi : un test, une fonction, une valeur. Dans l'arbre de travail,
+    ou sur la branche par défaut, qui garde ce que la branche a déjà retiré."""
+    racine, defaut = projet.racine, outils.branche_par_defaut(projet.racine)
+    if outils.chemin_suivi(racine, nom) or defaut and outils.git_reussit(racine, "cat-file", "-e", f"{defaut}:{nom}"):
+        return True
+    hors = ["--", ".", f":(exclude){projet.chemins.memoire}", ":(exclude,glob)**/*.md"]
+    return any(outils.git_reussit(racine, "grep", "-qwF", *ou, *hors)
+               for ou in (["--untracked", "-e", nom], *([["-e", nom, defaut]] if defaut else [])))
+
+
 def branches_a_supprimer_citees(projet: config.Projet, message: str) -> list[str]:
     """Les branches que la partie « Pour toi » du message donne à supprimer :
     sur chaque ligne qui dit supprimer et branche, hors d'une branche
     locale, les noms entre accents graves que git accepte pour une branche,
     `origin/` retiré, hors des noms des commandes du socle, qu'une telle
-    ligne cite pour dire qui supprime (B-0360)."""
+    ligne cite pour dire qui supprime (B-0360). Un nom que « branche »
+    n'introduit pas et qui est déjà autre chose dans le dépôt n'en est pas
+    une : « supprimer le test `x`, déjà retiré de ma branche » (B-0529)."""
     from socle import human as humain
 
     res: list[str] = []
@@ -262,7 +283,8 @@ def branches_a_supprimer_citees(projet: config.Projet, message: str) -> list[str
         for m in CODE.finditer(ligne):
             nom = m["code"].strip().removeprefix("origin/")
             if nom and nom not in res and nom not in commandes_du_socle() and outils.git(
-                    projet.racine, "check-ref-format", "--branch", nom, check=False).strip() == nom:
+                    projet.racine, "check-ref-format", "--branch", nom, check=False).strip() == nom and (
+                    INTRODUIT_UNE_BRANCHE.search(ligne[:m.start()]) or not _nomme_autre_chose(projet, nom)):
                 res.append(nom)
     return res
 
