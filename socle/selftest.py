@@ -951,6 +951,43 @@ def _test_change_sous_une_decision_donnee(a: "Atelier", c: Path, texte: str) -> 
     return etage_ci(a, c)
 
 
+# Deux tests paramétrés (B-0567) : la table avant la description, en
+# JavaScript ; sur plusieurs lignes dans une annotation, en Kotlin.
+TEST_A_TABLE_JS = """test.each([
+  ["e4", 1],
+  ["d4", 2],
+])("%s vaut %i", (coup, valeur) => {
+  expect(vaut(coup)).toBe(valeur);
+  expect(vaut(coup).replace(/"/g, "")).not.toBe(0);
+});
+"""
+TEST_A_TABLE_KOTLIN = """class CoupsTest {
+    @ParameterizedTest
+    @CsvSource(
+        "e4, 1",
+        "d4, 2",
+    )
+    fun vaut(coup: String, valeur: Int) {
+        assertEquals(valeur, valeurDe(coup))
+        assertNotEquals(0, valeurDe(coup))
+    }
+}
+"""
+
+
+def _tests_a_table_en_base(a: "Atelier", c: Path):
+    """Les adaptateurs JavaScript et Kotlin, et un test paramétré de chacun,
+    déjà dans la branche par défaut."""
+    for langage in ("javascript", "kotlin"):
+        ajouter(c, f".socle/adapters/{langage}.toml",
+                (a.moteur / f"socle/adapters/{langage}.toml").read_text(encoding="utf-8"))
+    (c / "js").mkdir()
+    (c / "js/coups.test.js").write_text(TEST_A_TABLE_JS, encoding="utf-8")
+    ajouter(c, "src/test/kotlin/CoupsTest.kt", TEST_A_TABLE_KOTLIN)
+    a.commit(c, "Deux tests à table")
+    a.git(c, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
 def _pousser_des_etapes_lentes(a: "Atelier", c: Path) -> tuple[int, str]:
     """Un test d'un peu plus d'une seconde, commité, puis poussé par le hook
     avant envoi, qui lance les étapes rapides : son code et sa sortie."""
@@ -2689,6 +2726,20 @@ def _cas() -> list[Cas]:
         remplacer(c, "tests/test_calc.py", "    def test_double(self):\n        self.assertEqual(double(2), 4)\n",
                   "    def test_placeholder(self):\n        self.assertTrue(callable(double))\n")
         return etage_ci(a, c)
+
+    @defaut("test-a-table-supprime", "test paramétré dont la table précède la description (`test.each`), supprimé "
+            "sans validation", "git", "tests.attendus")
+    def _(a, c):
+        _tests_a_table_en_base(a, c)
+        (c / "js/coups.test.js").write_text('test("neuf", () => {\n  expect(vaut("a4")).toBe(3);\n});\n')
+        return etage_git(a, c)
+
+    @defaut("test-sous-une-table-longue", "valeur attendue changée dans un test dont l'annotation porte une table "
+            "sur plusieurs lignes", "git", "tests.attendus")
+    def _(a, c):
+        _tests_a_table_en_base(a, c)
+        remplacer(c, "src/test/kotlin/CoupsTest.kt", "assertNotEquals(0,", "assertNotEquals(9,")
+        return etage_git(a, c)
 
     # T-0275 (B-0428) : en mode amont, un test qui ne perd que des phrases
     # que le gabarit d'`AGENTS.md` ou le guide a quittées passe sans
@@ -4786,6 +4837,18 @@ def _temoins() -> list[tuple[str, Callable]]:
             return r.stdout + r.stderr
         maj_memoire(c)
         return etage_ci(a, c)
+
+    @temoin("un test ajouté à côté de tests paramétrés qu'il ne touche pas, et un test paramétré déplacé tel quel, "
+            "passent le commit et la lecture des tests en CI")
+    def _(a, c):
+        _tests_a_table_en_base(a, c)
+        (c / "js/coups.test.js").rename(c / "js/valeurs.test.js")
+        ajouter(c, "js/neuf.test.js", 'test("neuf", () => {\n  expect(vaut("a4")).toBe(3);\n});\n')
+        sortie = etage_git(a, c)
+        # Les adaptateurs sont posés sans l'installeur, donc sans le balayage
+        # planifié que la CI exige : elle ne joue ici que la lecture des tests.
+        r = a.socle(c, "check", "--stage", "ci", "--base", "origin/main", "--only", "tests.creux,tests.attendus")
+        return sortie or ("" if r.returncode == 0 else r.stdout + r.stderr)
 
     @temoin("une valeur attendue changée sous une demande validée par l'humain passe la CI")
     def _(a, c):

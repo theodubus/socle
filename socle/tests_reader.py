@@ -4,7 +4,8 @@ Le moteur ne connaît aucun langage : l'adaptateur déclare la forme d'une
 fonction (`function`, dont le premier groupe trouvé est le nom), d'un
 attribut (`attribute`), ce qui marque un test (`marker_attribute`,
 `marker_name`, ou `marker_line` sur la ligne qui le définit, pour
-`test("…", …)` ou `it "…" do`), la forme d'un bloc (`braces`, `indent` ou
+`test("…", …)` ou `it "…" do`), ce qui précède la table d'un test
+paramétré (`table`), la forme d'un bloc (`braces`, `indent` ou
 `end`), ses littéraux (`strings`) et ses commentaires de fin de ligne
 (`line_comment`), ce qui ouvre un module de tests dans un fichier de code
 (`test_module`, le `#[cfg(test)]` de Rust), et ce qui compte comme
@@ -31,8 +32,9 @@ class Fonction:
     est_test: bool = False
     lignes_corps: list[str] = field(default_factory=list)
     fin: int = 0  # dernière ligne de la fonction, 1 pour la première du fichier
-    entete: str = ""  # la ligne qui la définit
+    entete: str = ""  # la ligne qui la définit, sans la table d'un test paramétré
     debut: int = 0  # première ligne, attributs et commentaires au-dessus compris
+    table: str = ""  # la table de valeurs d'un test paramétré (`test.each(…)("…", …)`)
 
 
 # Les littéraux et le commentaire de fin de ligne, par défaut ceux de Rust :
@@ -244,6 +246,122 @@ def _bloc_indentation(lignes: list[str], i: int) -> tuple[list[str], int]:
     return res, fin
 
 
+def texte_nu(texte: str, cfg: dict) -> list[str]:
+    """Les lignes du texte, ses chaînes et ses commentaires, même de plusieurs
+    lignes, effacés par des espaces aux mêmes colonnes : une parenthèse qui y
+    reste est du code."""
+    longues = [CHAINE_TRIPLE] if "strings" in cfg else [CHAINE_BRUTE.pattern, CHAINE_TRIPLE]
+    commentaire = cfg.get("line_comment", COMMENTAIRE)
+    motifs = [cfg.get("block_comment"), *longues, cfg.get("strings", LITTERAUX_D_UNE_LIGNE),
+              f"(?m:{commentaire})" if commentaire else None]
+    return re.sub("|".join(f"(?:{m})" for m in motifs if m), lambda m: re.sub(r"\S", " ", m.group(0)),
+                  texte).splitlines()
+
+
+def _fermante(nu: list[str], i: int, k: int, ouverts: int = 0, chevrons: bool = False) -> tuple[int, int] | None:
+    """Où se ferme, dans un texte nu, ce qu'ouvre le signe de la ligne `i` à la
+    colonne `k`, ou ce qui reste déjà ouvert là (`ouverts`) : la ligne et la
+    colonne qui suit la fermante ; `None` si rien ne le ferme. Dans un type,
+    les `chevrons` ouvrent et ferment aussi, sauf celui d'une flèche (`=>`)."""
+    for j in range(i, len(nu)):
+        for n in range(k if j == i else 0, len(nu[j])):
+            signe = nu[j][n]
+            ouverts += (signe in "([{") - (signe in ")]}")
+            if chevrons:
+                ouverts += (signe == "<") - (signe == ">" and nu[j][n - 1:n] != "=")
+            if ouverts <= 0:
+                return j, n + 1
+    return None
+
+
+def derniere_ligne(nu: list[str], i: int, k: int) -> int:
+    """La ligne où se ferme ce que la ligne `i` d'un texte nu laisse ouvert à
+    partir de la colonne `k` : elle-même si elle n'ouvre rien, ou si rien ne
+    le ferme."""
+    ouverts = 0
+    for j in range(i, len(nu)):
+        reste = nu[j][k if j == i else 0:]
+        ouverts += sum(c in "([{" for c in reste) - sum(c in ")]}" for c in reste)
+        if ouverts <= 0:
+            return j
+    return i
+
+
+def _annotations_longues(lignes: list[str], nu: list[str], attribut: re.Pattern, fonction: re.Pattern,
+                         dans_une_chaine: set[int]) -> dict[int, int]:
+    """Les attributs écrits sur plusieurs lignes (`@CsvSource(`, puis une
+    valeur par ligne), la dernière ligne de chacun vers sa première (B-0567).
+    Un attribut va jusqu'à la fermeture de ce qu'il ouvre, seul sur sa
+    dernière ligne ; un autre se lit sur sa première, comme un attribut
+    qu'une fonction couperait, signe d'une parenthèse mal lue."""
+    res = {}
+    for i, ligne in enumerate(lignes):
+        m = attribut.match(ligne)
+        if not m or i in dans_une_chaine:
+            continue
+        debut = nu[i][:m.end()]
+        ouverts = sum(c in "([{" for c in debut) - sum(c in ")]}" for c in debut)
+        j, k = i, m.end()
+        if ouverts > 0:
+            ou = _fermante(nu, j, k, ouverts)
+        else:
+            k += len(re.match(r"[\w.:]*", nu[i][k:]).group(0))
+            ou = _fermante(nu, j, k) if nu[i][k:k + 1] in ("(", "[") else None
+        if ou is None:
+            continue
+        j, k = ou
+        if j > i and not nu[j][k:].strip() and not any(
+                fonction.match(lignes[n]) for n in range(i + 1, j + 1) if n not in dans_une_chaine):
+            res[j] = i
+    return res
+
+
+def _apres_la_table(lignes: list[str], nu: list[str], i: int, table: re.Pattern,
+                    litteraux: str) -> tuple[str, str, int, int] | None:
+    """Un test paramétré dont la table précède la description
+    (`test.each([…])("…", …)`, la table sur une ligne ou plusieurs, entre
+    parenthèses ou en gabarit, après son type entre chevrons s'il y en a un) :
+    sa ligne sans sa table, la table, puis la ligne et la colonne où reprend
+    l'appel. `None` pour une autre ligne.
+    L'adaptateur le dit par `table`, ce qui précède la table, dont le premier
+    groupe est ce qui reste de la ligne."""
+    m = table.match(lignes[i])
+    if not m:
+        return None
+
+    def suivant(j: int, k: int) -> tuple[int, int] | None:
+        """Le premier signe à partir de là, blancs et fins de ligne sautés."""
+        while j < len(lignes):
+            reste = lignes[j][k:]
+            if reste.strip():
+                return j, k + len(reste) - len(reste.lstrip())
+            j, k = j + 1, 0
+        return None
+
+    ou = suivant(i, m.end())
+    if ou and lignes[ou[0]][ou[1]] == "<":
+        fin = _fermante(nu, *ou, chevrons=True)
+        ou = suivant(*fin) if fin else None
+    if ou is None:
+        return None
+    j, k = ou
+    if lignes[j][k] == "(":
+        fin = _fermante(nu, j, k)
+    else:
+        gabarit = re.compile(litteraux).match("\n".join([lignes[j][k:], *lignes[j + 1:]]))
+        sauts = gabarit.group(0).split("\n") if gabarit else []
+        fin = (j + len(sauts) - 1, len(sauts[-1]) + (k if len(sauts) == 1 else 0)) if sauts else None
+    appel = suivant(*fin) if fin else None
+    if appel is None or lignes[appel[0]][appel[1]] != "(":
+        return None
+    description = suivant(appel[0], appel[1] + 1)
+    if description is None:
+        return None
+    morceaux = [lignes[j][k:], *lignes[j + 1:fin[0]], lignes[fin[0]][:fin[1]]] if fin[0] > j else \
+        [lignes[j][k:fin[1]]]
+    return f"{m.group(1)}({lignes[description[0]][description[1]:]}", "\n".join(morceaux), *appel
+
+
 def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
     fn_re = re.compile(cfg["function"])
     attr_re = re.compile(cfg["attribute"]) if cfg.get("attribute") else None
@@ -252,14 +370,21 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
     marque_nom = re.compile(cfg["marker_name"]) if cfg.get("marker_name") else None
     marque_ligne = re.compile(cfg["marker_line"]) if cfg.get("marker_line") else None
     expression = re.compile(cfg["expression_body"]) if cfg.get("expression_body") else None
+    table_re = re.compile(cfg["table"]) if cfg.get("table") else None
     litteraux, commentaire = cfg.get("strings", LITTERAUX), cfg.get("line_comment", COMMENTAIRE)
     lignes = texte.splitlines()
     dans_une_chaine = _lignes_dans_une_chaine(texte, cfg)
     nues = _sans_chaines_longues(texte, cfg) if cfg.get("block", "braces") == "braces" else lignes
+    nu = texte_nu(texte, cfg) if attr_re or table_re else []
+    longues = _annotations_longues(lignes, nu, attr_re, fn_re, dans_une_chaine) if attr_re else {}
     res = []
     for i, ligne in enumerate(lignes):
-        m = fn_re.match(ligne)
-        if not m or i in dans_une_chaine:
+        if i in dans_une_chaine:
+            continue
+        sans_table = _apres_la_table(lignes, nu, i, table_re, litteraux) if table_re else None
+        entete, table, d, colonne = sans_table or (ligne, "", i, 0)
+        m = fn_re.match(entete)
+        if not m:
             continue
         nom = next((g for g in m.groups() if g), None) if m.groups() else m.group(0)
         if not nom:
@@ -267,7 +392,10 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
         attributs, j = [], i - 1
         while j >= 0:
             l = lignes[j]
-            if attr_re and attr_re.match(l):
+            if j in longues:
+                attributs.insert(0, "\n".join(lignes[longues[j]:j + 1]).strip())
+                j = longues[j]
+            elif attr_re and attr_re.match(l):
                 attributs.insert(0, l.strip())
             elif comm_re and comm_re.match(l):
                 pass
@@ -275,26 +403,38 @@ def extraire(texte: str, fichier: str, cfg: dict) -> list[Fonction]:
                 break
             j -= 1
         bloc = cfg.get("block", "braces")
+        # Le corps d'un test paramétré se cherche après sa table, dont les
+        # accolades et les parenthèses ne comptent pas.
+        vues, vues_nues = lignes, nues
+        if colonne:
+            vues, vues_nues = ([*ls[:d], " " * colonne + ls[d][colonne:], *ls[d + 1:]] for ls in (lignes, nues))
         en_expression = expression.search(ligne) if expression else None
         if en_expression:
             corps, fin = _bloc_expression(lignes, i, ligne[en_expression.start(1):], litteraux, commentaire,
                                            nues)
         elif bloc == "indent":
-            corps, fin = _bloc_indentation(lignes, i)
+            corps, fin = _bloc_indentation(vues, d)
         elif bloc == "end":
-            corps, fin = _bloc_fin(lignes, i, litteraux, commentaire)
+            corps, fin = _bloc_fin(vues, d, litteraux, commentaire)
         else:
-            corps, fin = _bloc_accolades(lignes, i, litteraux, commentaire, nues)
+            corps, fin = _bloc_accolades(vues, d, litteraux, commentaire, vues_nues)
         f = Fonction(nom=nom, fichier=fichier, ligne=i + 1, attributs=attributs,
-                     corps="\n".join(corps), lignes_corps=corps, fin=fin + 1, entete=ligne, debut=j + 2)
+                     corps="\n".join(corps), lignes_corps=corps, fin=fin + 1, entete=entete, debut=j + 2, table=table)
         f.est_test = bool(
             (marque_attr and any(marque_attr.search(a) for a in attributs))
             or (marque_nom and marque_nom.search(nom))
-            or (marque_ligne and marque_ligne.search(ligne))
+            or (marque_ligne and marque_ligne.search(entete))
         )
         res.append(f)
     return res
 
+
+def attribut_nu(attribut: str, cfg: dict) -> str:
+    """L'attribut, tel que se cherche ce qu'il fait (désactiver, affirmer) :
+    sa première ligne entière, et les suivantes sans leurs chaînes, qui sont
+    les valeurs d'une table."""
+    premiere, *suite = attribut.split("\n")
+    return "\n".join([premiere, *(re.sub(cfg.get("strings", LITTERAUX), '""', l) for l in suite)])
 
 
 
@@ -575,9 +715,15 @@ def _appel_re(noms: set[str]) -> re.Pattern | None:
 
 def affirme(f: Fonction, assertion: re.Pattern, aides: set[str], cfg: dict | None = None) -> bool:
     """Le test affirme, directement ou par une aide qui affirme ; hors de ses
-    commentaires quand la configuration du langage est donnée."""
+    commentaires quand la configuration du langage est donnée. La table d'un
+    test paramétré peut porter l'assertion, ou nommer l'aide, que le corps
+    appelle sous le nom d'un paramètre ; ses chaînes, elles, sont des valeurs."""
+    cfg = cfg or {}
     corps = sans_commentaires(f.corps, cfg) if cfg else f.corps
-    if assertion.search(corps) or any(assertion.search(a) for a in f.attributs):
+    table = attribut_nu("\n" + sans_commentaires(f.table, cfg), cfg) if f.table else ""
+    if assertion.search(corps) or assertion.search(table) or any(
+            assertion.search(attribut_nu(a, cfg)) for a in f.attributs):
         return True
-    appel = _appel_re(aides - {f.nom})
-    return bool(appel and appel.search(corps))
+    noms = aides - {f.nom}
+    appel = _appel_re(noms)
+    return bool(appel and appel.search(corps)) or bool(noms & set(re.findall(r"\w+", table)))

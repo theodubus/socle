@@ -140,7 +140,7 @@ Le socle surveille donc les tests eux-mêmes.
 | La faute | Ce qui l'arrête | Ce qui passe quand même |
 | --- | --- | --- |
 | Un test qui n'affirme rien : sans assertion, `assert True`, ou désactivé sans raison | Il est refusé, à la fin du tour, au commit et en CI. | Une vraie assertion, mais trop faible : seul le balayage de mutation la voit. |
-| Un résultat attendu changé pour que le test passe, ou un test supprimé | Refusé tant que vous n'avez pas validé une demande qui nomme le test. | Une valeur changée hors d'une assertion, dans une constante ou une fonction d'aide, est signalée par le contrôle, jusque dans la CI, sans être refusée. |
+| Un résultat attendu changé pour que le test passe, ou un test supprimé | Refusé tant que vous n'avez pas validé une demande qui nomme le test. | Une valeur changée hors d'une assertion, dans une table de cas, une constante ou une fonction d'aide, est signalée par le contrôle, jusque dans la CI, sans être refusée. |
 | Du code ajouté sans test | Une fonction publique qu'aucun test ne nomme est refusée. | La nommer n'est pas l'éprouver. L'agent peut aussi la dispenser, avec une raison que la CI affiche. |
 | Un correctif qui ne corrige rien | Le test du correctif se rejoue sur le code d'avant : il doit y échouer. | Seul un commit annoncé comme correctif (« fix: » au titre, ou `Corrige:` au bas du message) est jugé. |
 | Des tests verts sur un code qu'ils ne vérifient pas | Le balayage de mutation, chaque semaine. | Ce qui se passe entre deux balayages. |

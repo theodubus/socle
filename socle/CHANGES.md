@@ -10,8 +10,10 @@ leurs identifiants.
 Les entrées se rangent sous la version qui les a publiées. Son numéro dit
 s'il faut mettre à jour : le dernier chiffre monte pour des corrections qui
 ne demandent rien, et peuvent attendre ; le deuxième, quand la mise à jour
-vaut la peine ou demande un geste. Celles d'« À venir » ne sont pas encore
-publiées.
+vaut la peine ou demande un geste. Elle vaut toujours la peine quand elle
+répare un contrôle qui laissait passer sans un mot ce qu'il doit arrêter ou
+dire, ou un défaut qui gênait chaque session d'un projet. Celles d'« À
+venir » ne sont pas encore publiées.
 
 Chaque entrée dit, en un paragraphe qui commence par « À faire : », ce que
 l'agent du projet doit faire. Quand il n'a rien à faire, ce paragraphe
@@ -20,6 +22,35 @@ qui ne demande rien : de cette entrée, l'installeur n'imprime que le
 titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
+
+# 0.8.0 — 2027-01-01
+
+## 2027-01-01-h — La référence dit qu'un test qui se saute de lui-même ne laisse pas de trace dans la copie publique
+
+Sur un verdict vert, le journal de la copie ne dit que « ok » par étape. Un test qui se saute quand un outil manque sur cette machine y passe donc pour joué.
+
+À faire : rien ; un test qui peut se sauter s'écrit pour échouer là où il doit tourner.
+
+## 2027-01-01-g — Une table de valeurs écrite sur plusieurs lignes au-dessus d'un test se compare aussi
+
+Écrite sur plusieurs lignes, la table d'un `@pytest.mark.parametrize` ou d'un `@CsvSource` n'appartenait à aucun test : une valeur changée ou une ligne retirée passait sans un mot. En Kotlin, en
+Java, en C# et en PHP, l'annotation qui fait le test se perdait avec elle quand elle était au-dessus : supprimer ce test ou changer son assertion passait sans refus. La valeur se dit maintenant, le
+reste se refuse, comme pour une table sur une ligne. De même, la valeur changée d'une constante écrite sur plusieurs lignes (`CAS = [`, puis un cas par ligne) se dit pour chaque test qui la
+nomme.
+
+Un test paramétré supprimé ne passe plus pour déplacé parce qu'un autre a le même corps : leurs tables les distinguent. Un test renommé ou déplacé avec son annotation passe comme avant, et une valeur
+qu'elle y perd se dit.
+
+À faire : rien, sauf si la CI refuse un de ces tests, qu'elle ne lisait pas, parce qu'il n'affirme rien ou se désactive sans raison écrite : lui donner son assertion, ou sa raison.
+
+## 2027-01-01-f — En JavaScript, un `test.each` se garde comme les autres tests, et un guillemet dans une expression régulière ne cache plus le test suivant
+
+La table d'un `test.each([…])("…", …)` précède sa description, et le contrôle ne lisait pas ces tests : une assertion changée ou un test supprimé passait sans refus, une valeur de la table sans
+avertissement. Le test écrit après un `.replace(/"/g, "")` échappait de même au contrôle, le guillemet de l'expression régulière passant pour le début d'une chaîne. L'assertion et la suppression se
+refusent maintenant, et la valeur de la table se dit.
+
+À faire : rien, sauf si la CI refuse un de ces tests, qu'elle ne lisait pas, parce qu'il n'affirme rien ou se désactive sans raison écrite : lui donner son assertion, ou sa raison. Un projet qui a
+adapté son adaptateur y reporte `table` et `strings`, que l'installeur lui dit.
 
 # 0.7.5 — 2027-01-01
 

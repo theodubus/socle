@@ -2926,6 +2926,10 @@ MESSAGES: dict[str, str] = {
         "expected value changed under a request the human could not read, as it was not pushed",
     "test supprimé sans validation":
         "test deleted without approval",
+    "test paramétré dont la table précède la description (`test.each`), supprimé sans validation":
+        "parametrized test whose table comes before its description (`test.each`), deleted without approval",
+    "valeur attendue changée dans un test dont l'annotation porte une table sur plusieurs lignes":
+        "expected value changed in a test whose annotation carries a table over several lines",
     "en mode amont, test qui suit une phrase de « Ne jamais » du gabarit d'AGENTS.md, que le guide redit, changée "
     "sans validation":
         "in upstream mode, test that follows a sentence of “Never” of the AGENTS.md template, which the guide also "
@@ -3399,6 +3403,10 @@ MESSAGES: dict[str, str] = {
         "each, with no description, gets committed",
     "un fichier protégé changé par l'humain, qui l'approuve, passe la CI":
         "a protected file changed by the human, who approves it, passes the CI",
+    "un test ajouté à côté de tests paramétrés qu'il ne touche pas, et un test paramétré déplacé tel quel, passent le "
+    "commit et la lecture des tests en CI":
+        "a test added next to parametrized tests it does not touch, and a parametrized test moved as is, pass the commit "
+        "and the reading of tests in CI",
     "une valeur attendue changée sous une demande validée par l'humain passe la CI":
         "an expected value changed under a request approved by the human passes the CI",
     "fichier protégé de la copie principale écrit depuis un worktree du dépôt":

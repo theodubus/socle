@@ -10,7 +10,10 @@ identifiers.
 The entries are filed under the version that published them. Its number
 says whether to update: the last digit goes up for fixes that ask nothing,
 and can wait; the second one, when the update is worth it or asks for
-something. Those under “Unreleased” are not published yet.
+something. It is always worth it when it repairs a check that let pass
+without a word what it must stop or report, or a defect that got in the way
+of every session of a project. Those under “Unreleased” are not published
+yet.
 
 Each entry says, in a paragraph that starts with “To do:”, what the
 project's agent must do. When it has nothing to do, that paragraph is
@@ -18,6 +21,34 @@ written “To do: nothing.”, or “To do: nothing;” followed by a detail tha
 asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
+
+# 0.8.0 — 2027-01-01
+
+## 2027-01-01-h — The reference says that a test that skips itself leaves no trace in the public copy
+
+On a green verdict, the log of the copy only says “ok” for each step. A test that skips itself when a tool is missing on that machine therefore passes for played.
+
+To do: nothing; a test that may skip itself is written to fail where it must run.
+
+## 2027-01-01-g — A table of values written over several lines above a test is compared too
+
+Written over several lines, the table of a `@pytest.mark.parametrize` or of a `@CsvSource` belonged to no test: a changed value or a removed row passed without a word. In Kotlin, Java, C# and PHP,
+the annotation that makes the test was lost with it when it stood above: deleting that test or changing its assertion passed without a refusal. The value is now reported, and the rest refused, as
+for a table on one line. Likewise, a changed value of a constant written over several lines (`CASES = [`, then one case per line) is reported for each test that names it.
+
+A deleted parametrized test no longer passes for moved because another has the same body: their tables tell them apart. A test renamed or moved with its annotation passes as before, and a value the
+annotation loses on the way is reported.
+
+To do: nothing, unless the CI refuses one of these tests, which it did not read, because it asserts nothing or is disabled without a written reason: give it its assertion, or its reason.
+
+## 2027-01-01-f — In JavaScript, a `test.each` is guarded like the other tests, and a quote in a regular expression no longer hides the next test
+
+The table of a `test.each([…])("…", …)` comes before its description, and the check did not read these tests: a changed assertion or a deleted test passed without a refusal, a value of the table
+without a warning. The test written after a `.replace(/"/g, "")` escaped the check as well, the quote of the regular expression being taken for the start of a string. The assertion and the deletion
+are now refused, and the value of the table is reported.
+
+To do: nothing, unless the CI refuses one of these tests, which it did not read, because it asserts nothing or is disabled without a written reason: give it its assertion, or its reason. A project
+that has adapted its adapter carries over `table` and `strings`, which the installer tells it about.
 
 # 0.7.5 — 2027-01-01
 

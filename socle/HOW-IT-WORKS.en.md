@@ -138,7 +138,7 @@ the tests themselves.
 | The fault | What stops it | What still gets through |
 | --- | --- | --- |
 | A test that asserts nothing: without an assertion, `assert True`, or disabled without a reason | It is refused, at the end of the turn, at commit and in CI. | A real assertion, but too weak: only the mutation sweep sees it. |
-| An expected result changed so that the test passes, or a test deleted | Refused until you have approved a request that names the test. | A value changed outside an assertion, in a constant or a helper function, is reported by the check, even in the CI, without being refused. |
+| An expected result changed so that the test passes, or a test deleted | Refused until you have approved a request that names the test. | A value changed outside an assertion, in a table of cases, a constant or a helper function, is reported by the check, even in the CI, without being refused. |
 | Code added without a test | A public function that no test names is refused. | Naming it is not testing it. The agent can also waive it, with a reason the CI displays. |
 | A fix that fixes nothing | The test of the fix is run again on the code from before: it must fail there. | Only a commit announced as a fix (“fix:” in the title, or `Fixes:` at the bottom of the message) is judged. |
 | Green tests on code they do not verify | The mutation sweep, every week. | What happens between two sweeps. |

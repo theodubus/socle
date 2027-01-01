@@ -83,13 +83,22 @@ exclude = ["node_modules/**"]
 # `test("…", …)` ou `it("…", …)`, dont la description est le nom, jusqu'au
 # guillemet qui l'a ouverte : `"l'étoile brille"` a une apostrophe (B-0562).
 function = '''^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)|^\s*(?:test|it)(?:\.\w+)?\s*\(\s*(?:"((?:\\.|[^"\\])+)"|'((?:\\.|[^'\\])+)'|`((?:\\.|[^`\\])+)`)'''
+# Un test paramétré écrit sa table avant sa description : `test.each([…])("…", …)`,
+# ou en gabarit, entre accents graves. Ce qui précède la table, et son type en
+# TypeScript ; le premier groupe reste seul quand elle est sautée.
+table = '''^(\s*(?:test|it)(?:\.\w+)?)\.(?:each|for)\b'''
 comment = '^\s*//'
 # Un commentaire de bloc (une docstring en Python) : un mot qui y figure
 # n'appelle ni n'affirme rien.
 block_comment = '''/\*[\s\S]*?\*/'''
 marker_line = '^\s*(?:test|it)(?:\.\w+)?\s*\('
 block = "braces"
-strings = '''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`'''
+# Une chaîne entre guillemets finit à sa ligne, un gabarit non. Une expression
+# régulière, après un signe qui n'en fait pas une division, se lit d'abord : le
+# guillemet de `/"/g` ouvrait une chaîne qui cachait le test suivant (B-0567).
+# Une accolade fermante n'en est pas un : du JSX la fait suivre d'une barre,
+# `<Item nom={x} />` ou `{a} / {b}`.
+strings = '''(?:(?<=[(,=:[!&|?{;])|(?<=[(,=:[!&|?{;] )|(?<==> )|(?<=return ))/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+/\w*|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|`(?:\\.|[^`\\])*`'''
 line_comment = '//.*$'
 assertion = '\bexpect\s*\(|\bassert\w*\s*[.(]|\bexpectTypeOf\s*\('
 ignore = '^\s*(?:test|it|describe)\.(?:skip|todo)\b|^\s*x(?:it|test|describe)\b'

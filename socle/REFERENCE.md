@@ -1160,7 +1160,9 @@ dans ses minutes n'y gagne rien.
 - *Ce qui y tourne* : les étapes de l'adaptateur, et rien d'autre. Un test
   qu'il désigne et que la liste oublie arrête la copie : aucune CI ne le
   lancerait plus. Des tests qu'un autre workflow du projet lance restent
-  dans le dépôt privé, avec leurs minutes.
+  dans le dépôt privé, avec leurs minutes. Un test qui se saute de lui-même,
+  faute d'un outil sur cette machine, n'y laisse aucune trace : l'écrire pour
+  qu'il échoue.
 - *Ce que cela coûte* : une à deux minutes privées par push, pour les
   contrôles. Le balayage de mutation, trop long, ne se planifie plus. La
   copie part de la CI du dépôt privé : minutes épuisées, ou paiement refusé,

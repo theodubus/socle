@@ -1129,7 +1129,8 @@ nothing from it.
 - *What runs there*: the adapter's steps, and nothing else. A test it designates
   and the list forgets stops the copy: no CI would run it any more. Tests that
   another workflow of the project runs stay in the private repository, with
-  their minutes.
+  their minutes. A test that skips itself, for lack of a tool on that machine,
+  leaves no trace there: write it so that it fails.
 - *What it costs*: one to two private minutes per push, for the checks. The
   mutation sweep, too long, is no longer scheduled. The copy leaves from the CI
   of the private repository: with the minutes used up, or a payment declined, it
