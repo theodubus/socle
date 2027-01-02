@@ -2336,6 +2336,8 @@ MESSAGES: dict[str, str] = {
         "raise the cap (written reason).",
     "{module} : {n} survivant(s) sous le plafond {plafond} — resserrer le plafond":
         "{module}: {n} survivor(s) under the cap {plafond} — tighten the cap",
+    "{module} : rien à muter — le balayage l'a lu, et n'y a créé aucun mutant":
+        "{module}: nothing to mutate — the sweep read it, and created no mutant in it",
     "{module} : plafond annoncé mais non écrit — la forme de sa clé dans `{fichier}` n'est pas reconnue ; l'écrire à "
     "la main":
         "{module}: cap announced but not written — the form of its key in `{fichier}` is not recognised; write it by "

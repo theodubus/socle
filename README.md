@@ -216,7 +216,7 @@ options : [la référence](socle/REFERENCE.md#1-installer-et-initialiser).
 In English: [the guide](socle/HELP.en.md), [how it works](socle/HOW-IT-WORKS.en.md),
 [the reference](socle/REFERENCE.en.md), [the release notes](socle/CHANGES.en.md).
 
-Version <!-- valeur:version -->0.8.0<!-- /valeur -->, en développement : des projets réels
+Version <!-- valeur:version -->0.8.1<!-- /valeur -->, en développement : des projets réels
 s'en servent, et chaque version dit ce qu'elle change pour eux. Ce
 dépôt ne contient que le produit, publié à chaque version sous une étiquette
 à son numéro.

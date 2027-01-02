@@ -969,9 +969,11 @@ précédent, jamais sur la branche par défaut.
 mutation de l'adaptateur, module par module, et compare les survivants au
 plafond de chacun (`[mutation.caps]`). Un module pas encore balayé y entre
 « à mesurer » ; le premier balayage imprime son plafond, à recopier. Un
-plafond dépassé ouvre une issue. Un balayage que GitHub a endormi, ou qui
-n'a pas tourné depuis quinze jours, casse la CI, et l'état vous dit où le
-réactiver.
+plafond dépassé ouvre une issue, comme un module que le balayage n'a pas lu.
+Un module que Stryker (JavaScript, TypeScript) a lu sans y trouver rien à
+muter, des types seuls par exemple, passe avec un avertissement. Un balayage
+que GitHub a endormi, ou qui n'a pas tourné depuis quinze jours, casse la CI,
+et l'état vous dit où le réactiver.
 
 **La durée des étapes.** Chaque vérification qui lance une étape de
 l'adaptateur (`verify`, `verify --fast`, la CI) imprime sa durée au bout de sa

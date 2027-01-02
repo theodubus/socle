@@ -23,6 +23,16 @@ titre, sous une ligne qui nomme ce fichier. Toute autre forme (« rien,
 sauf si … », « rien dans le projet … », une action) s'imprime en entier,
 avant elles.
 
+# 0.8.1 — 2027-01-02
+
+## 2027-01-02-a — Un module où Stryker n'a rien à muter ne fait plus échouer le balayage de mutation
+
+Un module JavaScript ou TypeScript qui n'a que des types ou des imports n'a aucun mutant, et Stryker l'omet de son rapport. Avec un plafond, il passait pour jamais balayé, et le balayage de la
+semaine restait rouge quoi que fassent les tests ; « à mesurer », il le restait toujours. Le verdict dit maintenant qu'il n'a rien à muter, en avertissement, et `--record` lui écrit un plafond nul.
+Un module que Stryker n'a pas lu, exclu par sa configuration par exemple, fait toujours échouer le balayage.
+
+À faire : rien ; un plafond nul écrit pour un tel module reste à sa place, et sert le jour où il reçoit du code.
+
 # 0.8.0 — 2027-01-01
 
 ## 2027-01-01-h — La référence dit qu'un test qui se saute de lui-même ne laisse pas de trace dans la copie publique

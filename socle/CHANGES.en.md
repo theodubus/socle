@@ -22,6 +22,16 @@ asks nothing: of such an entry, the installer prints only the title,
 under a line that names this file. Any other form (“nothing, unless …”,
 “nothing in the project …”, an action) is printed in full, before them.
 
+# 0.8.1 — 2027-01-02
+
+## 2027-01-02-a — A module where Stryker has nothing to mutate no longer fails the mutation sweep
+
+A JavaScript or TypeScript module that only has types or imports has no mutant, and Stryker leaves it out of its report. With a cap, it passed for never swept, and the weekly sweep stayed red
+whatever the tests did; “to measure”, it stayed so forever. The verdict now says that it has nothing to mutate, as a warning, and `--record` writes it a zero cap. A module that Stryker did not
+read, excluded by its configuration for example, still fails the sweep.
+
+To do: nothing; a zero cap written for such a module stays where it is, and serves the day it receives code.
+
 # 0.8.0 — 2027-01-01
 
 ## 2027-01-01-h — The reference says that a test that skips itself leaves no trace in the public copy

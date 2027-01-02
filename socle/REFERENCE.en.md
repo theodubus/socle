@@ -939,9 +939,11 @@ never on the default branch.
 **The mutation sweep.** Every week, a workflow runs the adapter's mutation
 tool, module by module, and compares the survivors with the cap of each
 (`[mutation.caps]`). A module not swept yet enters it “to measure”; the first
-sweep prints its cap, to copy. A cap exceeded opens an issue. A sweep that
-GitHub has put to sleep, or that has not run for fifteen days, breaks the CI,
-and the state tells you where to re-enable it.
+sweep prints its cap, to copy. A cap exceeded opens an issue, as does a module
+that the sweep did not read. A module that Stryker (JavaScript, TypeScript)
+read and found nothing to mutate in, types only for example, passes with a
+warning. A sweep that GitHub has put to sleep, or that has not run for fifteen
+days, breaks the CI, and the state tells you where to re-enable it.
 
 **The duration of the steps.** Each verification that runs a step of the
 adapter (`verify`, `verify --fast`, the CI) prints its duration at the end of
